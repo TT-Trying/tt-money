@@ -64,6 +64,8 @@
   ห้าม animate `border-radius`, `background-color`, `height`/`width`, `box-shadow`, `filter` ของพื้นที่ใหญ่ เพราะต้องวาดใหม่ทุกเฟรม
   (ยกเว้นที่รู้แล้วว่าเล็ก: วงแหวน `stroke-dashoffset` 128px, สีตัวเลขในแผ่นจด)
 - **ห้าม animation วนไม่รู้จบ** ยกเว้น spinner ตอนโหลด (บนจอ 120Hz GPU ต้องวาดทุกเฟรม เปลืองแบต)
+  อยากให้ของตกแต่งขยับ: ผูกกับการเลื่อนด้วย scroll-driven animation (`animation-timeline: scroll()`) เช่นลายกิโยเช่บนการ์ดหลัก (`guil-turn`)
+  นิ่ง = ไม่เปลืองแบต ใช้ property `rotate`/`translate` แยกจาก `transform` จะได้ไม่ชนกับ animation อื่นบน element เดียวกัน
 - **กดแล้วต้องสร้างหน้าใหม่: ให้ animation เริ่มก่อน แล้วค่อยสร้างหน้าใน `afterPaint()`** (ดู `go()` และ `submitEntry`)
 - อย่าใส่ `will-change` ให้ของที่มีหลายชิ้น (ทุกแถว/ทุกตัวเลข) จะกินหน่วยความจำ GPU
 - กด + (`openWithBurst`): ลายกิโยเช่ (ชั้น `.burst-lines` 900px วาดครั้งเดียว + `will-change`) ขยายจากศูนย์กลางที่ปุ่ม +

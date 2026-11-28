@@ -819,6 +819,13 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   .ring-fill { transition: stroke-dashoffset .8s var(--e-in), stroke .3s ease; }
   .sb-in { transition: transform .8s var(--e-in); }
   .view.enter .hero .guil { animation: guilloche 2.4s var(--e-in) backwards; }
+  /* ลายหมุนตามการเลื่อนหน้าจอ: ผูกกับตำแหน่งเลื่อนตรง ๆ (scroll-driven) ไม่มี JS, GPU ทำเอง, นิ่ง = ไม่เปลืองแบต
+     ใช้ property rotate แยกจาก transform จึงไม่ชนกับ animation ตอนเปิดหน้า  (เบราว์เซอร์ที่ไม่รองรับ: ลายนิ่งเฉย ๆ) */
+  @supports (animation-timeline: scroll()) {
+    .hero .guil { animation: guil-turn linear both; animation-timeline: scroll(root block); }
+    .view.enter .hero .guil { animation: guilloche 2.4s var(--e-in) backwards, guil-turn linear both; animation-timeline: auto, scroll(root block); }
+    @keyframes guil-turn { from { rotate: 0deg; } to { rotate: 150deg; } }
+  }
   @keyframes guilloche { from { transform: rotate(-24deg) scale(.96); opacity: 0; } }
   .db i { animation: bar-up .5s var(--e-in) backwards; animation-delay: calc(var(--d) * 12ms); }
   @keyframes bar-up { from { transform: scaleY(0); } }

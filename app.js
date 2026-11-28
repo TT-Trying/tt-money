@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.3.3';
+const APP_VERSION = '2.3.4';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1151,11 +1151,12 @@ function walletForCategory(cat, fallback) {
 }
 
 let sheetTimer = null, sheetOpenTimer = null, coverTimer = null;
-// แผ่นจดคลุมเต็มจอแล้ว: ไม่ต้องให้การ์ดจอวาดท้องฟ้า/หน้าข้างหลัง (มือถือการ์ดจอเล็กกดคีย์ลื่นขึ้น)
-function coverBehind(on, delay) {
+// ระหว่างแผ่นจดกำลังเปิด (~0.6 วิ) ซ่อนดาวที่ขยับ/ของประจำหน้า ให้การ์ดจอว่างไปวาดวง แล้วคืนทันทีที่เปิดเสร็จ
+// (2.3.2-2.3.3 เคยซ่อนท้องฟ้ากับหน้าข้างหลังตลอดที่แผ่นจดเปิด: เบราว์เซอร์ทิ้งภาพที่วาดไว้ ตอนปิดต้องวาดทั้งจอใหม่ = วงตอนปิดวาร์ปบนมือถือ)
+function skyQuiet(on) {
   clearTimeout(coverTimer);
-  if (!on) { document.body.classList.remove('sheet-covered'); return; }
-  coverTimer = setTimeout(() => { if (sheetOpen()) document.body.classList.add('sheet-covered'); }, delay);
+  document.body.classList.toggle('sheet-anim', on);
+  if (on) coverTimer = setTimeout(() => document.body.classList.remove('sheet-anim'), 640);
 }
 const sheetOpen = () => !$('#sheet').hidden && !$('#sheet').classList.contains('closing');
 function showSheet() {
@@ -1170,7 +1171,7 @@ function showSheet() {
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
   if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
   placeSheetClip();
-  coverBehind(true, 620);
+  skyQuiet(true);
   if (S.revealNext) { S.revealNext = false; s.classList.add('reveal'); return; }   // เปิดด้วยวงกิโยเช่ (openWithBurst จัดการ animation เอง)
   if (!reduceMotion()) {
     s.classList.add('opening');
@@ -1187,7 +1188,7 @@ function closeSheet(opts) {
   // ปุ่มย้อนกลับของมือถือ: ตอนเปิดแผ่นจดเราใส่ประวัติไว้ 1 ขั้น ปิดด้วยวิธีอื่นต้องถอยประวัติคืนด้วย
   if (!opts.fromPop && history.state && history.state.ttmSheet) { S.ignorePop = true; history.back(); }
   clearTimeout(sheetOpenTimer);
-  coverBehind(false);
+  skyQuiet(false);
   document.body.style.overflow = '';
   document.body.classList.remove('sheet-open');
   $('#main').style.transform = ''; $('#main').style.opacity = '';
@@ -1206,22 +1207,28 @@ function burstClose(s) {
   const DUR = 520, EASE = 'cubic-bezier(.6, 0, .4, 1)';   // ออกสั้นกว่าเข้านิดหน่อย
   s.classList.add('burst-out');
   if (S.revealCtl) S.revealCtl.done();
-  const ctl = circleReveal(s, o, false, DUR, [0.6, 0, 0.4, 1]);   // วงหดกลับเข้าปุ่ม +
-  const lines = burstLinesEl(o.L, o.cx, o.cy);
+  const lines = burstLinesEl(o.L, o.cx, o.cy);   // ใส่ไว้ก่อน (มองไม่เห็นจนกว่าจะเริ่ม) ให้การ์ดจอวาดลายระหว่างรอ
   document.body.append(lines);
-  lines.animate([
-    { transform: `scale(${(o.R / o.k).toFixed(4)}) rotate(0deg)`, opacity: 0 },
-    { opacity: 0.85, offset: 0.4 },
-    { opacity: 1, offset: 0.88 },
-    { transform: `scale(${(o.r0 / o.k).toFixed(4)}) rotate(-140deg)`, opacity: 0 }
-  ], { duration: DUR, easing: EASE, fill: 'forwards' });
-  sheetTimer = setTimeout(() => {
-    s.hidden = true;
-    s.classList.remove('closing', 'burst-out', 'reveal');
-    ctl.done(); lines.remove();
-    const fab = $('#btn-add');           // ปุ่ม + รับวงกลับเข้าไป
-    if (fab.animate) fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
-  }, DUR);
+  // รอ 2 เฟรมก่อนเริ่มหด: เฟรมแรกหลังกดปิด เครื่องต้องคืนหน้าข้างหลัง (ท้องฟ้า/หน้าภาพรวม) และวาดใหม่ ซึ่งหนัก
+  // ถ้าเริ่ม animation เลย เวลาของวงจะเดินไปแล้วระหว่างที่จอค้าง = วงกระโดด (มือถือรุ่นประหยัดเห็นชัด) รอแล้วค่อยเริ่ม วงจะหดครบทุกจังหวะ
+  const begin = () => {
+    if (!s.classList.contains('burst-out') || s.hidden) { lines.remove(); return; }   // เปิดใหม่ระหว่างรอ
+    const ctl = circleReveal(s, o, false, DUR, [0.6, 0, 0.4, 1]);   // วงหดกลับเข้าปุ่ม +
+    lines.animate([
+      { transform: `scale(${(o.R / o.k).toFixed(4)}) rotate(0deg)`, opacity: 0 },
+      { opacity: 0.85, offset: 0.4 },
+      { opacity: 1, offset: 0.88 },
+      { transform: `scale(${(o.r0 / o.k).toFixed(4)}) rotate(-140deg)`, opacity: 0 }
+    ], { duration: DUR, easing: EASE, fill: 'forwards' });
+    sheetTimer = setTimeout(() => {
+      s.hidden = true;
+      s.classList.remove('closing', 'burst-out', 'reveal');
+      ctl.done(); lines.remove();
+      const fab = $('#btn-add');           // ปุ่ม + รับวงกลับเข้าไป
+      if (fab.animate) fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    }, DUR);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(begin));
 }
 
 function openEntry(tx) {
@@ -2104,7 +2111,7 @@ $('#sheet').addEventListener('focusout', () => {
     const my = e.touches[0].clientY - y0, mx = e.touches[0].clientX - x0;
     if (dy === 0 && Math.abs(mx) > Math.abs(my)) { y0 = null; return; }
     dy = Math.max(0, my);
-    if (dy > 2) { s.classList.add('dragging'); coverBehind(false); }   // ลากลงจะเห็นหน้าข้างหลัง
+    if (dy > 2) s.classList.add('dragging');
     if (!raf) raf = requestAnimationFrame(paint);
   }, { passive: true });
   s.addEventListener('touchend', () => {
@@ -2121,7 +2128,6 @@ $('#sheet').addEventListener('focusout', () => {
       s.style.transform = '';
       m.style.transform = ''; m.style.opacity = '';
       setTimeout(() => s.classList.remove('snap-back'), 290);
-      coverBehind(true, 320);   // เด้งกลับที่เดิม = คลุมเต็มจออีกครั้ง
     }
     dy = 0;
   }, { passive: true });

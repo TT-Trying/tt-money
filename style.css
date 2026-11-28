@@ -846,10 +846,9 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
     transition: opacity .3s ease;
   }
   body.sheet-open::before { opacity: 1; }
-  /* เปิดแผ่นจด: ดาวที่ขยับ/ของประจำหน้าหายทันที (จอกำลังมืดลงอยู่แล้ว) การ์ดจอจะได้ว่างไปวาดวงเปิดแผ่นจด
-     พอแผ่นจดคลุมเต็มจอ (sheet-covered) ท้องฟ้ากับหน้าข้างหลังก็ไม่ต้องวาดเลย  ใช้ opacity 0 ไม่ใช้ visibility (กลับมาแล้วไม่ต้องวาดเลเยอร์ใหม่) */
-  body.sheet-open .sky .sky-near, body.sheet-open .sky .sky-tws, body.sheet-open .sky .sky-obj { opacity: 0; transition: none; }
-  body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; }
+  /* แผ่นจดกำลังเปิด (sheet-anim ~0.6 วิ): ดาวที่ขยับ/ของประจำหน้าหายชั่วคราว การ์ดจอจะได้ว่างไปวาดวง แล้วคืนเมื่อเปิดเสร็จ
+     ห้ามซ่อนท้องฟ้า/#main ตลอดที่แผ่นจดเปิด: เบราว์เซอร์ทิ้งภาพที่วาดไว้ ตอนปิดต้องวาดทั้งจอใหม่ วงตอนปิดวาร์ป (2.3.3) */
+  body.sheet-anim .sky .sky-near, body.sheet-anim .sky .sky-tws, body.sheet-anim .sky .sky-obj { opacity: 0; transition: none; }
   body.sheet-open #main { transform: scale(.93) translate3d(0, 10px, 0); opacity: .55; }
   body.sheet-open .top { transform: scale(.95) translate3d(0, -6px, 0); opacity: 0; }
   body.sheet-open .dock { transform: translate3d(0, 140%, 0); }

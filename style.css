@@ -472,6 +472,9 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 }
 
 /* ---------- animation ตอนบันทึก ---------- */
+.seg-flood { position: absolute; inset: 3px; z-index: 0; border-radius: 999px; background: var(--accent); pointer-events: none; }
+.seg.flood button { color: #fff; transition: color .25s ease; }
+.sheet[data-type="Transfer"] .seg.flood button { color: var(--on-ink); }
 .fx-layer { position: fixed; inset: 0; z-index: 31; pointer-events: none; }
 .fx-ch { position: fixed; display: grid; place-items: center; line-height: 1; white-space: pre; }
 .fx-wrap { position: fixed; width: 0; height: 0; }

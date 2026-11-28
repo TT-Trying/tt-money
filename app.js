@@ -1212,58 +1212,75 @@ function saveFx(type) {
     amtEl.replaceChildren(...[...amtEl.textContent].map((ch) => h('span', null, ch)));   // แยกเป็นตัว ๆ เพื่อวัดตำแหน่ง
     // ก๊อปฟอนต์ทีละค่า (ค่าย่อ font ของตัวเลข tabular จะคืนค่าว่าง ทำให้ตัวก๊อปเล็กผิดขนาด)
     const fontOf = (el) => { const c = getComputedStyle(el); return `font-family:${c.fontFamily};font-size:${c.fontSize};font-weight:${c.fontWeight};letter-spacing:${c.letterSpacing};opacity:${c.opacity}`; };
+    // อ่านตำแหน่ง/ฟอนต์/เป้าหมายทั้งหมดก่อนรอบเดียว แล้วค่อยสร้าง element (อ่านสลับเขียน = เบราว์เซอร์ต้องคำนวณ layout ใหม่ทุกตัว)
+    const RECT = new Map([cur, ...amtEl.children].map((el) => [el, el.getBoundingClientRect()]));
+    const FONT = new Map([[cur, fontOf(cur)], [amtEl, fontOf(amtEl)]]);
+    const SEGC = [...sheet.querySelectorAll('.seg button')].map((b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const AMTC = (() => { const r = amtEl.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })();
     const clone = (el, font, parent, ox, oy) => {
-      const r = el.getBoundingClientRect();
+      const r = RECT.get(el) || el.getBoundingClientRect();
       const c = h('span', { class: 'fx-ch num', style: `left:${r.left - (ox || 0)}px;top:${r.top - (oy || 0)}px;width:${r.width}px;height:${r.height}px;${font};color:${color}` }, el.textContent);
       (parent || layer).append(c);
       return { el: c, r, x: r.left + r.width / 2, y: r.top + r.height / 2 };
     };
-    const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     const pop = (el, delay) => el && el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.9)', offset: 0.3 }, { transform: 'scale(1.08)', offset: 0.65 }, { transform: 'scale(1)' }],
       { duration: 320, delay, easing: 'ease-out' });
     const segBtn = (i) => sheet.querySelectorAll('.seg button')[i];
     let total;
 
+    // สีของชนิดที่เลือกกลืนทั้งแถบด้านบน (เปิดช่องแคปซูลให้กว้างขึ้น ปลายมนไม่เบี้ยว)
+    const seg = sheet.querySelector('.seg'), thumb = seg && seg.querySelector('.seg-thumb');
+    if (seg && thumb) {
+      const sr = seg.getBoundingClientRect(), tr = thumb.getBoundingClientRect();
+      const flood = h('span', { class: 'seg-flood', 'aria-hidden': 'true' });
+      thumb.after(flood);
+      const L0 = Math.max(0, tr.left - sr.left - 3).toFixed(1), R0 = Math.max(0, sr.right - tr.right - 3).toFixed(1);
+      flood.animate([
+        { clipPath: `inset(0px ${R0}px 0px ${L0}px round 999px)` },
+        { clipPath: 'inset(0px 0px 0px 0px round 999px)' }
+      ], { duration: 380, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+      seg.classList.add('flood');
+      seg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)', offset: 0.55 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+    }
+
     if (type === 'Income') {
-      const baht = clone(cur, fontOf(cur));
-      const digits = [...amtEl.children].map((sp) => clone(sp, fontOf(amtEl)));
+      // ฿ ลอยขึ้นไปทับแถบ "รายรับ" ก่อน แล้วดูดตัวเลขเข้าไปทีละตัว (฿ งับรับทุกตัว)
+      const baht = clone(cur, FONT.get(cur));
+      const digits = [...amtEl.children].map((sp) => clone(sp, FONT.get(amtEl)));
       disp.style.visibility = 'hidden';
-      const step = Math.min(60, 320 / Math.max(1, digits.length));
-      digits.forEach((d, i) => d.el.animate([
-        { transform: 'none', opacity: 1 },
-        { transform: `translate3d(${(baht.x - d.x).toFixed(1)}px, 0, 0) scale(.2)`, opacity: 0 }
-      ], { duration: 180, delay: i * step, easing: 'cubic-bezier(.5, 0, .75, 0)', fill: 'forwards' }));
-      // ฿ งับทีละคำ (ลำดับเฟรมเดียว ไม่ให้ animation ทับกันเอง)
-      const T1 = (digits.length - 1) * step + 180 + 80;
-      const bites = [{ offset: 0, transform: 'scale(1)' }];
-      digits.forEach((d, i) => {
-        const t = (i * step + 150) / T1;
-        bites.push({ offset: Math.min(0.97, t), transform: 'scale(1.28) rotate(-7deg)' });
-        bites.push({ offset: Math.min(0.99, t + Math.min(step, 80) / T1 * 0.6), transform: 'scale(1.04)' });
-      });
-      bites.push({ offset: 1, transform: 'scale(1.12)' });
-      bites.sort((a, b) => a.offset - b.offset).forEach((k, i, arr) => { if (i && k.offset <= arr[i - 1].offset) k.offset = Math.min(1, arr[i - 1].offset + 0.001); });
-      baht.el.animate(bites, { duration: T1, fill: 'forwards' });
-      // อิ่มแล้วลอยเข้ากระเป๋าที่เลือก (ถ้ามองไม่เห็นกระเป๋า: หย่อนลงแล้วจางไป)
-      const chip = sheet.querySelector('[data-wgroup="main"] .chip[aria-pressed="true"]');
-      const kp = sheet.querySelector('.keypad');
-      const cr = chip && chip.getBoundingClientRect();
-      const ok = cr && cr.top > 0 && cr.bottom < (kp ? kp.getBoundingClientRect().top : innerHeight);
-      const to = ok ? center(chip) : { x: baht.x, y: baht.y + 90 };
+      const T = SEGC[1];
       const wrap = h('span', { class: 'fx-wrap', style: 'left:0;top:0' });
       layer.append(wrap); wrap.append(baht.el);
+      const FLY = 320;
+      // กล่องห่อมีจุดหมุนที่มุมจอ จึงเลื่อนอย่างเดียว ส่วนการย่อทำที่ตัว ฿ ด้วย property scale (หมุนรอบจุดกลางตัวเอง ไม่ชนกับการงับ)
       wrap.animate([
-        { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-        { transform: `translate3d(${((to.x - baht.x) * 0.45).toFixed(1)}px, ${((to.y - baht.y) * 0.45 - 34).toFixed(1)}px, 0)`, offset: 0.5 },
-        { transform: `translate3d(${(to.x - baht.x).toFixed(1)}px, ${(to.y - baht.y).toFixed(1)}px, 0) scale(.3)`, opacity: 0 }
-      ], { duration: 380, delay: T1, easing: 'cubic-bezier(.45, 0, .55, 1)', fill: 'forwards' });
-      if (ok) pop(chip, T1 + 340);
-      total = T1 + 380 + (ok ? 160 : 0);
+        { transform: 'translate3d(0, 0, 0)' },
+        { transform: `translate3d(${((T.x - baht.x) * 0.55).toFixed(1)}px, ${((T.y - baht.y) * 0.55 - 26).toFixed(1)}px, 0)`, offset: 0.55 },
+        { transform: `translate3d(${(T.x - baht.x).toFixed(1)}px, ${(T.y - baht.y).toFixed(1)}px, 0)` }
+      ], { duration: FLY, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+      baht.el.animate([{ scale: '1' }, { scale: '.85', offset: 0.55 }, { scale: '.72' }], { duration: FLY, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+      const step = Math.min(55, 300 / Math.max(1, digits.length)), SUCK = 260;
+      const arrive = digits.map((d, i) => FLY - 40 + i * step + SUCK);
+      digits.forEach((d, i) => d.el.animate([
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        { transform: `translate3d(${(T.x - d.x).toFixed(1)}px, ${(T.y - d.y).toFixed(1)}px, 0) scale(.12)`, opacity: 0.2 }
+      ], { duration: SUCK, delay: FLY - 40 + i * step, easing: 'cubic-bezier(.55, 0, .85, .35)', fill: 'forwards' }));   // เร่งปลาย = ถูกดูด
+      const END = arrive[arrive.length - 1] + 140;
+      const bites = [{ offset: 0, transform: 'scale(1)' }, { offset: Math.min(0.9, (FLY - 40) / END), transform: 'scale(1)' }];
+      arrive.forEach((t) => {
+        bites.push({ offset: Math.min(0.96, (t - 30) / END), transform: 'scale(1.32) rotate(-8deg)' });
+        bites.push({ offset: Math.min(0.98, (t + 40) / END), transform: 'scale(1.02)' });
+      });
+      bites.push({ offset: 1, transform: 'scale(0)' });
+      bites.sort((a, b) => a.offset - b.offset).forEach((k, i, arr) => { if (i && k.offset <= arr[i - 1].offset) k.offset = Math.min(1, arr[i - 1].offset + 0.001); });
+      baht.el.animate(bites, { duration: END, fill: 'forwards' });
+      pop(segBtn(1), END - 120);
+      total = END + 160;
     } else if (type === 'Transfer') {
-      const C = center(amtEl);
+      const C = AMTC;
       const wrap = h('span', { class: 'fx-wrap', style: `left:${C.x}px;top:${C.y}px` });
       layer.append(wrap);
-      const chars = [cur, ...amtEl.children].map((el) => clone(el, fontOf(el === cur ? cur : amtEl), wrap, C.x, C.y));
+      const chars = [cur, ...amtEl.children].map((el) => clone(el, FONT.get(el === cur ? cur : amtEl), wrap, C.x, C.y));
       disp.style.visibility = 'hidden';
       const n = chars.length, R = Math.max(54, n * 11);   // วงกว้างพอให้ตัวเลขขนาดจริงเรียงรอบไม่ชนกัน
       chars.forEach((c, i) => {
@@ -1275,7 +1292,7 @@ function saveFx(type) {
           { transform: `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${(a * 180 / Math.PI + 90).toFixed(0)}deg) scale(.62)` }
         ], { duration: 780, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
       });
-      const T = center(segBtn(2));
+      const T = SEGC[2];
       wrap.animate([
         { transform: 'rotate(0deg) scale(1)', opacity: 1, easing: 'cubic-bezier(.2, 0, .3, 1)' },
         { transform: 'rotate(260deg) scale(1)', opacity: 1, offset: 0.52, easing: 'cubic-bezier(.6, 0, .9, .4)' },   // ช่วงหลังเร่ง = ถูกดูด
@@ -1284,31 +1301,36 @@ function saveFx(type) {
       pop(segBtn(2), 720);
       total = 780 + 200;
     } else {
-      const T = center(segBtn(0));
-      const chars = [cur, ...amtEl.children].map((el) => clone(el, fontOf(el === cur ? cur : amtEl)));
+      const T = SEGC[0];
+      const chars = [cur, ...amtEl.children].map((el) => clone(el, FONT.get(el === cur ? cur : amtEl)));
       disp.style.visibility = 'hidden';
-      let last = 0;
+      // ผงของแต่ละตัวเลขสร้างในเฟรมที่ตัวนั้นเริ่มสลาย (ห่างกันตัวละ 35ms) ภาระจะกระจายหลายเฟรม ไม่กองที่เฟรมแรก
+      const STAG = 35, MAXD = 90, MAXDUR = 690;
       chars.forEach((c, i) => {
         c.el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0, -4px, 0) scale(.55)' }],
-          { duration: 240, delay: i * 35, easing: 'ease-in', fill: 'forwards' });
-        const parts = c.r.width < 14 ? 4 : 7;
-        for (let k = 0; k < parts; k++) {
-          const sx = c.r.left + Math.random() * c.r.width, sy = c.r.top + c.r.height * (0.2 + Math.random() * 0.65);
-          const sz = 3 + Math.random() * 3.5;
-          const dot = h('i', { class: 'fx-dot', style: `left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;background:${color}` });
-          layer.append(dot);
-          const dx = T.x - sx, dy = T.y - sy;
-          const mx = dx * 0.35 + (Math.random() - 0.5) * 70, my = dy * 0.35 - 24 - Math.random() * 46;   // โค้งขึ้นเหมือนผงลอย
-          const dur = 540 + Math.random() * 150, delay = i * 35 + Math.random() * 90;
-          last = Math.max(last, dur + delay);
-          dot.animate([
-            { transform: 'translate3d(0, 0, 0) scale(.6)', opacity: 0 },
-            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1, offset: 0.08 },
-            { transform: `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) scale(1.1)`, opacity: 0.95, offset: 0.48 },
-            { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.3)`, opacity: 0.25 }
-          ], { duration: dur, delay, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
-        }
+          { duration: 240, delay: i * STAG, easing: 'ease-in', fill: 'forwards' });
+        const spawn = () => {
+          const frag = document.createDocumentFragment();
+          const parts = c.r.width < 14 ? 3 : 5;
+          for (let k = 0; k < parts; k++) {
+            const sx = c.r.left + Math.random() * c.r.width, sy = c.r.top + c.r.height * (0.2 + Math.random() * 0.65);
+            const sz = 3 + Math.random() * 3.5;
+            const dot = h('i', { class: 'fx-dot', style: `left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;background:${color}` });
+            frag.append(dot);
+            const dx = T.x - sx, dy = T.y - sy;
+            const mx = dx * 0.35 + (Math.random() - 0.5) * 70, my = dy * 0.35 - 24 - Math.random() * 46;   // โค้งขึ้นเหมือนผงลอย
+            dot.animate([
+              { transform: 'translate3d(0, 0, 0) scale(.6)', opacity: 0 },
+              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1, offset: 0.08 },
+              { transform: `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) scale(1.1)`, opacity: 0.95, offset: 0.48 },
+              { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.3)`, opacity: 0.25 }
+            ], { duration: 540 + Math.random() * (MAXDUR - 540), delay: Math.random() * MAXD, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
+          }
+          layer.append(frag);
+        };
+        if (i === 0) spawn(); else setTimeout(spawn, i * STAG);
       });
+      const last = (chars.length - 1) * STAG + MAXD + MAXDUR;
       pop(segBtn(0), last - 120);
       total = last + 200;
     }

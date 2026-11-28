@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '2.0.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -393,6 +393,14 @@ function animateDynamic(root, entering) {
     el.style.transform = `scaleX(${from / 100})`;
     requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = `scaleX(${w / 100})`; }));
   });
+  root.querySelectorAll('[data-ring]').forEach((el) => {
+    const k = el.dataset.ring, f = Number(el.dataset.f) || 0, c = Number(el.dataset.c);
+    const from = entering ? 0 : (S.barPrev['ring:' + k] !== undefined ? S.barPrev['ring:' + k] : 0);
+    S.barPrev['ring:' + k] = f;
+    if (rm) { el.style.strokeDashoffset = c * (1 - f); return; }
+    el.style.strokeDashoffset = c * (1 - from);
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.strokeDashoffset = c * (1 - f); }));
+  });
   root.querySelectorAll('[data-txk]').forEach((el) => {
     const k = el.dataset.txk;
     if (!entering && !rm && !S.seenTx.has(k)) el.classList.add('tx-new');
@@ -401,20 +409,34 @@ function animateDynamic(root, entering) {
 }
 function skeleton(kind) {
   const rows = (n) => Array.from({ length: n }, () => h('div', { class: 'sk-row' }, h('span', { class: 'sk sk-a' }), h('span', { class: 'sk sk-b' })));
-  if (kind === 'home') return [h('div', { class: 'sk sk-hero' }), h('div', { class: 'card' }, rows(3)), h('div', { class: 'card' }, rows(4))];
+  if (kind === 'home') return [h('div', { class: 'sk sk-title' }), h('div', { class: 'sk sk-hero' }), h('div', { class: 'sk sk-rail' }), h('div', { class: 'card' }, rows(4))];
   return [h('div', { class: 'card' }, rows(7))];
 }
 
 // ------------------------------------------------------------ navigation / render
+// ทำงานหนัก (สร้างหน้าใหม่) หลังเบราว์เซอร์วาดเฟรมถัดไปแล้ว:
+// animation ที่วิ่งบน GPU (แถบเมนู, แผ่นจดเลื่อนลง) จะเริ่มทันทีที่แตะ ไม่ต้องรอ CPU สร้างหน้าเสร็จ
+function afterPaint(fn) {
+  if (reduceMotion()) { fn(); return; }
+  requestAnimationFrame(() => setTimeout(fn, 0));
+}
 function go(view) {
-  $('#btn-add').classList.remove('tuck');
+  $('.dock').classList.remove('mini');
   if (view === S.view && !$('#v-' + view).hidden) { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); return; }
   const a = VIEWS.indexOf(S.view), b = VIEWS.indexOf(view);
   S.navDir = a < 0 || b < 0 ? 'up' : (b > a ? 'r' : 'l');
   S.view = view;
   if (view === 'list' && !S.month) S.month = curMonth();
-  window.scrollTo(0, 0);
-  render();
+  document.querySelectorAll('.tab').forEach((t) => {
+    if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  moveTabInk();                       // แถบเมนูเลื่อนทันที
+  afterPaint(() => {
+    if (S.view !== view) return;      // กดแท็บอื่นต่อเร็ว ๆ: ทำแค่อันล่าสุด
+    window.scrollTo(0, 0);
+    render();
+    if (view === 'list') loadList(S.month, !!S.lists[S.month]);
+  });
   const activeSvg = $(`.tab[data-view="${view}"] svg`);
   if (activeSvg) {
     const hops = view === 'wallets'
@@ -424,14 +446,13 @@ function go(view) {
       : [{ transform: 'translate3d(0, 3px, 0) scale(.82)' }, { transform: 'translate3d(0, -4px, 0) scale(1.16)', offset: 0.5 }, { transform: 'translateY(-1px) scale(1.05)' }];
     springEl(activeSvg, hops, 340, 'cubic-bezier(.28, 1.25, .52, 1)');
   }
-  if (view === 'list') loadList(S.month, !!S.lists[S.month]);
 }
 function moveMonth(k) {
   S.month = shiftMonth(S.month, k);
   S.navDir = k > 0 ? 'r' : 'l';
   buzz(6);
   render();
-  const title = $('#v-list .month-nav strong');
+  const title = $('#v-list .month-nav .v-title');
   springEl(title, [
     { opacity: 0, transform: `translate3d(${k > 0 ? 20 : -20}px, 0, 0) scale(.94)` },
     { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
@@ -473,7 +494,8 @@ function render(opts) {
   derive();
   const setup = !S.cfg || S.view === 'setup';
   const cur = setup ? 'setup' : S.view;
-  const key = [cur, S.month, S.queue.length, !!S.installEvt, JSON.stringify(S.boot), JSON.stringify(S.list), S.listErr[S.month] || ''].join('|');
+  const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
+  const key = [cur, S.month, S.queue.length, !!S.installEvt, greeting(now), now.getDate(), JSON.stringify(S.boot), JSON.stringify(S.list), S.listErr[S.month] || ''].join('|');
   if (opts.bg && key === S.lastKey) return;          // ข้อมูลไม่เปลี่ยน ไม่ต้องวาดใหม่ (ไม่กระพริบ)
   S.lastKey = key;
 
@@ -484,6 +506,7 @@ function render(opts) {
     if (b.dataset.view === S.view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   moveTabInk();
+  $('.brand').textContent = { home: 'TT Money', list: 'รายการ', wallets: 'กระเป๋า', setup: 'ตั้งค่า' }[cur] || 'TT Money';
 
   const el = $('#v-' + cur);
   const sig = cur + '|' + (cur === 'list' ? S.month : '');
@@ -552,17 +575,12 @@ function renderHome() {
   const total = round2(ws.reduce((s, w) => s + Number(w.balance || 0), 0));
   const savings = round2(ws.filter((w) => w.type === 'Savings').reduce((s, w) => s + Number(w.balance || 0), 0));
   const notStarted = ws.every((w) => !w.opening);
-  const sm = b.summary;
-  const maxCat = Math.max(1, ...sm.expenseByCategory.map((c) => c.amount));
+  const now = new Date();
 
   const els = [
-    h('div', { class: 'hero', 'data-flash': '' },
-      h('div', { class: 'hero-label' }, 'ยอดคงเหลือรวม'),
-      h('div', { class: 'hero-amount num' }, h('small', null, '฿'), tw('total', total, null, true)),
-      h('div', { class: 'hero-sub' },
-        h('span', null, 'ใช้ได้ ', h('b', { class: 'num' }, tw('avail', round2(total - savings)))),
-        h('span', null, 'เงินเก็บ ', h('b', { class: 'num' }, tw('sav', savings)))),
-      dailyBox(ws, round2(total - savings))),
+    h('header', { class: 'v-head' },
+      h('div', { class: 'eyebrow' }, greeting(now)),
+      h('h1', { class: 'v-title' }, `${TH_DAYS_FULL[now.getDay()]} ${now.getDate()} ${TH_MONTHS[now.getMonth()]}`)),
   ];
   if (notStarted) els.push(h('div', { class: 'notice' },
     'ยังไม่ได้ใส่ยอดตั้งต้นของกระเป๋า ยอดคงเหลือจะยังไม่ตรงกับเงินจริง',
@@ -571,37 +589,33 @@ function renderHome() {
     `มี ${S.queue.length} รายการที่ยังไม่ได้ส่งขึ้น Google Sheet (บันทึกไว้ในเครื่องแล้ว)`,
     h('div', null, h('button', { class: 'btn', type: 'button', onclick: () => syncNow(false) }, 'ส่งตอนนี้'))));
 
-  els.push(h('section', null, h('h2', null, 'กระเป๋า'),
-    h('div', { class: 'ledger' }, ws.map((w) => h('div', { class: 'ledger-row', 'data-flash': '' },
-      h('span', { class: 'name' }, w.name),
-      w.type === 'Savings' ? h('span', { class: 'tag' }, 'เงินเก็บ') : null,
-      tw('w:' + w.name, Number(w.balance || 0), 'amt num' + (w.balance < 0 ? ' neg' : '')))))));
-
+  els.push(todayCard(ws, total, savings));
+  els.push(walletRail(ws, total, savings));
+  els.push(monthCard(b.summary));
   els.push(h('section', { class: 'card' },
-    h('h2', null, 'เดือนนี้ (' + monthLabel(sm.month) + ')'),
-    h('div', { class: 'month-head' },
-      h('span', { 'data-flash': '' }, 'จ่าย ', tw('exp', Number(sm.expenseTotal || 0), 'big num neg')),
-      h('span', { 'data-flash': '' }, 'รับ ', tw('inc', Number(sm.incomeTotal || 0), 'big num pos'))),
-    sm.expenseByCategory.length
-      ? h('ul', { class: 'bars' }, sm.expenseByCategory.slice(0, 6).map((c) => {
-          const ik = catIconKey(c.category);
-          return h('li', null,
-            h('span', { class: 'bar-cat' }, ik ? svgIcon(ik, 16) : null, c.category),
-            h('span', { class: 'num' }, money(c.amount)),
-            h('span', { class: 'bar', 'aria-hidden': 'true' },
-              h('span', { 'data-bar': 'c:' + c.category, 'data-w': Math.max(2, c.amount / maxCat * 100) })));
-        }))
-      : h('p', { class: 'muted' }, 'ยังไม่มีรายจ่ายเดือนนี้')));
-
-  els.push(h('section', { class: 'card' }, h('h2', null, 'ล่าสุด'),
-    b.recent.length ? h('ul', { class: 'tx-list' }, b.recent.slice(0, 8).map(txItem)) : h('p', { class: 'muted' }, 'ยังไม่มีรายการ กดปุ่ม จด เพื่อเริ่ม'),
-    h('button', { class: 'link', type: 'button', onclick: () => go('list') }, 'ดูทั้งหมด', uiIcon('chevR', 15))));
+    h('div', { class: 'sec-head' }, h('h2', null, 'ล่าสุด'),
+      h('button', { class: 'link', type: 'button', onclick: () => go('list') }, 'ดูทั้งหมด', uiIcon('chevR', 15))),
+    b.recent.length ? h('ul', { class: 'tx-list' }, b.recent.slice(0, 6).map((t) => txItem(t))) : h('p', { class: 'muted' }, 'ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่ม')));
   $('#v-home').replaceChildren(...els);
+}
+
+const TH_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+// คำทักตามช่วงเวลา (ราตรีสวัสดิ์ = ฝันดีก่อนนอน ใช้ตอนดึกเท่านั้น)
+function greeting(d) {
+  const hr = d.getHours();
+  if (hr < 5) return 'ดึกแล้วนะ พักผ่อนบ้าง';
+  if (hr < 11) return 'อรุณสวัสดิ์';
+  if (hr < 13) return 'สวัสดีตอนเที่ยง';
+  if (hr < 16) return 'สวัสดีตอนบ่าย';
+  if (hr < 19) return 'สวัสดีตอนเย็น';
+  if (hr < 22) return 'สวัสดีตอนค่ำ';
+  return 'ราตรีสวัสดิ์';
 }
 
 // งบวันนี้ = (เงินที่ใช้ได้ + ที่จ่ายไปแล้ววันนี้) ÷ จำนวนวันที่เหลือในเดือน (นับวันนี้ด้วย)
 // บวกที่จ่ายวันนี้กลับเข้าไป จะได้ไม่ใช่ว่ายิ่งจ่าย งบวันนี้ยิ่งหด
-function dailyBox(ws, avail) {
+function dailyBudget(ws, avail) {
   const now = new Date();
   const today = ymdOf(now);
   const saving = new Set(ws.filter((w) => w.type === 'Savings').map((w) => w.name));
@@ -611,24 +625,92 @@ function dailyBox(ws, avail) {
     .reduce((s, t) => s + (Number(t.amount) || 0), 0));
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const daysLeft = dim - now.getDate() + 1;
-  if (avail + spent <= 0) return h('div', { class: 'daily over' }, h('div', { class: 'd-top' }, 'เงินที่ใช้ได้หมดแล้ว'),
-    h('div', { class: 'd-sub' }, 'ลองโอนจากเงินเก็บ หรือรอรายรับเข้า'));
+  if (avail + spent <= 0) return { empty: true, spent, daysLeft };
   const perDay = Math.floor((avail + spent) / daysLeft);
   const left = round2(perDay - spent);
-  const pct = perDay > 0 ? Math.min(100, spent / perDay * 100) : 100;
-  return h('div', { class: 'daily' + (left < 0 ? ' over' : pct >= 80 ? ' near' : '') },
-    h('div', { class: 'd-top' },
-      left >= 0
-        ? [h('span', null, 'วันนี้ใช้ได้อีก'), h('b', { class: 'num' }, '฿', tw('dleft', left))]
-        : [h('span', null, 'วันนี้ใช้เกินงบ'), h('b', { class: 'num' }, '฿', tw('dover', Math.abs(left)))]),
-    h('div', { class: 'd-bar', 'aria-hidden': 'true' }, h('span', { 'data-bar': 'daily', 'data-w': pct })),
-    h('div', { class: 'd-sub num' }, `จ่ายวันนี้ ${money(spent)} จากงบวันละ ${money(perDay)} · เหลือ ${daysLeft} วันในเดือน`));
+  return { perDay, left, spent, daysLeft, frac: perDay > 0 ? Math.max(0, Math.min(1, left / perDay)) : 0 };
+}
+
+// การ์ดหลัก: วงแหวนงบวันนี้ + รอยปรุแบบสมุดฝาก + ยอดรวมด้านล่าง
+function todayCard(ws, total, savings) {
+  const avail = round2(total - savings);
+  const d = dailyBudget(ws, avail);
+  const state = d.empty || d.left < 0 ? 'over' : d.frac <= 0.2 ? 'near' : 'ok';
+  const R = 52, C = +(2 * Math.PI * R).toFixed(2);
+  const ring = h('div', { class: 'ring', 'aria-hidden': 'true' });
+  ring.innerHTML = `<svg viewBox="0 0 128 128" width="128" height="128"><circle class="ring-track" cx="64" cy="64" r="${R}"/>` +
+    `<circle class="ring-fill" cx="64" cy="64" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-ring="today" data-f="${d.empty ? 0 : d.frac}" data-c="${C}"/></svg>`;
+  ring.append(h('div', { class: 'ring-mid' },
+    h('b', { class: 'num' }, d.empty ? '0%' : Math.round(d.frac * 100) + '%'), h('span', null, 'เหลือ')));
+  let main;
+  if (d.empty) main = [h('div', { class: 't-lbl' }, 'เงินที่ใช้ได้หมดแล้ว'), h('div', { class: 't-sub' }, 'ลองโอนจากเงินเก็บ หรือรอรายรับเข้า')];
+  else main = [
+    h('div', { class: 't-lbl' }, d.left >= 0 ? 'วันนี้ใช้ได้อีก' : 'วันนี้ใช้เกินงบ'),
+    h('div', { class: 't-amt num' }, h('small', null, '฿'), d.left >= 0 ? tw('dleft', d.left, null, true) : tw('dover', Math.abs(d.left))),
+    h('div', { class: 't-sub num' }, `จ่ายแล้ว ${money(d.spent)} · งบวันละ ${money(d.perDay)}`),
+    h('div', { class: 't-chip' }, `อีก ${d.daysLeft} วันจะสิ้นเดือน`)];
+  return h('section', { class: 'hero ' + state, 'data-flash': '' },
+    h('i', { class: 'guil', 'aria-hidden': 'true' }),
+    h('div', { class: 'hero-top' }, ring, h('div', { class: 'hero-txt' }, main)),
+    h('div', { class: 'perf', 'aria-hidden': 'true' }),
+    h('div', { class: 'hero-foot' },
+      h('div', null, h('span', null, 'ยอดรวม'), h('b', { class: 'num' }, tw('total', total))),
+      h('div', null, h('span', null, 'ใช้ได้'), h('b', { class: 'num' }, tw('avail', avail))),
+      h('div', null, h('span', null, 'เงินเก็บ'), h('b', { class: 'num' }, tw('sav', savings)))));
+}
+
+// กระเป๋าเป็นบัตรเลื่อนแนวนอน สีตามประเภท
+const WALLET_LOOK = {
+  Cash: { h: 152, ico: 'salary', lbl: 'เงินสด' }, Bank: { h: 218, ico: 'bank', lbl: 'ธนาคาร' },
+  'E-wallet': { h: 188, ico: 'phone', lbl: 'e-wallet' }, Savings: { h: 40, ico: 'saving', lbl: 'เงินเก็บ' },
+  Other: { h: 255, ico: 'more', lbl: 'อื่น ๆ' }
+};
+const walletLook = (w) => WALLET_LOOK[w.type] || WALLET_LOOK.Other;
+function walletRail(ws) {
+  const cards = ws.map((w) => {
+    const lk = walletLook(w);
+    return h('button', { type: 'button', class: 'wcard', style: `--wh:${lk.h}`, 'data-flash': '',
+      onclick: () => { S.openWallets.add(w.name); S.flipWallet = w.name; go('wallets'); } },
+      h('span', { class: 'foil', 'aria-hidden': 'true' }),
+      h('span', { class: 'wc-top' }, svgIcon(lk.ico, 16), h('span', null, lk.lbl)),
+      h('span', { class: 'wc-name' }, w.name),
+      tw('w:' + w.name, Number(w.balance || 0), 'wc-bal num' + (w.balance < 0 ? ' neg' : '')));
+  });
+  return h('section', null,
+    h('div', { class: 'sec-head' }, h('h2', null, 'กระเป๋า'),
+      h('button', { class: 'link', type: 'button', onclick: () => go('wallets') }, 'จัดการ', uiIcon('chevR', 15))),
+    h('div', { class: 'rail' }, cards));
+}
+
+// สรุปเดือน: แถบสีต่อกันตามหมวด (สีเดียวกับไอคอนหมวด) + รายการหมวด
+function monthCard(sm) {
+  const [, mo] = sm.month.split('-').map(Number);
+  const cats = sm.expenseByCategory;
+  const tot = cats.reduce((s, c) => s + c.amount, 0) || 1;
+  const top = cats.slice(0, 5);
+  const rest = round2(cats.slice(5).reduce((s, c) => s + c.amount, 0));
+  const segs = top.map((c) => ({ name: c.category, amount: c.amount, hue: catHue(c.category) }));
+  if (rest > 0) segs.push({ name: 'อื่น ๆ', amount: rest, hue: null });
+  return h('section', { class: 'card month' },
+    h('div', { class: 'sec-head' }, h('h2', null, TH_MONTHS_FULL[mo - 1]),
+      h('span', { class: 'm-io num' }, h('span', { 'data-flash': '' }, 'รับ ', tw('inc', Number(sm.incomeTotal || 0), 'pos')))),
+    h('div', { class: 'm-big num', 'data-flash': '' }, h('small', null, 'ใช้ไป ฿'), tw('exp', Number(sm.expenseTotal || 0))),
+    cats.length ? [
+      h('div', { class: 'stackbar', 'aria-hidden': 'true' },
+        h('span', { class: 'sb-in', 'data-bar': 'month', 'data-w': 100 },
+          segs.map((s) => h('i', { style: `flex:${s.amount};` + (s.hue === null ? '' : `--h:${s.hue}`), class: s.hue === null ? 'rest' : null })))),
+      h('ul', { class: 'legend' }, segs.map((s) => h('li', null,
+        h('span', { class: 'lg-dot' + (s.hue === null ? ' rest' : ''), style: s.hue === null ? null : `--h:${s.hue}` }),
+        h('span', { class: 'lg-name' }, s.name),
+        h('span', { class: 'lg-pct num' }, Math.round(s.amount / tot * 100) + '%'),
+        h('b', { class: 'num' }, money(s.amount)))))
+    ] : h('p', { class: 'muted' }, 'ยังไม่มีรายจ่ายเดือนนี้'));
 }
 
 function txBadge(t) {
   const kind = (t.type || '').toLowerCase();
   const key = t.type === 'Transfer' ? 'transfer' : catIconKey(t.category);
-  const box = h('span', { class: 'tx-ico ' + kind, 'aria-hidden': 'true' });
+  const box = h('span', { class: 'tx-ico ' + kind, 'aria-hidden': 'true', style: t.type === 'Transfer' ? null : `--h:${catHue(t.category)}` });
   if (key) box.append(svgIcon(key, 17));
   else box.append(catInitial(t.category));
   return box;
@@ -696,7 +778,7 @@ function groupByDay(items) {
   return groups.map((g) => {
     const dayExp = round2(g.items.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
     const y = g.d.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + g.d.slice(0, 4) : '';
-    return h('section', { class: 'card day-card' },
+    return h('section', { class: 'card day-card', id: 'day-' + g.d },
       h('div', { class: 'day' }, h('span', null, dayLabel(g.d) + y), dayExp ? h('span', { class: 'num' }, 'จ่าย ' + money(dayExp)) : null),
       h('ul', { class: 'tx-list' }, g.items.map((t) => txItem(t, { del: true }))));
   });
@@ -704,10 +786,14 @@ function groupByDay(items) {
 
 function renderList() {
   const el = $('#v-list');
-  const head = h('div', { class: 'month-nav' },
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'เดือนก่อน', onclick: () => moveMonth(-1) }, uiIcon('chevL', 20)),
-    h('strong', null, monthLabel(S.month)),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'เดือนถัดไป', onclick: () => moveMonth(1) }, uiIcon('chevR', 20)));
+  const [yy, mm] = S.month.split('-').map(Number);
+  const head = h('header', { class: 'v-head month-nav' },
+    h('div', null,
+      h('div', { class: 'eyebrow' }, 'รายการ · ' + yy),
+      h('strong', { class: 'v-title' }, TH_MONTHS_FULL[mm - 1])),
+    h('div', { class: 'mn-btns' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'เดือนก่อน', onclick: () => moveMonth(-1) }, uiIcon('chevL', 20)),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'เดือนถัดไป', onclick: () => moveMonth(1) }, uiIcon('chevR', 20))));
   const input = h('input', { class: 'search-in', id: 'search', type: 'search', enterkeyhint: 'search', autocomplete: 'off',
     placeholder: 'ค้นหา เช่น grab, กาแฟ, 55', value: S.q || '', 'aria-label': 'ค้นหารายการ' });
   const clear = h('button', { type: 'button', class: 'search-x', 'aria-label': 'ล้างคำค้น', hidden: !S.q }, uiIcon('close', 16));
@@ -743,9 +829,35 @@ function fillListResults() {
   }
   const exp = round2(items.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
   box.replaceChildren(
-    h('p', { class: 'muted list-sum' }, `${items.length} รายการ · รายจ่ายรวม `, h('b', { class: 'num neg' }, tw('lexp:' + S.month, exp))),
+    dayBars(items, exp),
     ...groupByDay(items));
   return true;
+}
+
+// กราฟแท่งรายจ่ายรายวันของเดือน แตะแท่งแล้วเลื่อนไปวันนั้น
+function dayBars(items, exp) {
+  const [y, m] = S.month.split('-').map(Number);
+  const dim = new Date(y, m, 0).getDate();
+  const per = Array(dim + 1).fill(0);
+  for (const t of items) if (t.type === 'Expense') per[Number(normDT(t.dateTime).slice(8, 10))] += share(t);
+  const max = Math.max(1, ...per);
+  const today = ymdOf(new Date());
+  const days = [];
+  for (let d = 1; d <= dim; d++) days.push(d);
+  const avg = exp / Math.max(1, S.month === curMonth() ? new Date().getDate() : dim);
+  return h('section', { class: 'card daybars' },
+    h('div', { class: 'db-head' },
+      h('div', null, h('span', { class: 'eyebrow' }, 'ใช้ไปทั้งเดือน'), h('div', { class: 'm-big num' }, h('small', null, '฿'), tw('lexp:' + S.month, exp))),
+      h('div', { class: 'db-meta num' }, `${items.length} รายการ`, h('br'), `เฉลี่ย ${money(Math.round(avg))}/วัน`)),
+    h('div', { class: 'db-bars', style: `--n:${dim}` }, days.map((d) => {
+      const ymd = `${S.month}-${pad(d)}`;
+      const v = per[d];
+      return h('button', { type: 'button', class: 'db' + (ymd === today ? ' today' : '') + (v ? '' : ' zero'), style: `--v:${(v / max).toFixed(3)};--d:${d}`,
+        'aria-label': `${d} ${TH_MONTHS[m - 1]} จ่าย ${money(v)}`,
+        onclick: () => { const sec = document.getElementById('day-' + ymd); if (sec) { buzz(5); sec.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); springEl(sec, [{ transform: 'scale(.985)' }, { transform: 'scale(1)' }], 320); } else toast(`${d} ${TH_MONTHS[m - 1]} ไม่มีรายจ่าย`); } },
+        h('i'));
+    })),
+    h('div', { class: 'db-axis num', 'aria-hidden': 'true' }, h('span', null, '1'), h('span', null, String(Math.ceil(dim / 2))), h('span', null, String(dim))));
 }
 
 function fillSearch(box, words) {
@@ -864,10 +976,12 @@ function renderWallets() {
         ? h('p', { class: 'hint' }, w.difference < 0 ? 'เงินจริงน้อยกว่าในระบบ อาจมีรายจ่ายที่ลืมจด' : 'เงินจริงมากกว่าในระบบ อาจมีรายรับที่ลืมจด หรือจดรายจ่ายเกิน')
         : null,
       h('div', { class: 'row' }, h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'ชื่อกระเป๋า'), newName), renBtn));
-    const sum = h('summary', { 'data-flash': '' }, h('span', { class: 'name' }, w.name), diff,
+    const lk = walletLook(w);
+    const sum = h('summary', { 'data-flash': '' }, h('span', { class: 'w-ico' }, svgIcon(lk.ico, 18)),
+      h('span', { class: 'name' }, w.name, lk.lbl !== w.name ? h('small', null, lk.lbl) : null), diff,
       tw('ww:' + w.name, Number(w.balance || 0), 'num' + (w.balance < 0 ? ' neg' : '')),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, uiIcon('chevR', 17)));
-    const det = h('details', { class: 'wallet', open: S.openWallets.has(w.name),
+    const det = h('details', { class: 'wallet', style: `--wh:${lk.h}`, open: S.openWallets.has(w.name),
       ontoggle: (e) => {
         if (e.target.open) {
           S.openWallets.add(w.name);
@@ -875,7 +989,8 @@ function renderWallets() {
         } else S.openWallets.delete(w.name);
       } }, sum, body);
     sum.addEventListener('click', (e) => {
-      if (!det.open || reduceMotion() || det.classList.contains('closing')) return;
+      if (!det.open) { cardFlip(sum); return; }   // กำลังจะกาง: เอียงพลิก + แสงวิ่งผ่านเหมือนพลิกบัตร
+      if (reduceMotion() || det.classList.contains('closing')) return;
       e.preventDefault();
       buzz(5);
       det.classList.add('closing');
@@ -883,6 +998,7 @@ function renderWallets() {
       if (ch) ch.style.transform = 'rotate(0deg)';
       setTimeout(() => { det.open = false; det.classList.remove('closing'); if (ch) ch.style.transform = ''; }, 175);
     });
+    if (S.flipWallet === w.name) { S.flipWallet = null; afterPaint(() => cardFlip(sum)); }   // แตะบัตรจากหน้าแรกมา
     return det;
   });
 
@@ -894,11 +1010,13 @@ function renderWallets() {
     await api('addWallet', { name: addName.value.trim(), type: addType.value, opening: 0 }); toast('เพิ่มกระเป๋าแล้ว');
   }, ['add:name']);
 
+  const allTotal = round2(wallets().reduce((s, w) => s + Number(w.balance || 0), 0));
   const els = [
+    h('header', { class: 'v-head' }, h('div', { class: 'eyebrow' }, `${wallets().length} กระเป๋า · รวม ฿${money(allTotal)}`), h('h1', { class: 'v-title' }, 'กระเป๋า')),
+    h('section', null, cards),
     h('section', { class: 'card' }, h('h2', null, 'วันเริ่มใช้แอพ'),
       h('p', { class: 'hint' }, 'ยอดคงเหลือนับเฉพาะรายการตั้งแต่วันนี้ ใส่ยอดตั้งต้นของทุกกระเป๋าเป็นยอดจริงตอนเช้าของวันนั้น'),
       h('div', { class: 'row' }, h('div', { class: 'field' }, startInput), startBtn)),
-    h('section', null, h('h2', null, 'กระเป๋าของฉัน'), cards),
     h('section', { class: 'card' }, h('h2', null, 'เพิ่มกระเป๋า'),
       h('div', { class: 'stack' }, addName, addType, addBtn)),
     h('section', { class: 'stack' }, h('h2', null, 'อื่น ๆ'),
@@ -907,6 +1025,22 @@ function renderWallets() {
       h('p', { class: 'hint' }, `TT Money ${APP_VERSION}`))
   ];
   $('#v-wallets').replaceChildren(...els);
+}
+
+// กางกระเป๋า: การ์ดเอียงพลิกนิด ๆ แล้วแสงวิ่งผ่าน (เล่นเฉพาะตอนผู้ใช้กาง ไม่ผูกกับ event toggle ที่ยิงซ้ำตอนวาดหน้าใหม่)
+function cardFlip(sum) {
+  if (reduceMotion() || !sum.animate) return;
+  sum.animate([
+    { transform: 'perspective(700px) rotateX(0deg)' },
+    { transform: 'perspective(700px) rotateX(14deg) scale(.985)', offset: 0.3 },
+    { transform: 'perspective(700px) rotateX(-3deg)', offset: 0.7 },
+    { transform: 'perspective(700px) rotateX(0deg)' }
+  ], { duration: 520, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+  const sheen = h('span', { class: 'w-sheen', 'aria-hidden': 'true' });
+  sum.append(sheen);
+  const a = sheen.animate([{ transform: 'translate3d(-120%, 0, 0) skewX(-18deg)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'translate3d(260%, 0, 0) skewX(-18deg)', opacity: 0 }],
+    { duration: 640, delay: 60, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+  a.onfinish = () => sheen.remove();
 }
 
 // ------------------------------------------------------------ entry sheet (จด / แก้ไข)
@@ -927,18 +1061,26 @@ function showSheet() {
   clearTimeout(sheetTimer); clearTimeout(sheetOpenTimer);
   s.style.transform = '';
   $('#main').style.transform = ''; $('#main').style.opacity = '';
-  s.classList.remove('closing', 'dragging', 'snap-back');
+  s.classList.remove('closing', 'dragging', 'snap-back', 'reveal');
   s.hidden = false;
   document.body.style.overflow = 'hidden';
   document.body.classList.add('sheet-open');
+  if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
+  if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
+  if (S.revealNext) { S.revealNext = false; s.classList.add('reveal'); return; }   // เปิดด้วยวงกิโยเช่ (openWithBurst จัดการ animation เอง)
   if (!reduceMotion()) {
     s.classList.add('opening');
     sheetOpenTimer = setTimeout(() => s.classList.remove('opening'), 480);
   }
 }
-function closeSheet() {
+// ปิดแผ่นจด  opts.burst: ปิดด้วยวงกิโยเช่ย้อนกลับเข้าปุ่ม + (เฉพาะแผ่นที่เปิดมาจากปุ่ม +)
+//            opts.fromPop: ถูกเรียกจากปุ่มย้อนกลับของมือถือ (history ถอยไปแล้ว)
+function closeSheet(opts) {
+  opts = opts || {};
   const s = $('#sheet');
-  if (s.hidden) return;
+  if (s.hidden || s.classList.contains('closing')) return;
+  // ปุ่มย้อนกลับของมือถือ: ตอนเปิดแผ่นจดเราใส่ประวัติไว้ 1 ขั้น ปิดด้วยวิธีอื่นต้องถอยประวัติคืนด้วย
+  if (!opts.fromPop && history.state && history.state.ttmSheet) { S.ignorePop = true; history.back(); }
   clearTimeout(sheetOpenTimer);
   document.body.style.overflow = '';
   document.body.classList.remove('sheet-open');
@@ -948,7 +1090,37 @@ function closeSheet() {
   if (reduceMotion()) { s.hidden = true; return; }
   s.classList.add('closing');
   clearTimeout(sheetTimer);
+  if (opts.burst && s.classList.contains('reveal') && S.burstOrigin && s.animate) { burstClose(s); return; }
   sheetTimer = setTimeout(() => { s.hidden = true; s.classList.remove('closing'); }, 230);
+}
+
+// ย้อนกลับของ openWithBurst: แผ่นจดหดเข้าวงที่เล็กลงจนกลับเข้าปุ่ม + และลายกิโยเช่หมุนย้อนหดตามขอบวง
+function burstClose(s) {
+  const o = S.burstOrigin;
+  const DUR = 520, EASE = 'cubic-bezier(.6, 0, .4, 1)';   // ออกสั้นกว่าเข้านิดหน่อย
+  s.classList.add('burst-out');
+  const sr = s.getBoundingClientRect();
+  const x = (o.cx - sr.left).toFixed(1), y = (o.cy - sr.top).toFixed(1);
+  const clip = s.animate([
+    { clipPath: `circle(${o.R}px at ${x}px ${y}px)`, opacity: 1 },
+    { opacity: 1, offset: 0.75 },
+    { clipPath: `circle(${o.r0.toFixed(1)}px at ${x}px ${y}px)`, opacity: 0 }   // จางช่วงท้าย ให้ปุ่ม + จริงรับต่อ
+  ], { duration: DUR, easing: EASE, fill: 'forwards' });
+  const lines = h('div', { class: 'burst-lines', 'aria-hidden': 'true', style: `width:${o.L}px;height:${o.L}px;left:${o.cx - o.L / 2}px;top:${o.cy - o.L / 2}px` });
+  document.body.append(lines);
+  lines.animate([
+    { transform: `scale(${(o.R / o.k).toFixed(4)}) rotate(0deg)`, opacity: 0 },
+    { opacity: 0.85, offset: 0.4 },
+    { opacity: 1, offset: 0.88 },
+    { transform: `scale(${(o.r0 / o.k).toFixed(4)}) rotate(-140deg)`, opacity: 0 }
+  ], { duration: DUR, easing: EASE, fill: 'forwards' });
+  sheetTimer = setTimeout(() => {
+    s.hidden = true;
+    s.classList.remove('closing', 'burst-out', 'reveal');
+    clip.cancel(); lines.remove();
+    const fab = $('#btn-add');           // ปุ่ม + รับวงกลับเข้าไป
+    if (fab.animate) fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+  }, DUR);
 }
 
 function openEntry(tx) {
@@ -1016,12 +1188,24 @@ function baseItem(f) {
   return it;
 }
 
+// ข้อความ → ส่วนที่ต้องแก้ (สั่นให้เห็นว่าต้องไปแก้ตรงไหน)
+const ERR_TARGET = { 'เลือกหมวดก่อน': '.cat-flow', 'เลือกกระเป๋าก่อน': '[data-wgroup="main"]', 'เลือกกระเป๋าปลายทาง': '[data-wgroup="to"]' };
 function showEntryError(msg) {
   const el = $('#entry-err');
   if (!el) return;
   el.textContent = msg; el.hidden = false;
-  const d = $('#amount-display');
-  if (d && !reduceMotion() && d.animate) {
+  const rm = reduceMotion() || !el.animate;
+  if (!rm) el.animate([{ opacity: 0, transform: 'translate3d(-8px, 0, 0) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3, 1.35, .6, 1)' });
+  const sel = ERR_TARGET[msg];
+  const sec = sel && $('#sheet ' + sel) && $('#sheet ' + sel).closest('.sec');
+  if (sec) {
+    sec.classList.remove('need'); void sec.offsetWidth; sec.classList.add('need');
+    setTimeout(() => sec.classList.remove('need'), 1600);
+    const sc = $('.sheet-scroll'), sr = sec.getBoundingClientRect(), cr = sc.getBoundingClientRect();
+    if (sr.top < cr.top || sr.bottom > cr.bottom) sec.scrollIntoView({ block: 'nearest', behavior: rm ? 'auto' : 'smooth' });
+  }
+  const d = sec || $('#amount-display');
+  if (d && !rm) {
     d.animate([
       { transform: 'translate3d(0, 0, 0)' },
       { transform: 'translate3d(-7px, 0, 0)', offset: 0.2 },
@@ -1038,21 +1222,168 @@ function reopenWithError(saved, msg) {
   showEntryError(msg);
 }
 
+// ------------------------------------------------------------ animation ตอนกดบันทึก (แยกตามชนิด)
+// รายจ่าย: ตัวเลขสลายเป็นผงแล้วลอยเข้าแถบ "รายจ่าย"   รายรับ: ฿ กลืนตัวเลขทีละตัวแล้วลอยเข้ากระเป๋าที่เลือก
+// โอนย้าย: ตัวเลขหมุนเรียงเป็นวงแล้วถูกดูดเข้าแถบ "โอนย้าย"
+// ตัวเลขจริงอยู่ในกล่องที่ตัดขอบ จึงก๊อปแต่ละตัวไปไว้ในชั้นลอย (.fx-layer) ที่ตำแหน่งเดิมก่อนค่อยขยับ (transform/opacity ล้วน)
+function saveFx(type) {
+  return new Promise((resolve) => {
+    const disp = $('#amount-display'), sheet = $('#sheet');
+    const amtEl = disp && disp.querySelector('.amt'), cur = disp && disp.querySelector('small');
+    if (reduceMotion() || !amtEl || !cur || !document.body.animate) { resolve(); return; }
+    S.fxBusy = true;
+    sheet.classList.add('saving');
+    const layer = h('div', { class: 'fx-layer', 'aria-hidden': 'true' });
+    document.body.append(layer);
+    const cs = getComputedStyle(amtEl), color = cs.color;
+    amtEl.replaceChildren(...[...amtEl.textContent].map((ch) => h('span', null, ch)));   // แยกเป็นตัว ๆ เพื่อวัดตำแหน่ง
+    // ก๊อปฟอนต์ทีละค่า (ค่าย่อ font ของตัวเลข tabular จะคืนค่าว่าง ทำให้ตัวก๊อปเล็กผิดขนาด)
+    const fontOf = (el) => { const c = getComputedStyle(el); return `font-family:${c.fontFamily};font-size:${c.fontSize};font-weight:${c.fontWeight};letter-spacing:${c.letterSpacing};opacity:${c.opacity}`; };
+    // อ่านตำแหน่ง/ฟอนต์/เป้าหมายทั้งหมดก่อนรอบเดียว แล้วค่อยสร้าง element (อ่านสลับเขียน = เบราว์เซอร์ต้องคำนวณ layout ใหม่ทุกตัว)
+    const RECT = new Map([cur, ...amtEl.children].map((el) => [el, el.getBoundingClientRect()]));
+    const FONT = new Map([[cur, fontOf(cur)], [amtEl, fontOf(amtEl)]]);
+    const SEGC = [...sheet.querySelectorAll('.seg button')].map((b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const AMTC = (() => { const r = amtEl.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })();
+    const clone = (el, font, parent, ox, oy) => {
+      const r = RECT.get(el) || el.getBoundingClientRect();
+      const c = h('span', { class: 'fx-ch num', style: `left:${r.left - (ox || 0)}px;top:${r.top - (oy || 0)}px;width:${r.width}px;height:${r.height}px;${font};color:${color}` }, el.textContent);
+      (parent || layer).append(c);
+      return { el: c, r, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    };
+    const pop = (el, delay) => el && el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.9)', offset: 0.3 }, { transform: 'scale(1.08)', offset: 0.65 }, { transform: 'scale(1)' }],
+      { duration: 320, delay, easing: 'ease-out' });
+    const segBtn = (i) => sheet.querySelectorAll('.seg button')[i];
+    const FX = 460;          // สีกลืนแถบ + ตัวเลขไปถึงแถบ จบพร้อมกันที่เวลานี้ แล้วปิดแผ่นจดต่อทันที
+    let total;
+
+    // สีของชนิดที่เลือกกลืนทั้งแถบด้านบน (เปิดช่องแคปซูลให้กว้างขึ้น ปลายมนไม่เบี้ยว)
+    const seg = sheet.querySelector('.seg'), thumb = seg && seg.querySelector('.seg-thumb');
+    if (seg && thumb) {
+      const sr = seg.getBoundingClientRect(), tr = thumb.getBoundingClientRect();
+      const flood = h('span', { class: 'seg-flood', 'aria-hidden': 'true' });
+      thumb.after(flood);
+      const L0 = Math.max(0, tr.left - sr.left - 3).toFixed(1), R0 = Math.max(0, sr.right - tr.right - 3).toFixed(1);
+      flood.animate([
+        { clipPath: `inset(0px ${R0}px 0px ${L0}px round 999px)` },
+        { clipPath: 'inset(0px 0px 0px 0px round 999px)' }
+      ], { duration: FX, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' });
+      seg.classList.add('flood');
+      seg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)', offset: 0.8 }, { transform: 'scale(1)' }], { duration: FX + 80, easing: 'ease-out' });
+    }
+
+    if (type === 'Income') {
+      // ฿ ลอยขึ้นไปทับแถบ "รายรับ" ก่อน แล้วดูดตัวเลขเข้าไปทีละตัว (฿ งับรับทุกตัว)
+      const baht = clone(cur, FONT.get(cur));
+      const digits = [...amtEl.children].map((sp) => clone(sp, FONT.get(amtEl)));
+      disp.style.visibility = 'hidden';
+      const T = SEGC[1];
+      const wrap = h('span', { class: 'fx-wrap', style: 'left:0;top:0' });
+      layer.append(wrap); wrap.append(baht.el);
+      const FLY = 200;
+      // กล่องห่อมีจุดหมุนที่มุมจอ จึงเลื่อนอย่างเดียว ส่วนการย่อทำที่ตัว ฿ ด้วย property scale (หมุนรอบจุดกลางตัวเอง ไม่ชนกับการงับ)
+      wrap.animate([
+        { transform: 'translate3d(0, 0, 0)' },
+        { transform: `translate3d(${((T.x - baht.x) * 0.55).toFixed(1)}px, ${((T.y - baht.y) * 0.55 - 26).toFixed(1)}px, 0)`, offset: 0.55 },
+        { transform: `translate3d(${(T.x - baht.x).toFixed(1)}px, ${(T.y - baht.y).toFixed(1)}px, 0)` }
+      ], { duration: FLY, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+      baht.el.animate([{ scale: '1' }, { scale: '.85', offset: 0.55 }, { scale: '.72' }], { duration: FLY, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+      const SUCK = 160, step = Math.min(35, (FX - FLY + 40 - SUCK - 20) / Math.max(1, digits.length - 1));
+      const arrive = digits.map((d, i) => FLY - 40 + i * step + SUCK);
+      digits.forEach((d, i) => d.el.animate([
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        { transform: `translate3d(${(T.x - d.x).toFixed(1)}px, ${(T.y - d.y).toFixed(1)}px, 0) scale(.12)`, opacity: 0.2 }
+      ], { duration: SUCK, delay: FLY - 40 + i * step, easing: 'cubic-bezier(.55, 0, .85, .35)', fill: 'forwards' }));   // เร่งปลาย = ถูกดูด
+      const END = Math.max(FX, arrive[arrive.length - 1] + 40);
+      const bites = [{ offset: 0, transform: 'scale(1)' }, { offset: Math.min(0.9, (FLY - 40) / END), transform: 'scale(1)' }];
+      arrive.forEach((t) => {
+        bites.push({ offset: Math.min(0.96, (t - 30) / END), transform: 'scale(1.32) rotate(-8deg)' });
+        bites.push({ offset: Math.min(0.98, (t + 40) / END), transform: 'scale(1.02)' });
+      });
+      bites.push({ offset: 1, transform: 'scale(0)' });
+      bites.sort((a, b) => a.offset - b.offset).forEach((k, i, arr) => { if (i && k.offset <= arr[i - 1].offset) k.offset = Math.min(1, arr[i - 1].offset + 0.001); });
+      baht.el.animate(bites, { duration: END, fill: 'forwards' });
+      pop(segBtn(1), END - 200);
+      total = END;
+    } else if (type === 'Transfer') {
+      const C = AMTC;
+      const wrap = h('span', { class: 'fx-wrap', style: `left:${C.x}px;top:${C.y}px` });
+      layer.append(wrap);
+      const chars = [cur, ...amtEl.children].map((el) => clone(el, FONT.get(el === cur ? cur : amtEl), wrap, C.x, C.y));
+      disp.style.visibility = 'hidden';
+      const n = chars.length, R = Math.max(54, n * 11);   // วงกว้างพอให้ตัวเลขขนาดจริงเรียงรอบไม่ชนกัน
+      chars.forEach((c, i) => {
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+        const tx = Math.cos(a) * R - (c.x - C.x), ty = Math.sin(a) * R - (c.y - C.y);
+        c.el.animate([
+          { transform: 'none' },
+          { transform: `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${(a * 180 / Math.PI + 90).toFixed(0)}deg) scale(.62)`, offset: 0.5 },
+          { transform: `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${(a * 180 / Math.PI + 90).toFixed(0)}deg) scale(.62)` }
+        ], { duration: FX, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+      });
+      const T = SEGC[2];
+      wrap.animate([
+        { transform: 'rotate(0deg) scale(1)', opacity: 1, easing: 'cubic-bezier(.2, 0, .3, 1)' },
+        { transform: 'rotate(260deg) scale(1)', opacity: 1, offset: 0.52, easing: 'cubic-bezier(.6, 0, .9, .4)' },   // ช่วงหลังเร่ง = ถูกดูด
+        { transform: `translate3d(${(T.x - C.x).toFixed(1)}px, ${(T.y - C.y).toFixed(1)}px, 0) rotate(760deg) scale(.04)`, opacity: 0.5 }
+      ], { duration: FX, fill: 'forwards' });
+      pop(segBtn(2), FX - 200);
+      total = FX;
+    } else {
+      const T = SEGC[0];
+      const chars = [cur, ...amtEl.children].map((el) => clone(el, FONT.get(el === cur ? cur : amtEl)));
+      disp.style.visibility = 'hidden';
+      // ผงของแต่ละตัวเลขสร้างในเฟรมที่ตัวนั้นเริ่มสลาย (ห่างกันตัวละ 35ms) ภาระจะกระจายหลายเฟรม ไม่กองที่เฟรมแรก
+      const STAG = Math.min(25, 120 / Math.max(1, chars.length - 1)), MAXD = 30, MAXDUR = FX - 46 - (chars.length - 1) * Math.min(25, 120 / Math.max(1, chars.length - 1));
+      chars.forEach((c, i) => {
+        c.el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0, -4px, 0) scale(.55)' }],
+          { duration: 200, delay: i * STAG, easing: 'ease-in', fill: 'forwards' });
+        const spawn = () => {
+          const frag = document.createDocumentFragment();
+          const parts = c.r.width < 14 ? 3 : 5;
+          for (let k = 0; k < parts; k++) {
+            const sx = c.r.left + Math.random() * c.r.width, sy = c.r.top + c.r.height * (0.2 + Math.random() * 0.65);
+            const sz = 3 + Math.random() * 3.5;
+            const dot = h('i', { class: 'fx-dot', style: `left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;background:${color}` });
+            frag.append(dot);
+            const dx = T.x - sx, dy = T.y - sy;
+            const mx = dx * 0.35 + (Math.random() - 0.5) * 70, my = dy * 0.35 - 24 - Math.random() * 46;   // โค้งขึ้นเหมือนผงลอย
+            dot.animate([
+              { transform: 'translate3d(0, 0, 0) scale(.6)', opacity: 0 },
+              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1, offset: 0.08 },
+              { transform: `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) scale(1.1)`, opacity: 0.95, offset: 0.48 },
+              { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.3)`, opacity: 0.25 }
+            ], { duration: MAXDUR * (0.82 + Math.random() * 0.18), delay: Math.random() * MAXD, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
+          }
+          layer.append(frag);
+        };
+        setTimeout(spawn, 16 + i * STAG);   // เริ่มเฟรมถัดไป: ให้สีกลืนแถบเริ่มก่อน ไม่ไปกองในเฟรมที่กด
+      });
+      pop(segBtn(0), FX - 200);
+      total = FX;
+    }
+    buzz(8);
+    // ไม่คืนช่องตัวเลขให้เห็น (แผ่นจดกำลังจะปิด) ช่องนี้ถูกสร้างใหม่ทุกครั้งที่เปิด/วาดแผ่นจด
+    const done = () => { if (!S.fxBusy) return; S.fxBusy = false; layer.remove(); sheet.classList.remove('saving'); resolve(); };
+    setTimeout(done, Math.min(total, 1300));
+  });
+}
+
 async function submitEntry() {
   const f = S.form;
-  if (!f || !sheetOpen()) return;
+  if (!f || !sheetOpen() || S.fxBusy) return;
   const problem = validate(f);
   if (problem) { showEntryError(problem); return; }
   if (f.wallet && f.type !== 'Transfer' && f.category) { const m = LS.get('ttm_catWallet', {}); m[f.category.trim()] = f.wallet; LS.set('ttm_catWallet', m); }
   if (f.timeNow) f.dateTime = f.dateTime.slice(0, 11) + nowHM();   // 'ตอนนี้' = เวลาตอนกดบันทึก
   const saved = { ...f };
   buzz(12);
+  await saveFx(f.type);              // เล่น animation ตามชนิดก่อนปิดแผ่นจด
 
   if (f.editId) {
     // แก้ไข: โชว์ผลทันที ถ้า server ไม่รับค่อยย้อนกลับ
     const op = { kind: 'update', before: f.orig, after: { ...f.orig, ...baseItem(f), dateTime: normDT(f.dateTime), pending: true }, confirmed: 0 };
     closeSheet();
-    S.ops.push(op); render();
+    S.ops.push(op); afterPaint(() => render());
     S.sending++; updateSync();
     try {
       await api('updateTransaction', { id: f.editId, fields: baseItem(f) });
@@ -1075,7 +1406,7 @@ async function submitEntry() {
   const batch = { clientId: uid(), items };
   closeSheet();                 // ปิดทันที จะได้จดรายการต่อไปเร็ว ๆ
   const op = addOpFromBatch(batch, false);
-  render();                     // ยอดเงิน/สรุป/รายการ อัปเดตทันทีไม่ต้องรอ server
+  afterPaint(() => render());   // ยอดเงิน/สรุป/รายการ อัปเดตทันทีไม่ต้องรอ server (หลังแผ่นจดเริ่มเลื่อนลง)
   toast(`จดแล้ว ${f.type === 'Income' ? '+' : f.type === 'Expense' ? '−' : ''}${money(f.amount)} ${f.note.trim() || f.category || ''}`);
   S.sending++; updateSync();
   try {
@@ -1124,6 +1455,7 @@ async function deleteTx(tx) {
 }
 
 function keyPress(k) {
+  if (S.fxBusy) return;
   const f = S.form;
   const prev = f.amount;
   let a = prev;
@@ -1237,6 +1569,7 @@ const ICONS = {
   refund: { h: 175, d: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/>' },
   transfer: { h: 225, d: '<path d="M4.5 8.5h15l-3.5-3.5M19.5 15.5h-15L8 19"/>' },
   saving: { h: 150, d: '<ellipse cx="12" cy="6.5" rx="6.8" ry="2.5"/><path d="M5.2 6.5v5.2c0 1.4 3 2.5 6.8 2.5s6.8-1.1 6.8-2.5V6.5"/><path d="M5.2 11.7V17c0 1.4 3 2.5 6.8 2.5s6.8-1.1 6.8-2.5v-5.3"/>' },
+  bank: { h: 218, d: '<path d="M3.5 9.5 12 4.5l8.5 5"/><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 19.5h17"/>' },
   more: { h: 220, d: '<circle cx="6.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12" r="1.3" fill="currentColor" stroke="none"/>' },
   plus: { h: 220, d: '<path d="M12 5.5v13M5.5 12h13"/>' }
 };
@@ -1269,6 +1602,13 @@ function catIconKey(name) {
   for (const [re, key] of CAT_ICON_RULES) if (re.test(name || '')) return key;
   return null;
 }
+function catHue(name) {
+  const key = catIconKey(name);
+  if (key) return ICONS[key].h;
+  let hue = 0;
+  for (const ch of String(name || '')) hue = (hue * 31 + ch.codePointAt(0)) % 360;   // หมวดเดิมได้สีเดิมเสมอ
+  return hue;
+}
 function catInitial(name) {
   return (String(name || '?').trim().replace(/^[เแโใไ]+/, '') || '?').slice(0, 1);   // ข้ามสระหน้า
 }
@@ -1281,7 +1621,7 @@ function svgIcon(key, size) {
 // ไอคอนกะทัดรัดบนป้ายเลือกหมวดในแผ่นจด: เส้นหมึกเรียบคม ไม่ใช้สีรุ้งพาสเทล
 function catPillIcon(name, key) {
   key = key || catIconKey(name);
-  const box = h('span', { class: 'ci-s', 'aria-hidden': 'true' });
+  const box = h('span', { class: 'ci-s', 'aria-hidden': 'true', style: name ? `--h:${catHue(name)}` : null });
   if (key) box.append(svgIcon(key, 16));
   else box.append(h('b', null, catInitial(name)));
   return box;
@@ -1415,9 +1755,12 @@ function renderSheet() {
 
   const body = [];
   // วันเวลา: แสดงเป็นปุ่มเดียว แตะแล้วกางให้เลือก
-  body.push(h('button', { type: 'button', class: 'when-pill' + (f.whenOpen ? ' open' : ''), 'aria-expanded': String(!!f.whenOpen),
-    onclick: () => set({ whenOpen: !f.whenOpen }, true, !f.whenOpen ? { panel: '.when-panel' } : null) },
-    uiIcon('clock', 15), h('span', { class: 'when-txt' }, whenLabel(f)), h('span', { class: 'chev', 'aria-hidden': 'true' }, uiIcon('chevR', 14))));
+  // แถวบนสุด: ปุ่มวันเวลา + กล่องแจ้งเตือน (เห็นทันทีโดยไม่ต้องเลื่อนลงไปหา)
+  body.push(h('div', { class: 'when-row' },
+    h('button', { type: 'button', class: 'when-pill' + (f.whenOpen ? ' open' : ''), 'aria-expanded': String(!!f.whenOpen),
+      onclick: () => set({ whenOpen: !f.whenOpen }, true, !f.whenOpen ? { panel: '.when-panel' } : null) },
+      uiIcon('clock', 15), h('span', { class: 'when-txt' }, whenLabel(f)), h('span', { class: 'chev', 'aria-hidden': 'true' }, uiIcon('chevR', 14))),
+    h('p', { class: 'err', id: 'entry-err', role: 'alert', hidden: true })));
   if (f.whenOpen) body.push(whenPanel(f, set));
 
   // ปุ่มจดเร็ว
@@ -1514,7 +1857,6 @@ function renderSheet() {
     }
   }
   if (f.editId) body.push(h('button', { type: 'button', class: 'btn danger', onclick: deleteEntry }, 'ลบรายการนี้'));
-  body.push(h('p', { class: 'err', id: 'entry-err', hidden: true }));
 
   body.forEach((el, i) => { if (el && el.style) el.style.setProperty('--si', Math.min(i, 6)); });
 
@@ -1523,7 +1865,7 @@ function renderSheet() {
     keys.map((k) => h('button', { type: 'button', 'aria-label': k === 'del' ? 'ลบตัวเลข' : null, onclick: () => keyPress(k) }, k === 'del' ? uiIcon('backspace', 21) : k)),
     h('button', { type: 'button', class: 'save', id: 'entry-save', onclick: submitEntry }, 'บันทึก'));
 
-  const btnClose = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ปิด', onclick: closeSheet }, uiIcon('close', 20));
+  const btnClose = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ปิด', onclick: () => closeSheet({ burst: true }) }, uiIcon('close', 20));
   const sheet = $('#sheet');
   sheet.dataset.type = f.type;
   sheet.classList.remove('typing');
@@ -1732,9 +2074,9 @@ $('#sheet').addEventListener('focusout', () => {
     ticking = true;
     requestAnimationFrame(() => {
       const y = window.scrollY;
-      const fab = $('#btn-add');
-      if (y > lastY + 6 && y > 120) fab.classList.add('tuck');
-      else if (y < lastY - 6 || y < 40) fab.classList.remove('tuck');
+      const dock = $('.dock');
+      if (y > lastY + 6 && y > 120) dock.classList.add('mini');
+      else if (y < lastY - 6 || y < 40) dock.classList.remove('mini');
       $('.top').classList.toggle('scrolled', y > 4);
       lastY = y; ticking = false;
     });
@@ -1749,13 +2091,62 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '.') keyPress('.');
   else if (e.key === 'Backspace') keyPress('del');
   else if (e.key === 'Enter') submitEntry();
-  else if (e.key === 'Escape') closeSheet();
+  else if (e.key === 'Escape') closeSheet({ burst: true });
 });
 $('#main').addEventListener('focusout', () => {
   setTimeout(() => { if (S.deferRender && !isEditingMain()) render({ bg: true }); }, 0);
 });
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { buzz(5); go(b.dataset.view); }));
-$('#btn-add').addEventListener('click', () => { buzz(8); openEntry(null); });
+$('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
+// ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจด (ไม่ออกจากแอพ)
+window.addEventListener('popstate', () => {
+  if (S.ignorePop) { S.ignorePop = false; return; }
+  if (sheetOpen()) closeSheet({ burst: true, fromPop: true });
+});
+
+// กด + : ลายกิโยเช่มีศูนย์กลางที่ปุ่ม + ขยายออก และหน้าจดค่อย ๆ เผยออกมาภายในวงพร้อมกัน
+// หน้าจดเผยผ่านช่องวงกลม (clip-path) ส่วนลายขยายตามขอบวงด้วยสูตรเดียวกัน ขอบลายจึงวิ่งไปพร้อมขอบที่เผย
+let bursting = false;
+function openWithBurst() {
+  if (bursting || sheetOpen()) return;
+  const fab = $('#btn-add');
+  if (reduceMotion() || !document.body.animate) { openEntry(null); return; }
+  bursting = true;
+  const r = fab.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const W = window.innerWidth, H = window.innerHeight;
+  const R = Math.ceil(Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)));   // รัศมีที่คลุมมุมจอที่ไกลสุด
+  fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(.86)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+
+  const DUR = 620, EASE = 'cubic-bezier(.4, 0, .2, 1)';
+  // 1) ลายเริ่มขยายทันทีที่แตะ (GPU)  ลาย: วาดครั้งเดียวที่ 900px แล้วให้ GPU ขยาย
+  //    วงนอกของลาย = 47% ของขนาด ⇒ scale นี้ทำให้ขอบลายเท่าขอบวงที่เผยหน้าจดพอดี
+  const L = 900, k = 0.47 * L;
+  const lines = h('div', { class: 'burst-lines', 'aria-hidden': 'true', style: `width:${L}px;height:${L}px;left:${cx - L / 2}px;top:${cy - L / 2}px` });
+  document.body.append(lines);
+  const a = lines.animate([
+    { transform: `scale(${(r.width / 2 / k).toFixed(4)}) rotate(-140deg)`, opacity: 0 },
+    { opacity: 1, offset: 0.12 },
+    { opacity: 0.85, offset: 0.6 },
+    { transform: `scale(${(R / k).toFixed(4)}) rotate(0deg)`, opacity: 0 }
+  ], { duration: DUR, easing: EASE, fill: 'forwards' });
+  const t0 = performance.now();
+  S.burstOrigin = { cx, cy, R, r0: r.width / 2, L, k };   // ไว้ใช้ตอนปิดย้อนกลับ
+  // 2) เฟรมถัดไปค่อยสร้างหน้าจด แล้วให้ช่องวงกลมกระโดดไปทันเวลาที่ลายขยายไปแล้ว (ยังซิงค์กันพอดี)
+  afterPaint(() => {
+    S.revealNext = true;
+    openEntry(null);
+    const sheet = $('#sheet');
+    const sr = sheet.getBoundingClientRect();
+    const x = (cx - sr.left).toFixed(1), y = (cy - sr.top).toFixed(1);
+    const clip = sheet.animate([
+      { clipPath: `circle(${(r.width / 2).toFixed(1)}px at ${x}px ${y}px)` },
+      { clipPath: `circle(${R}px at ${x}px ${y}px)` }
+    ], { duration: DUR, easing: EASE });
+    clip.currentTime = Math.min(DUR, performance.now() - t0);
+  });
+  a.onfinish = () => { lines.remove(); bursting = false; };   // คง .reveal ไว้จนปิด (เอาออกตอนนี้ แผ่นจดจะเลื่อนขึ้นซ้ำ)
+}
 $('#btn-refresh').addEventListener('click', () => syncNow(false));
 window.addEventListener('online', () => { updateSync(); syncNow(true); });
 window.addEventListener('offline', updateSync);

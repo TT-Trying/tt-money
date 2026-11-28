@@ -491,6 +491,13 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .dock.mini .fab { transform: scale(.9) translate3d(0, 6px, 0); }
 
 /* ---------- กด + : ลายกิโยเช่ขยายจากปุ่ม เผยหน้าจดในวง ---------- */
+/* กล่องวงกลมที่ครอบแผ่นจดตลอดเวลา (placeSheetClip ใน app.js ตั้งตัวแปร): ศูนย์กลางที่ปุ่ม + รัศมีถึงมุมจอที่ไกลสุด = คลุมทั้งจอพอดี
+   ตอนเปิด/ปิดด้วยปุ่ม + ย่อ-ขยายกล่องด้วย scale (การ์ดจอตัดขอบโค้งด้วยสูตร) ไม่มีพื้นหลัง = ไม่มีภาพให้การ์ดจอเก็บ
+   ห้ามใช้ clip-path: circle() แทน: ต้องทำภาพบังขนาดวง (~1700px × DPR) ทุกเฟรม มือถือรุ่นประหยัดกระตุก */
+.sheet-clip {
+  position: fixed; z-index: 20; pointer-events: none; border-radius: 50%; overflow: hidden; will-change: transform;
+  left: calc(var(--cx, 0px) - var(--R, 0px)); top: calc(var(--cy, 0px) - var(--R, 0px)); width: calc(2 * var(--R, 0px)); height: calc(2 * var(--R, 0px));
+}
 .burst-lines {
   position: fixed; z-index: 21; pointer-events: none; contain: strict;
   background: var(--guil-burst) center / contain no-repeat; opacity: 0;
@@ -520,7 +527,10 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 
 /* ---------- แผ่นจดรายการ ---------- */
 .sheet {
-  position: fixed; inset: calc(env(safe-area-inset-top) + 12px) 0 0 0; z-index: 20; background: var(--bg);
+  /* อยู่ใน .sheet-clip: ตำแหน่งอิงกล่อง แต่ตั้งให้ตรงกับจอเหมือน fixed inset (top = ขอบบนจอ + 12px) */
+  position: absolute; z-index: 20; background: var(--bg); pointer-events: auto;
+  left: calc(var(--R, 0px) - var(--cx, 0px)); top: calc(var(--R, 0px) - var(--cy, 0px) + env(safe-area-inset-top) + 12px);
+  width: var(--vw, 100vw); height: calc(var(--vh, 100vh) - env(safe-area-inset-top) - 12px);
   display: flex; flex-direction: column;
   border-radius: 28px 28px 0 0; overflow: hidden;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, .25);
@@ -728,7 +738,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   border-color: transparent;
   background: radial-gradient(130% 90% at 30% 10%, var(--cta-b), var(--cta-a));
   color: var(--on-cta); font-size: 17px; font-weight: 700; border-radius: 20px;
-  box-shadow: var(--shadow);
+  box-shadow: none;   /* ห้ามใส่เงาฟุ้ง: เงาล้นไปทับส่วนที่เลื่อนได้ ปุ่มจะถูกแยกเลเยอร์ แล้วตอนวงเปิดต้องวาดใหม่ที่ความละเอียดสูง (~90ms) */
 }
 .keypad .save small { font-size: 12.5px; font-weight: 600; opacity: .82; }
 .keypad .save:disabled { opacity: .45; }
@@ -802,7 +812,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 }
 .toast.show { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 .toast button { margin-left: auto; background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; }
-.sheet:not([hidden]):not(.closing) ~ .toast { bottom: auto; top: calc(116px + env(safe-area-inset-top)); }
+.sheet-clip:has(> .sheet:not([hidden]):not(.closing)) ~ .toast { bottom: auto; top: calc(116px + env(safe-area-inset-top)); }
 
 .amt-ch { display: inline-block; }
 .month-nav strong { display: inline-block; will-change: transform, opacity; }

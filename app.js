@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.1.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -423,6 +423,26 @@ function afterPaint(fn) {
   if (reduceMotion()) { fn(); return; }
   requestAnimationFrame(() => setTimeout(fn, 0));
 }
+// ดาวตก 1 ดวง (ตกแต่ง): เส้นแสงพุ่งเฉียงลงซ้ายแล้วจางหาย ใช้แค่ transform/opacity แล้วลบ element ทิ้ง
+function meteor() {
+  const sky = $('.sky');
+  if (!sky || reduceMotion() || document.hidden) return;
+  const W = innerWidth;
+  const ang = 12 + Math.random() * 10, dist = 260 + Math.random() * 100, r = ang * Math.PI / 180;   // เฉียงตื้น ๆ จะได้อยู่ในแถบหัวหน้านาน
+  const m = document.createElement('i');
+  m.className = 'meteor';
+  m.style.left = Math.round(W * (0.45 + Math.random() * 0.5)) + 'px';
+  m.style.top = Math.round(14 + Math.random() * 46) + 'px';   // เกิดตรงหัวหน้าที่ไม่มีการ์ดบัง แล้วพุ่งลงไปหลังการ์ด
+  sky.appendChild(m);
+  const rot = `rotate(${-ang}deg)`, dx = -Math.cos(r) * dist, dy = Math.sin(r) * dist;
+  const a = m.animate([
+    { transform: `translate3d(0, 0, 0) ${rot} scaleX(.25)`, opacity: 0 },
+    { opacity: 1, offset: 0.15 },
+    { opacity: 0.9, offset: 0.65 },
+    { transform: `translate3d(${dx}px, ${dy}px, 0) ${rot} scaleX(1)`, opacity: 0 }
+  ], { duration: 1100, easing: 'cubic-bezier(.2, .6, .35, 1)' });
+  a.onfinish = a.oncancel = () => m.remove();
+}
 function go(view) {
   $('.dock').classList.remove('mini');
   if (view === S.view && !$('#v-' + view).hidden) { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); return; }
@@ -430,6 +450,7 @@ function go(view) {
   S.navDir = a < 0 || b < 0 ? 'up' : (b > a ? 'r' : 'l');
   S.view = view;
   document.body.dataset.view = view;  // ของบนท้องฟ้าเปลี่ยนพร้อมแถบเมนู ไม่รอสร้างหน้า
+  if (Math.random() < 0.3) setTimeout(meteor, 380);   // บางครั้งมีดาวตกตอนเปลี่ยนหน้า
   if (view === 'list' && !S.month) S.month = curMonth();
   document.querySelectorAll('.tab').forEach((t) => {
     if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
@@ -2128,6 +2149,7 @@ $('#main').addEventListener('focusout', () => {
   setTimeout(() => { if (S.deferRender && !isEditingMain()) render({ bg: true }); }, 0);
 });
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { buzz(5); go(b.dataset.view); }));
+setTimeout(meteor, 1800);   // ดาวตกต้อนรับตอนเปิดแอพ
 $('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
 // ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจด (ไม่ออกจากแอพ)
 window.addEventListener('popstate', () => {

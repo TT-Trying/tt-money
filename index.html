@@ -17,14 +17,29 @@
 <body>
   <!-- ท้องฟ้ากลางคืน (ตกแต่งล้วน): ดาว 2 ชั้นเลื่อนช้า/เร็วต่างกันตามการเลื่อนจอ + ของประจำแต่ละหน้า -->
   <div class="sky" aria-hidden="true">
+    <div class="sky-milky"></div>
     <div class="sky-l sky-far"></div>
+    <div class="sky-l sky-tw sky-tw-a"></div>
+    <div class="sky-l sky-tw sky-tw-b"></div>
     <div class="sky-l sky-near"></div>
     <div class="sky-obj o-home">
       <svg class="o-const" viewBox="0 0 170 90" width="118" height="62" fill="currentColor" stroke="currentColor">
         <path d="M8 30 46 62 78 26 112 58 160 14" fill="none" stroke-width=".8" stroke-opacity=".45" stroke-dasharray="2 4" stroke-linecap="round"/>
         <circle cx="8" cy="30" r="2.1"/><circle cx="46" cy="62" r="2.6"/><circle cx="78" cy="26" r="1.9"/><circle cx="112" cy="58" r="2.4"/><circle cx="160" cy="14" r="2.2"/>
       </svg>
-      <div class="moon"></div>
+      <svg class="moon" viewBox="0 0 80 80" width="76" height="76">
+        <defs>
+          <radialGradient id="moon-glow"><stop offset=".3" style="stop-color:var(--moon-glow)"/><stop offset="1" style="stop-color:var(--moon-glow);stop-opacity:0"/></radialGradient>
+          <radialGradient id="moon-face" cx=".7" cy=".6" r=".75"><stop offset="0" style="stop-color:var(--moon-a)"/><stop offset="1" style="stop-color:var(--moon-b)"/></radialGradient>
+          <mask id="moon-cut"><rect width="80" height="80" fill="#fff"/><circle cx="31" cy="33" r="21" fill="#000"/></mask>
+        </defs>
+        <circle cx="40" cy="40" r="40" fill="url(#moon-glow)"/>
+        <circle cx="40" cy="40" r="21" style="fill:var(--moon-earth)"/>
+        <g mask="url(#moon-cut)">
+          <circle cx="40" cy="40" r="21" fill="url(#moon-face)"/>
+          <g style="fill:var(--moon-crater)"><circle cx="54" cy="44" r="3.2"/><circle cx="47" cy="54" r="2.3"/><circle cx="57" cy="33" r="1.7"/><circle cx="52" cy="52.5" r="1.1"/><circle cx="58.5" cy="40" r="1.2"/></g>
+        </g>
+      </svg>
     </div>
     <div class="sky-obj o-list">
       <svg viewBox="0 0 240 240" width="240" height="240" fill="none">

@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.3.2';
+const APP_VERSION = '2.3.3';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1169,6 +1169,7 @@ function showSheet() {
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
   if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
+  placeSheetClip();
   coverBehind(true, 620);
   if (S.revealNext) { S.revealNext = false; s.classList.add('reveal'); return; }   // เปิดด้วยวงกิโยเช่ (openWithBurst จัดการ animation เอง)
   if (!reduceMotion()) {
@@ -1182,6 +1183,7 @@ function closeSheet(opts) {
   opts = opts || {};
   const s = $('#sheet');
   if (s.hidden || s.classList.contains('closing')) return;
+  if (S.revealCtl && !opts.burst) S.revealCtl.done();   // ปิดระหว่างวงยังเผยไม่เสร็จ: เอาแผ่นจดออกจากกล่องวงกลมก่อน
   // ปุ่มย้อนกลับของมือถือ: ตอนเปิดแผ่นจดเราใส่ประวัติไว้ 1 ขั้น ปิดด้วยวิธีอื่นต้องถอยประวัติคืนด้วย
   if (!opts.fromPop && history.state && history.state.ttmSheet) { S.ignorePop = true; history.back(); }
   clearTimeout(sheetOpenTimer);
@@ -1203,14 +1205,9 @@ function burstClose(s) {
   const o = S.burstOrigin;
   const DUR = 520, EASE = 'cubic-bezier(.6, 0, .4, 1)';   // ออกสั้นกว่าเข้านิดหน่อย
   s.classList.add('burst-out');
-  const sr = s.getBoundingClientRect();
-  const x = (o.cx - sr.left).toFixed(1), y = (o.cy - sr.top).toFixed(1);
-  const clip = s.animate([
-    { clipPath: `circle(${o.R}px at ${x}px ${y}px)`, opacity: 1 },
-    { opacity: 1, offset: 0.75 },
-    { clipPath: `circle(${o.r0.toFixed(1)}px at ${x}px ${y}px)`, opacity: 0 }   // จางช่วงท้าย ให้ปุ่ม + จริงรับต่อ
-  ], { duration: DUR, easing: EASE, fill: 'forwards' });
-  const lines = h('div', { class: 'burst-lines', 'aria-hidden': 'true', style: `width:${o.L}px;height:${o.L}px;left:${o.cx - o.L / 2}px;top:${o.cy - o.L / 2}px` });
+  if (S.revealCtl) S.revealCtl.done();
+  const ctl = circleReveal(s, o, false, DUR, [0.6, 0, 0.4, 1]);   // วงหดกลับเข้าปุ่ม +
+  const lines = burstLinesEl(o.L, o.cx, o.cy);
   document.body.append(lines);
   lines.animate([
     { transform: `scale(${(o.R / o.k).toFixed(4)}) rotate(0deg)`, opacity: 0 },
@@ -1221,7 +1218,7 @@ function burstClose(s) {
   sheetTimer = setTimeout(() => {
     s.hidden = true;
     s.classList.remove('closing', 'burst-out', 'reveal');
-    clip.cancel(); lines.remove();
+    ctl.done(); lines.remove();
     const fab = $('#btn-add');           // ปุ่ม + รับวงกลับเข้าไป
     if (fab.animate) fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
   }, DUR);
@@ -2203,6 +2200,8 @@ $('#main').addEventListener('focusout', () => {
 });
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { buzz(5); go(b.dataset.view); }));
 meteorWelcome(new Date());   // ดาวตกต้อนรับตอนเปิดแอพ (คืนฝนดาวตกมี 3 ดวง)
+(window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(prepBurstImage);   // เตรียมลายปุ่ม + ตอนว่าง
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => setTimeout(prepBurstImage, 500));
 $('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
 // ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจด (ไม่ออกจากแอพ)
 window.addEventListener('popstate', () => {
@@ -2213,6 +2212,81 @@ window.addEventListener('popstate', () => {
 // กด + : ลายกิโยเช่มีศูนย์กลางที่ปุ่ม + ขยายออก และหน้าจดค่อย ๆ เผยออกมาภายในวงพร้อมกัน
 // หน้าจดเผยผ่านช่องวงกลม (clip-path) ส่วนลายขยายตามขอบวงด้วยสูตรเดียวกัน ขอบลายจึงวิ่งไปพร้อมขอบที่เผย
 let bursting = false;
+// ลายกิโยเช่ตอนกด +: แปลง SVG เป็นรูปธรรมดา (PNG) ไว้ล่วงหน้าตอนแอพว่าง
+// SVG เส้นโค้ง 40 วงต้องให้เครื่องวาดใหม่ทุกครั้งที่กด (~70ms บนมือถือช้า) รูปธรรมดาวางได้เร็วกว่ามาก  เตรียมไม่ทันก็ใช้ SVG ตามเดิม
+const burstImg = {};
+function prepBurstImage() {
+  const dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches), key = dark ? 'd' : 'l';
+  if (burstImg[key] !== undefined) return;
+  burstImg[key] = null;
+  const m = getComputedStyle(document.documentElement).getPropertyValue('--guil-burst').trim().match(/^url\(["']?(.*?)["']?\)$/);
+  if (!m) return;
+  const img = new Image();
+  img.onload = () => {
+    const N = Math.min(1400, Math.round(640 * Math.min(window.devicePixelRatio || 1, 2.2)));
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    c.getContext('2d').drawImage(img, 0, 0, N, N);
+    if (c.toBlob) c.toBlob((b) => { if (b) burstImg[key] = URL.createObjectURL(b); }, 'image/png');
+  };
+  img.src = m[1];
+}
+// เผยแผ่นจดเป็นวงกลมแบบเบาการ์ดจอ: กล่องวงกลม (มุมโค้ง 50% + overflow hidden) ขยายด้วย scale และย่อแผ่นจดข้างในกลับด้วย 1/scale
+// การ์ดจอตัดขอบโค้งด้วยสูตร ไม่ต้องสร้างภาพบังขนาดวง (clip-path circle เคยต้องทำภาพ ~1700px × DPR ทุกเฟรม = มือถือรุ่นประหยัดกระตุก)
+// scale กับ 1/scale เป็นเส้นตรงคนละแบบ จึงแบ่ง keyframe ตามอัตราส่วน scale เท่า ๆ กัน (×1.08) ขนาดแผ่นจดคลาดไม่ถึง 0.2%
+function easeInverse(x1, y1, x2, y2) {   // cubic-bezier: หาเวลา (0-1) ที่ความคืบหน้าถึงค่า p
+  const pts = [];
+  for (let i = 0; i <= 200; i++) { const u = i / 200, v = 1 - u; pts.push([3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u, 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u]); }
+  return (p) => { for (let i = 1; i < pts.length; i++) if (pts[i][1] >= p) { const [xa, ya] = pts[i - 1], [xb, yb] = pts[i]; return xa + (xb - xa) * ((p - ya) / ((yb - ya) || 1)); } return 1; };
+}
+// วางกล่องวงกลม .sheet-clip: ศูนย์กลางที่ปุ่ม + รัศมี = ระยะถึงมุมจอที่ไกลสุด (คลุมทั้งจอ) เรียกตอนเปิดแผ่นจดและตอนขนาดจอเปลี่ยน
+function placeSheetClip() {
+  const clip = $('#sheet-clip'), fab = $('#btn-add');
+  const W = document.documentElement.clientWidth, H = window.innerHeight;
+  let cx = W - 50, cy = H - 50;
+  if (fab && !fab.hidden) { const r = fab.getBoundingClientRect(); if (r.width) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; } }
+  const R = Math.ceil(Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy))) + 2;
+  const v = { '--cx': cx + 'px', '--cy': cy + 'px', '--R': R + 'px', '--vw': W + 'px', '--vh': H + 'px' };
+  for (const k in v) if (clip.style.getPropertyValue(k) !== v[k]) clip.style.setProperty(k, v[k]);
+  return { cx, cy, R };
+}
+window.addEventListener('resize', () => { if (!$('#sheet').hidden) placeSheetClip(); });
+// เผย/ปิดแผ่นจดเป็นวงกลม: ขยายกล่องวงกลมด้วย scale และย่อแผ่นจดข้างในกลับด้วย 1/scale (แผ่นจดเลยอยู่ขนาดเดิม)
+// scale กับ 1/scale เป็นเส้นตรงคนละแบบ จึงแบ่ง keyframe ตามอัตราส่วน scale เท่า ๆ กัน (×1.08) ขนาดแผ่นจดคลาดไม่ถึง 0.2%
+function circleReveal(sheet, o, opening, dur, bez) {
+  const clip = $('#sheet-clip'), sr = sheet.getBoundingClientRect(), R = o.R, s0 = Math.max(0.02, o.r0 / R);
+  const inv = easeInverse(...bez), n = Math.ceil(Math.log(1 / s0) / Math.log(1.08));
+  const frames = [];
+  for (let i = 0; i <= n; i++) {
+    const sc = Math.min(1, s0 * Math.pow(1.08, i)), p = (sc - s0) / (1 - s0);
+    frames.push({ t: inv(p), sc });
+    if (sc >= 1) break;
+  }
+  if (!opening) frames.reverse().forEach((f) => { f.t = 1 - f.t; });
+  frames.forEach((f, i) => { if (i && f.t <= frames[i - 1].t) f.t = Math.min(1, frames[i - 1].t + 1e-4); });
+  frames[0].t = 0; frames[frames.length - 1].t = 1;
+  sheet.style.transformOrigin = `${(o.cx - sr.left).toFixed(1)}px ${(o.cy - sr.top).toFixed(1)}px`;
+  const opt = { duration: dur, easing: 'linear', fill: 'forwards' };
+  const a1 = clip.animate(frames.map((f) => ({ offset: f.t, transform: `scale(${f.sc.toFixed(4)})` })), opt);
+  const a2 = sheet.animate(frames.map((f) => ({ offset: f.t, transform: `scale(${(1 / f.sc).toFixed(4)})`,
+    opacity: opening ? 1 : (f.t < 0.75 ? 1 : Math.max(0, 1 - (f.t - 0.75) / 0.25)) })), opt);   // ตอนปิดจางช่วงท้าย ให้ปุ่ม + จริงรับต่อ
+  let finished = false;
+  const ctl = {
+    anims: [a1, a2],
+    done() {
+      if (finished) return; finished = true;
+      a1.cancel(); a2.cancel(); sheet.style.transformOrigin = '';
+      if (S.revealCtl === ctl) S.revealCtl = null;
+    }
+  };
+  S.revealCtl = ctl;
+  return ctl;
+}
+function burstLinesEl(L, cx, cy) {
+  const key = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'd' : 'l';
+  const bg = burstImg[key] ? `;background-image:url(${burstImg[key]})` : '';
+  return h('div', { class: 'burst-lines', 'aria-hidden': 'true', style: `width:${L}px;height:${L}px;left:${cx - L / 2}px;top:${cy - L / 2}px${bg}` });
+}
 function openWithBurst() {
   if (bursting || sheetOpen()) return;
   const fab = $('#btn-add');
@@ -2221,14 +2295,14 @@ function openWithBurst() {
   const r = fab.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const W = window.innerWidth, H = window.innerHeight;
-  const R = Math.ceil(Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)));   // รัศมีที่คลุมมุมจอที่ไกลสุด
+  const R = placeSheetClip().R;   // รัศมีที่คลุมมุมจอที่ไกลสุด (เท่ากับกล่องวงกลมของแผ่นจด)
   fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(.86)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
 
   const DUR = 620, EASE = 'cubic-bezier(.4, 0, .2, 1)';
-  // 1) ลายเริ่มขยายทันทีที่แตะ (GPU)  ลาย: วาดครั้งเดียวที่ 900px แล้วให้ GPU ขยาย
-  //    วงนอกของลาย = 47% ของขนาด ⇒ scale นี้ทำให้ขอบลายเท่าขอบวงที่เผยหน้าจดพอดี
-  const L = 900, k = 0.47 * L;
-  const lines = h('div', { class: 'burst-lines', 'aria-hidden': 'true', style: `width:${L}px;height:${L}px;left:${cx - L / 2}px;top:${cy - L / 2}px` });
+  // 1) ลายเริ่มขยายทันทีที่แตะ (GPU)  ลาย: วาดครั้งเดียวที่ 640px แล้วให้ GPU ขยาย (เคยใช้ 900px = ภาพใหญ่เกินสำหรับการ์ดจอมือถือรุ่นประหยัด)
+  //    วงนอกของลาย = 47% ของขนาด
+  const L = 640, k = 0.47 * L;
+  const lines = burstLinesEl(L, cx, cy);
   document.body.append(lines);
   const a = lines.animate([
     { transform: `scale(${(r.width / 2 / k).toFixed(4)}) rotate(-140deg)`, opacity: 0 },
@@ -2238,18 +2312,14 @@ function openWithBurst() {
   ], { duration: DUR, easing: EASE, fill: 'forwards' });
   const t0 = performance.now();
   S.burstOrigin = { cx, cy, R, r0: r.width / 2, L, k };   // ไว้ใช้ตอนปิดย้อนกลับ
-  // 2) เฟรมถัดไปค่อยสร้างหน้าจด แล้วให้ช่องวงกลมกระโดดไปทันเวลาที่ลายขยายไปแล้ว (ยังซิงค์กันพอดี)
+  // 2) เฟรมถัดไปค่อยสร้างหน้าจด แล้วเผยเป็นวงกลมที่ขยายพร้อมลาย (circleReveal: ขอบวง = ขอบลาย) ตามทันเวลาที่ลายขยายไปแล้ว
   afterPaint(() => {
     S.revealNext = true;
     openEntry(null);
-    const sheet = $('#sheet');
-    const sr = sheet.getBoundingClientRect();
-    const x = (cx - sr.left).toFixed(1), y = (cy - sr.top).toFixed(1);
-    const clip = sheet.animate([
-      { clipPath: `circle(${(r.width / 2).toFixed(1)}px at ${x}px ${y}px)` },
-      { clipPath: `circle(${R}px at ${x}px ${y}px)` }
-    ], { duration: DUR, easing: EASE });
-    clip.currentTime = Math.min(DUR, performance.now() - t0);
+    const ctl = circleReveal($('#sheet'), S.burstOrigin, true, DUR, [0.4, 0, 0.2, 1]);
+    const late = Math.min(DUR, performance.now() - t0);
+    ctl.anims.forEach((x) => { x.currentTime = late; });
+    ctl.anims[0].onfinish = () => ctl.done();
   });
   a.onfinish = () => { lines.remove(); bursting = false; };   // คง .reveal ไว้จนปิด (เอาออกตอนนี้ แผ่นจดจะเลื่อนขึ้นซ้ำ)
 }

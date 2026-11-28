@@ -1055,11 +1055,17 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   background: var(--meteor); box-shadow: 0 0 8px 2px var(--meteor-glow);
 }
 .sky-obj { position: absolute; opacity: 0; }
+/* แสงขอบฟ้าตอนพระอาทิตย์ตก/ขึ้น: sky.js ปรับ opacity ตามเวลาจริง (ปกติ 0 = มองไม่เห็น) */
+.sky-dusk {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 60%; opacity: 0;
+  background: radial-gradient(120% 70% at 50% 100%, rgba(255, 138, 76, .42), rgba(232, 92, 128, .2) 45%, rgba(120, 70, 170, 0) 80%);
+}
 body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="wallets"] .o-wallets { opacity: 1; }
 
-.o-home { top: calc(env(safe-area-inset-top) + 56px); right: 16px; width: 190px; height: 120px; }
-.o-home .moon { position: absolute; right: -10px; top: -8px; }
-.o-home .o-const { position: absolute; right: 150px; top: -48px; color: var(--const); opacity: .75; }
+.o-home { top: calc(env(safe-area-inset-top) + 56px); left: 0; right: 16px; height: 120px; }
+.o-home .moon { position: absolute; right: -10px; top: -8px; }   /* sky.js ตั้ง scale ตามระยะห่างจริง (ซูเปอร์มูนใหญ่ขึ้น) */
+.o-home .o-const { position: absolute; left: 16px; top: -50px; width: 136px; height: 50px; color: var(--const); opacity: .75; }
+.o-home .o-const svg { display: block; width: 100%; height: 100%; }
 
 .o-list { top: 0; right: 0; width: 240px; height: 240px; }
 .o-list svg { display: block; }
@@ -1099,3 +1105,20 @@ body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="
     @keyframes bh-spin { to { rotate: -540deg; } }
   }
 }
+
+/* ---------- การ์ด "ท้องฟ้าคืนนี้" ---------- */
+.sky-loc { font-size: 12px; color: var(--muted); }
+.sky-solar { display: flex; align-items: center; gap: 14px; padding: 2px 0 10px; border-bottom: 1px solid var(--rule); }
+.orrery { flex: none; line-height: 0; }
+.orrery .orb { stroke: var(--line); stroke-width: .7; }
+.sky-legend { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 13px; }
+.sky-legend li, .sky-pl { display: flex; align-items: center; gap: 6px; }
+.sky-legend i, .sky-pl i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.sky-pl { align-items: flex-start; }
+.sky-pl i { margin-top: 7px; }
+.sky-pl + .sky-pl { margin-top: 6px; }
+.sky-row { display: grid; grid-template-columns: 78px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.45; }
+.sky-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.sky-k { font-size: 12.5px; font-weight: 600; color: var(--muted); padding-top: 1px; }
+.sky-sub { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.sky-sub:empty { display: none; }

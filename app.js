@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -423,26 +423,6 @@ function afterPaint(fn) {
   if (reduceMotion()) { fn(); return; }
   requestAnimationFrame(() => setTimeout(fn, 0));
 }
-// ดาวตก 1 ดวง (ตกแต่ง): เส้นแสงพุ่งเฉียงลงซ้ายแล้วจางหาย ใช้แค่ transform/opacity แล้วลบ element ทิ้ง
-function meteor() {
-  const sky = $('.sky');
-  if (!sky || reduceMotion() || document.hidden) return;
-  const W = innerWidth;
-  const ang = 12 + Math.random() * 10, dist = 260 + Math.random() * 100, r = ang * Math.PI / 180;   // เฉียงตื้น ๆ จะได้อยู่ในแถบหัวหน้านาน
-  const m = document.createElement('i');
-  m.className = 'meteor';
-  m.style.left = Math.round(W * (0.45 + Math.random() * 0.5)) + 'px';
-  m.style.top = Math.round(14 + Math.random() * 46) + 'px';   // เกิดตรงหัวหน้าที่ไม่มีการ์ดบัง แล้วพุ่งลงไปหลังการ์ด
-  sky.appendChild(m);
-  const rot = `rotate(${-ang}deg)`, dx = -Math.cos(r) * dist, dy = Math.sin(r) * dist;
-  const a = m.animate([
-    { transform: `translate3d(0, 0, 0) ${rot} scaleX(.25)`, opacity: 0 },
-    { opacity: 1, offset: 0.15 },
-    { opacity: 0.9, offset: 0.65 },
-    { transform: `translate3d(${dx}px, ${dy}px, 0) ${rot} scaleX(1)`, opacity: 0 }
-  ], { duration: 1100, easing: 'cubic-bezier(.2, .6, .35, 1)' });
-  a.onfinish = a.oncancel = () => m.remove();
-}
 function go(view) {
   $('.dock').classList.remove('mini');
   if (view === S.view && !$('#v-' + view).hidden) { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); return; }
@@ -450,7 +430,7 @@ function go(view) {
   S.navDir = a < 0 || b < 0 ? 'up' : (b > a ? 'r' : 'l');
   S.view = view;
   document.body.dataset.view = view;  // ของบนท้องฟ้าเปลี่ยนพร้อมแถบเมนู ไม่รอสร้างหน้า
-  if (Math.random() < 0.3) setTimeout(meteor, 380);   // บางครั้งมีดาวตกตอนเปลี่ยนหน้า
+  if (Math.random() < meteorChance(new Date())) setTimeout(meteor, 380);   // บางครั้งมีดาวตกตอนเปลี่ยนหน้า (คืนฝนดาวตกถี่ขึ้น)
   if (view === 'list' && !S.month) S.month = curMonth();
   document.querySelectorAll('.tab').forEach((t) => {
     if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
@@ -524,7 +504,7 @@ function dataSig() {
 }
 function viewSig(cur) {
   const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
-  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.getDate(), cur === 'home' ? moonText(now) : ''].join('|');
+  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) : ''].join('|');
 }
 function render(opts) {
   opts = opts || {};
@@ -542,7 +522,7 @@ function render(opts) {
 
   for (const v of ['setup', 'home', 'list', 'wallets']) $('#v-' + v).hidden = cur !== v;
   document.body.dataset.view = cur;   // ท้องฟ้าเลือกของประจำหน้าจากค่านี้
-  if (cur === 'home') updateMoon(new Date());
+  updateSky(new Date(), cur);         // ดวงจันทร์/กลุ่มดาว/ดาวเคราะห์/แสงขอบฟ้าให้ตรงกับเวลาจริง (sky.js)
   $('#tabs').hidden = setup;
   $('#btn-add').hidden = setup || !S.boot;
   document.querySelectorAll('.tab').forEach((b) => {
@@ -649,51 +629,74 @@ function renderHome() {
     h('div', { class: 'sec-head' }, h('h2', null, 'ล่าสุด'),
       h('button', { class: 'link', type: 'button', onclick: () => go('list') }, 'ดูทั้งหมด', uiIcon('chevR', 15))),
     b.recent.length ? h('ul', { class: 'tx-list' }, b.recent.slice(0, 6).map((t) => txItem(t))) : h('p', { class: 'muted' }, 'ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่ม')));
+  els.push(skyCard(now));
   $('#v-home').replaceChildren(...els);
+}
+
+// ---------- การ์ด "ท้องฟ้าคืนนี้" (ข้อมูลจาก sky.js คำนวณในเครื่อง) ----------
+const PLANET_COLOR = { mercury: '#B9B4AE', venus: '#F1D79C', earth: '#5B9BEA', mars: '#E7836B', jupiter: '#D9AE80', saturn: '#E3C98F' };
+// เวลาไทยเสมอ (คำนวณจากกรุงเทพฯ) แม้เครื่องตั้งโซนเวลาอื่น
+const bkkTime = (d) => { try { return d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return hhmm(d); } };
+const thDate = (d) => `${d.getDate()} ${TH_MONTHS[d.getMonth()]}`;
+const daysFrom = (now, d) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+// แผนภาพระบบสุริยะมองจากด้านบน (ทิศ 0° ของสุริยวิถีอยู่ขวา ดาวโคจรทวนเข็ม) ระยะวงโคจรไม่ได้ตามสัดส่วนจริง
+function orrerySvg(hel) {
+  const R = { mercury: 13, venus: 21, earth: 30, mars: 40, jupiter: 53, saturn: 66 }, SZ = { mercury: 2.2, venus: 3.2, earth: 3.4, mars: 2.8, jupiter: 5, saturn: 4.4 };
+  let orbits = '', dots = '';
+  for (const k of Object.keys(R)) {
+    const th = -hel[k].lon * Math.PI / 180, x = (75 + R[k] * Math.cos(th)).toFixed(1), y = (75 + R[k] * Math.sin(th)).toFixed(1);
+    orbits += `<circle cx="75" cy="75" r="${R[k]}"/>`;
+    dots += (k === 'saturn' ? `<ellipse cx="${x}" cy="${y}" rx="8" ry="2.2" fill="none" stroke="${PLANET_COLOR.saturn}" stroke-width="1.1" transform="rotate(-18 ${x} ${y})"/>` : '')
+      + `<circle cx="${x}" cy="${y}" r="${SZ[k]}" fill="${PLANET_COLOR[k]}"/>`;
+  }
+  const el = document.createElement('div');
+  el.className = 'orrery';
+  el.innerHTML = `<svg viewBox="0 0 150 150" width="136" height="136" aria-hidden="true"><circle cx="75" cy="75" r="7" fill="#FFB347"/><circle cx="75" cy="75" r="11" fill="#FFB347" opacity=".25"/><g fill="none" class="orb">${orbits}</g>${dots}</svg>`;
+  return el;
+}
+function skyCard(now) {
+  const t = skyTonight(now);
+  const row = (label, ...body) => h('div', { class: 'sky-row' }, h('div', { class: 'sky-k' }, label), h('div', { class: 'sky-v' }, ...body));
+  const sub = (txt) => h('div', { class: 'sky-sub' }, txt);
+
+  const mc = t.moonCount;
+  const moonLines = [h('div', null, moonText(now)),
+    sub(mc.days <= 0 ? '' : mc.full ? `อีก ${mc.days} วันเต็มดวง` : `อีก ${mc.days} วันเดือนมืด`)];
+  if (t.superTonight) moonLines.push(sub(`ซูเปอร์มูน: ดวงจันทร์อยู่ใกล้โลก ดูใหญ่กว่าปกติ ~${t.bigger}% และสว่างกว่าปกติ`));
+  else if (t.nextSuper) moonLines.push(sub(`ซูเปอร์มูนครั้งถัดไป ${thDate(t.nextSuper.date)} (อีก ${daysFrom(now, t.nextSuper.date)} วัน)`));
+
+  const seen = t.planets.filter((p) => p.when);
+  const planetLines = seen.length
+    ? seen.map((p) => h('div', { class: 'sky-pl' }, h('i', { style: `background:${PLANET_COLOR[p.key]}` }), h('div', null, h('b', null, p.th), ' ' + p.when, sub(p.note))))
+    : [h('div', null, 'คืนนี้ดาวเคราะห์อยู่ใกล้ดวงอาทิตย์ทั้งหมด มองไม่เห็น')];
+  const hidden = t.planets.filter((p) => !p.when);
+  if (seen.length && hidden.length) planetLines.push(sub(`มองไม่เห็นคืนนี้: ${hidden.map((p) => p.th).join(', ')} (อยู่ทิศเดียวกับดวงอาทิตย์ แสงแดดกลบ)`));
+
+  const c = t.constellation;
+  const sh = t.showers, moonNote = (lit) => (lit < 0.35 ? 'แสงจันทร์น้อย ดูได้ดี' : lit > 0.65 ? 'แสงจันทร์ค่อนข้างแรง จะเห็นดวงที่สว่าง ๆ เท่านั้น' : 'มีแสงจันทร์บ้าง');
+  const showerLines = sh.tonight
+    ? [h('div', null, h('b', null, `คืนนี้ฝนดาวตก${sh.tonight.th}`), ` (${sh.tonight.en})`),
+      sub(`${sh.tonight.best} · ที่มืดสนิทเห็นได้ถึง ~${sh.tonight.zhr} ดวง/ชม. ในเมืองจะน้อยกว่านี้มาก · ${moonNote(sh.tonight.moon)}`)]
+    : sh.next ? [h('div', null, `ครั้งถัดไป: ${sh.next.th} (${sh.next.en})`),
+      sub(`คืน ${thDate(sh.next.peak)} (อีก ${sh.next.days} วัน) · ${sh.next.best} · ${moonNote(sh.next.moon)}`)] : [];
+
+  return h('section', { class: 'card sky-card' },
+    h('div', { class: 'sec-head' }, h('h2', null, 'ท้องฟ้าคืนนี้'), h('span', { class: 'sky-loc' }, 'คำนวณจากกรุงเทพฯ')),
+    h('div', { class: 'sky-solar' }, orrerySvg(t.helio),
+      h('div', null,
+        h('ul', { class: 'sky-legend' }, ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn'].map((k) =>
+          h('li', null, h('i', { style: `background:${PLANET_COLOR[k]}` }), k === 'earth' ? 'โลก' : t.planets.find((p) => p.key === k).th))),
+        sub('ตำแหน่งดาวเคราะห์วันนี้ มองลงมาจากด้านบน (ระยะไม่ได้ตามจริง)'))),
+    row('ดวงจันทร์', ...moonLines),
+    row('ดวงอาทิตย์', h('div', null, `ขึ้น ${bkkTime(t.sun.rise)} · ตก ${bkkTime(t.sun.set)}`)),
+    row('ดาวเคราะห์', ...planetLines),
+    row('กลุ่มดาว', h('div', null, h('b', null, c.th)), sub(`${c.where} · ${c.tip}`)),
+    row('ฝนดาวตก', ...showerLines));
 }
 
 const TH_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 // คำทักตามช่วงเวลา (ราตรีสวัสดิ์ = ฝันดีก่อนนอน ใช้ตอนดึกเท่านั้น)
-// ---------- ดวงจันทร์ตามจริง (คำนวณในเครื่อง ไม่ต้องใช้เน็ต) ----------
-// สูตรตำแหน่งดวงอาทิตย์/ดวงจันทร์แบบย่อ (ความแม่นระดับไม่กี่ชั่วโมง พอสำหรับรูปเสี้ยวและ % ความสว่าง)
-// elong = มุมห่างดวงจันทร์จากดวงอาทิตย์ 0° = เดือนมืด, 180° = เต็มดวง  สว่าง = (1 − cos elong) / 2
-// ค่ำ นับแบบประมาณจากมุม (1 ค่ำ ≈ 12.2°) ปฏิทินจันทรคติไทยคิดด้วยสูตรของตัวเอง อาจต่างได้ ±1 วัน
-function moonPhase(date) {
-  const rad = Math.PI / 180, d = date.getTime() / 86400000 - 10957.5;   // วันนับจาก J2000
-  const sn = (x) => Math.sin(x * rad);
-  const M = 357.5291 + 0.98560028 * d;
-  const sun = 280.4665 + 0.98564736 * d + 1.915 * sn(M) + 0.02 * sn(2 * M);
-  const Mm = 134.963 + 13.064993 * d, F = 93.272 + 13.22935 * d, D = 297.8502 + 12.190749 * d;
-  const moon = 218.316 + 13.176396 * d + 6.289 * sn(Mm) + 1.274 * sn(2 * D - Mm) + 0.658 * sn(2 * D)
-    + 0.214 * sn(2 * Mm) - 0.186 * sn(M) - 0.114 * sn(2 * F);
-  const elong = (((moon - sun) % 360) + 360) % 360;
-  const lit = (1 - Math.cos(elong * rad)) / 2;
-  const waxing = elong < 180;
-  const kham = Math.min(15, Math.max(1, Math.floor((waxing ? elong : elong - 180) / 12.19) + 1));
-  return { elong, lit, waxing, kham };
-}
-function moonText(date) {
-  const m = moonPhase(date), pct = Math.round(m.lit * 100);
-  if (m.lit >= 0.985) return 'คืนนี้พระจันทร์เต็มดวง';
-  if (m.lit <= 0.015) return 'คืนนี้เดือนมืด';
-  return `${m.waxing ? 'ข้างขึ้น' : 'ข้างแรม'} ${m.kham} ค่ำ · สว่าง ${pct}%`;
-}
-// วาดส่วนสว่าง: ครึ่งวงกลมฝั่งที่โดนแดด + ขอบเงา (terminator) เป็นครึ่งวงรีกว้าง |1 − 2·สว่าง| × รัศมี
-// ข้างขึ้นสว่างด้านขวา ข้างแรมสว่างด้านซ้าย แล้วเอียง 30° แบบที่เห็นในไทย (ใกล้เส้นศูนย์สูตร เสี้ยวจะเอียงเป็นรูปเรือ)
-function updateMoon(now) {
-  const path = document.getElementById('moon-lit-d');
-  if (!path) return;
-  const m = moonPhase(now), R = 21, cx = 40, top = 40 - R, bot = 40 + R;
-  const rx = Math.max(0.01, Math.abs(1 - 2 * m.lit) * R).toFixed(2);
-  const side = m.waxing ? 1 : 0, gibbous = m.lit > 0.5;
-  const d = `M${cx} ${top}A${R} ${R} 0 0 ${side} ${cx} ${bot}A${rx} ${R} 0 0 ${gibbous ? side : 1 - side} ${cx} ${top}Z`;
-  if (path.getAttribute('d') === d) return;                // ไม่เปลี่ยน = ไม่แตะ DOM
-  path.setAttribute('d', d);
-  document.getElementById('moon-tilt').setAttribute('transform', `rotate(${m.waxing ? 30 : -30} 40 40)`);
-  document.getElementById('moon-halo').style.opacity = (0.35 + 0.65 * m.lit).toFixed(2);   // ใกล้เต็มดวงแสงเรืองมากขึ้น
-}
-
 function greeting(d) {
   const hr = d.getHours();
   if (hr < 5) return 'ดึกแล้วนะ พักผ่อนบ้าง';
@@ -2189,7 +2192,7 @@ $('#main').addEventListener('focusout', () => {
   setTimeout(() => { if (S.deferRender && !isEditingMain()) render({ bg: true }); }, 0);
 });
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { buzz(5); go(b.dataset.view); }));
-setTimeout(meteor, 1800);   // ดาวตกต้อนรับตอนเปิดแอพ
+meteorWelcome(new Date());   // ดาวตกต้อนรับตอนเปิดแอพ (คืนฝนดาวตกมี 3 ดวง)
 $('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
 // ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจด (ไม่ออกจากแอพ)
 window.addEventListener('popstate', () => {
@@ -2248,6 +2251,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Polling: เปิดแอพค้างไว้ก็ได้ข้อมูลล่าสุดเอง (รวมถึงที่แก้ใน Google Sheet ตรง ๆ)
 setInterval(() => {
+  if (document.visibilityState === 'visible') updateSky(new Date(), S.view);   // แสงขอบฟ้าตอนพระอาทิตย์ตก/ขึ้นค่อย ๆ เปลี่ยนตามเวลา
   if (document.visibilityState !== 'visible' || !navigator.onLine || !S.cfg || S.view === 'setup') return;
   if (Date.now() - S.lastTry >= POLL_MS) syncNow(true);
   else updateSync();

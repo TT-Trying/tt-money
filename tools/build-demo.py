@@ -8,7 +8,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'demo.html')
 pre = os.path.join(root, 'tools', 'demo-prelude.js')
 css=open(root+'/style.css').read()
-js=open(root+'/app.js').read()
+js=open(root+'/sky.js').read()+'\n'+open(root+'/app.js').read()
 html=open(root+'/index.html').read()
 # theme contract: guard dark under data-theme
 m=re.search(r'@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}',css,re.S)
@@ -29,7 +29,7 @@ css+='''
 assert "  cfg: LS.get('ttm_cfg', null)," in js
 js=js.replace("  cfg: LS.get('ttm_cfg', null),","  cfg: { url: 'https://script.google.com/macros/s/DEMO/exec', token: 'demo-token-demo-token-demo' },")
 js=js.replace("if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});","")
-body=html[html.index('<body>')+6:html.index('<script src="app.js">')]
+body=html[html.index('<body>')+6:html.index('<script src="sky.js">')]
 bar='''<div class="demo-bar"><div class="in">
   <div><b>โหมดสาธิต</b> ข้อมูลปลอมทั้งหมด ไม่ได้ต่อกับ Sheet จริง (ตั้งให้ตอบช้า ~1 วินาทีเหมือนของจริง)</div>
   <ol>

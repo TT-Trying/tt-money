@@ -18,15 +18,13 @@
   <!-- ท้องฟ้ากลางคืน (ตกแต่งล้วน): ดาว 2 ชั้นเลื่อนช้า/เร็วต่างกันตามการเลื่อนจอ + ของประจำแต่ละหน้า -->
   <div class="sky" aria-hidden="true">
     <div class="sky-milky"></div>
+    <div class="sky-dusk"></div>
     <div class="sky-l sky-far"></div>
     <div class="sky-l sky-tw sky-tw-a"></div>
     <div class="sky-l sky-tw sky-tw-b"></div>
     <div class="sky-l sky-near"></div>
     <div class="sky-obj o-home">
-      <svg class="o-const" viewBox="0 0 170 90" width="118" height="62" fill="currentColor" stroke="currentColor">
-        <path d="M8 30 46 62 78 26 112 58 160 14" fill="none" stroke-width=".8" stroke-opacity=".45" stroke-dasharray="2 4" stroke-linecap="round"/>
-        <circle cx="8" cy="30" r="2.1"/><circle cx="46" cy="62" r="2.6"/><circle cx="78" cy="26" r="1.9"/><circle cx="112" cy="58" r="2.4"/><circle cx="160" cy="14" r="2.2"/>
-      </svg>
+      <div class="o-const"></div>   <!-- กลุ่มดาวประจำเดือน: sky.js ใส่ให้ -->
       <!-- ดวงจันทร์ตามข้างขึ้นข้างแรมจริง: app.js (updateMoon) เปลี่ยนรูปส่วนสว่าง #moon-lit-d และมุมเอียง #moon-tilt -->
       <svg class="moon" viewBox="0 0 80 80" width="76" height="76">
         <defs>
@@ -45,20 +43,24 @@
         </g>
       </svg>
     </div>
+    <!-- ระบบสุริยะ: sky.js วางดาวเคราะห์ (#pl-*) ตามตำแหน่งจริงของวันนี้ -->
     <div class="sky-obj o-list">
       <svg viewBox="0 0 240 240" width="240" height="240" fill="none">
         <defs>
-          <radialGradient id="sun" cx="1" cy="0" r="1"><stop offset="0" style="stop-color:var(--sun)"/><stop offset=".18" style="stop-color:var(--sun);stop-opacity:.55"/><stop offset=".5" style="stop-color:var(--sun);stop-opacity:0"/></radialGradient>
+          <radialGradient id="sun" cx="1" cy="0" r="1"><stop offset="0" style="stop-color:var(--sun)"/><stop offset=".14" style="stop-color:var(--sun);stop-opacity:.55"/><stop offset=".4" style="stop-color:var(--sun);stop-opacity:0"/></radialGradient>
           <linearGradient id="pl1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3C98B"/><stop offset="1" stop-color="#B36B3E"/></linearGradient>
           <linearGradient id="pl2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9FD4FF"/><stop offset="1" stop-color="#3767C9"/></linearGradient>
+          <linearGradient id="pl3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EBD3B0"/><stop offset=".3" stop-color="#C98E5E"/><stop offset=".45" stop-color="#EBD3B0"/><stop offset=".62" stop-color="#B97B50"/><stop offset=".8" stop-color="#E8C9A0"/><stop offset="1" stop-color="#C08A60"/></linearGradient>
         </defs>
         <rect width="240" height="240" fill="url(#sun)"/>
-        <g style="stroke:var(--orbit)" stroke-width=".9"><circle cx="240" cy="0" r="78"/><circle cx="240" cy="0" r="132"/><circle cx="240" cy="0" r="196"/></g>
-        <circle cx="185" cy="54" r="5" fill="#E7836B"/>
-        <circle cx="122" cy="62" r="8.5" fill="url(#pl2)"/>
-        <g transform="rotate(-18 71 100)"><ellipse cx="71" cy="100" rx="25" ry="6.5" stroke="#E9D2A6" stroke-width="2.4" stroke-opacity=".85"/>
-          <circle cx="71" cy="100" r="13" fill="url(#pl1)"/>
-          <path d="M46 100a25 6.5 0 0 0 50 0" stroke="#E9D2A6" stroke-width="2.4" stroke-opacity=".85"/></g>
+        <g style="stroke:var(--orbit)" stroke-width=".9"><circle cx="240" cy="0" r="40"/><circle cx="240" cy="0" r="62"/><circle cx="240" cy="0" r="88"/><circle cx="240" cy="0" r="118"/><circle cx="240" cy="0" r="162"/><circle cx="240" cy="0" r="210"/></g>
+        <g id="pl-mercury" transform="translate(212 29)"><circle r="2.6" fill="#B9B4AE"/></g>
+        <g id="pl-venus" transform="translate(196 44)"><circle r="4.4" fill="#F1D79C"/></g>
+        <g id="pl-earth" transform="translate(173 57)"><circle r="5.2" fill="url(#pl2)"/></g>
+        <g id="pl-mars" transform="translate(150 76)"><circle r="3.8" fill="#E7836B"/></g>
+        <g id="pl-jupiter" transform="translate(115 104)"><circle r="9" fill="url(#pl3)"/></g>
+        <g id="pl-saturn" transform="translate(71 125)"><g transform="rotate(-18)"><ellipse rx="19" ry="5" stroke="#E9D2A6" stroke-width="2" stroke-opacity=".85"/>
+          <circle r="9" fill="url(#pl1)"/><path d="M-19 0a19 5 0 0 0 38 0" stroke="#E9D2A6" stroke-width="2" stroke-opacity=".85"/></g></g>
       </svg>
     </div>
     <div class="sky-obj o-wallets">
@@ -112,6 +114,7 @@
   <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="จดรายการ" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="sky.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.4.2';
+const APP_VERSION = '2.4.3';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -2239,15 +2239,18 @@ function fabPop() {
 // ดาวละไม่กี่ px ใช้แค่ transform/opacity = การ์ดจอเบา (ห้ามทำของตกแต่งที่ขยายใหญ่เต็มจอ: เคยกระตุกบนมือถือเจ้าของ)
 function starBurst(cx, cy, dir) {
   if (reduceMotion() || !document.body.animate) return;
-  const N = 9, out = dir === 'out', dur = out ? 620 : 320;
+  const N = 9, out = dir === 'out', dur = out ? 820 : 380;
+  const W = document.documentElement.clientWidth, H = window.innerHeight;
   const layer = h('div', { class: 'fab-stars', 'aria-hidden': 'true' });
   document.body.append(layer);
   let left = N;
   for (let i = 0; i < N; i++) {
-    // ปุ่มอยู่มุมขวาล่าง: พุ่งไปทางซ้าย-บน (มุม 150°-290°) ระยะ 110-210px กระจายเท่า ๆ กัน + สุ่มนิดหน่อย
+    // ปุ่มอยู่มุมขวาล่าง: พุ่งไปทางซ้าย-บน (มุม 150°-290°) กระจายเท่า ๆ กัน + สุ่มนิดหน่อย ไปจนถึงขอบจอตามทิศของแต่ละดวง
     const ang = (150 + (140 / (N - 1)) * i + (Math.random() - 0.5) * 14) * Math.PI / 180;
-    const dist = 110 + Math.random() * 100, size = i % 3 === 0 ? 22 : 11 + Math.random() * 5;
-    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist;
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    const toEdge = Math.min(ux < 0 ? cx / -ux : (W - cx) / Math.max(ux, 1e-3), uy < 0 ? cy / -uy : (H - cy) / Math.max(uy, 1e-3));
+    const dist = toEdge * (0.92 + Math.random() * 0.1), size = i % 3 === 0 ? 22 : 11 + Math.random() * 5;
+    const dx = ux * dist, dy = uy * dist;
     const st = h('i', { class: i % 3 === 0 ? 'spark' : 'dot', style: `left:${cx - size / 2}px;top:${cy - size / 2}px;width:${size}px;height:${size}px` });
     layer.append(st);
     const far = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.6) rotate(${out ? 90 : -90}deg)`;

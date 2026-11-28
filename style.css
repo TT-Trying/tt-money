@@ -478,23 +478,30 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   position: relative; width: 62px; height: 62px; padding: 0; flex: none;
   display: grid; place-items: center;
   border: 0; border-radius: 50%;
-  /* หลุมดำ: พื้นมืด + จานสีหมุน (.bh-disc) + แกนดำมีวงแสงรอบ (::after) + เครื่องหมาย + สีขาวตรงกลาง (บอกว่าเป็นปุ่มจด) */
-  background: #07050D;
+  /* หลุมดำ (แบบ Interstellar): แกนดำ + วงแสงรอบแกน (แสงจากจานด้านหลังถูกแรงโน้มถ่วงดัดโค้งขึ้นมา)
+     + จานร้อนเอียงเกือบตะแคง ครึ่งหลังอยู่หลังแกน ครึ่งหน้าบังแกน  ทุกชิ้นนิ่ง (วาดครั้งเดียว) ขยับเฉพาะตอนกด */
+  background: radial-gradient(circle, #160B26 0%, #07050D 62%);
   color: #FFF;
-  box-shadow: 0 0 0 1px rgba(255, 196, 140, .28), 0 10px 24px rgba(90, 45, 190, .38), 0 0 18px rgba(255, 140, 60, .22);
+  box-shadow: 0 0 0 1px rgba(255, 196, 140, .16), 0 10px 24px rgba(10, 6, 20, .5), 0 0 22px rgba(255, 130, 50, .2);
 }
-.fab .bh-disc {
-  position: absolute; inset: 2px; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(#FFE0A8, #FF8A3D, #B83C9C, #5B2DC0, #FF8A3D, #FFF2D2, #FF9A4A, #C4469C, #FFE0A8);
-  -webkit-mask: radial-gradient(circle, transparent 38%, #000 44%, #000 60%, transparent 98%);
-  mask: radial-gradient(circle, transparent 38%, #000 44%, #000 60%, transparent 98%);   /* mask ได้เพราะเล็ก (62px) */
+.fab .bh { position: absolute; inset: 0; rotate: -16deg; pointer-events: none; }
+.fab .bh i { position: absolute; left: 50%; top: 50%; border-radius: 50%; }
+.fab .bh-glow { width: 52px; height: 52px; margin: -26px 0 0 -26px; background: radial-gradient(circle, rgba(255, 150, 70, .32) 30%, rgba(255, 110, 50, .1) 55%, transparent 70%); }
+.fab .bh-ring {   /* วงแสงที่ถูกดัดโค้ง: สว่างบน-ล่าง จางซ้าย-ขวา */
+  width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  background: conic-gradient(from -90deg, rgba(255, 200, 140, .35), #FFF3DC 25%, rgba(255, 200, 140, .35) 50%, #FFE2B8 75%, rgba(255, 200, 140, .35));
+  -webkit-mask: radial-gradient(circle closest-side, transparent 62%, #000 68%, #000 84%, transparent 100%);
+  mask: radial-gradient(circle closest-side, transparent 62%, #000 68%, #000 84%, transparent 100%);   /* mask ได้เพราะเล็ก (30px) และไม่ขยับ */
+  filter: drop-shadow(0 0 2px rgba(255, 170, 90, .9));
 }
-.fab::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
-  background: #000; pointer-events: none;
-  box-shadow: 0 0 0 1.5px rgba(255, 226, 176, .9), 0 0 8px 2px rgba(255, 150, 70, .55);
+.fab .bh-core { width: 20px; height: 20px; margin: -10px 0 0 -10px; background: #000; }
+.fab .bh-disk {   /* จานร้อน: ขาวที่กลาง → ส้ม → แดงจางที่ขอบ */
+  width: 58px; height: 11px; margin: -5.5px 0 0 -29px;
+  background: radial-gradient(ellipse closest-side, #FFFDF6 0 18%, #FFD9A0 34%, #FF9640 58%, rgba(190, 60, 30, .55) 82%, transparent 100%);
 }
-.fab svg { position: relative; z-index: 1; width: 15px; height: 15px; }
+.fab .bh-disk.front { clip-path: inset(50% 0 0 0); }   /* ครึ่งหน้าบังแกนดำ */
+.fab .bh-disk.back { opacity: .85; }
+.fab .sr { position: absolute; }
 .fab:active, .fab.is-pressed { transform: scale(.92); }
 .dock.mini .tabs { transform: scale(.94) translate3d(0, 6px, 0); }
 .dock.mini .tab span { opacity: 0; translate: 0 6px; scale: .7; }

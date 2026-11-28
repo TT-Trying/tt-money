@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.5.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -2300,8 +2300,8 @@ function openWithBurst() {
   if (reduceMotion() || !document.body.animate) { openEntry(null); return; }
   bursting = true;
   const r = fab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const disc = fab.querySelector('.bh-disc');
-  if (disc) disc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-540deg)' }], { duration: 900, easing: 'cubic-bezier(.3, 0, .2, 1)' });   // จานหมุนเร็วตอนดูด
+  const bh = fab.querySelector('.bh');   // ตอนดูด: หลุมดำบวมขึ้น จานเอียงแกว่ง วงแสงสว่างขึ้น
+  if (bh) bh.animate([{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.22) rotate(-10deg)', offset: 0.5 }, { transform: 'scale(1) rotate(0deg)' }], { duration: 640, easing: 'cubic-bezier(.3, 0, .2, 1)' });
   fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
   swallowTabs(cx, cy);
   const t0 = performance.now();

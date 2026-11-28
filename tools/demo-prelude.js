@@ -42,6 +42,14 @@ window.DEMO = { offline: false, latency: 1000 };
       ['Income', 8000, 'เงินเดือน', 'KBank', 'เงินจากที่บ้าน', now.getDate() + 28, '09:00'],
     ]).map((r, i) => ({ id: 'd' + i, type: r[0], amount: r[1], myShare: r[1], category: r[2], subCategory: '', wallet: r[3], toWallet: '', note: r[4], dateTime: ago(r[5], r[6]), source: 'app' }))
   };
+  // demo.html#heavy : เติมรายการย้อนหลัง ~150 รายการ (ใกล้การใช้งานจริง) ไว้วัดความเร็ว
+  if (/heavy/.test(location.hash)) {
+    const cats = [['อาหาร', 'เงินสด', 'ข้าวมันไก่'], ['กาแฟ', 'เงินสด', 'ลาเต้'], ['เดินทาง', 'KBank', 'Grab'], ['ของใช้', 'KBank', 'Shopee'], ['ชานม', 'TrueMoney', 'ชาไทย']];
+    for (let i = 0; i < 150; i++) {
+      const c = cats[i % cats.length], d = Math.floor(i / 3);
+      db.tx.push({ id: 'h' + i, type: 'Expense', amount: 20 + (i * 37) % 300, myShare: 20 + (i * 37) % 300, category: c[0], subCategory: '', wallet: c[1], toWallet: '', note: c[2] + ' ' + (i + 1), dateTime: ago(d, p(8 + (i % 13)) + ':' + p((i * 7) % 60)), source: 'app' });
+    }
+  }
   const sortDesc = (a) => [...a].sort((x, y) => y.dateTime.localeCompare(x.dateTime));
   function boot() {
     const ws = db.wallets.map((w) => {

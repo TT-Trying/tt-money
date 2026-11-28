@@ -494,7 +494,8 @@ function render(opts) {
   derive();
   const setup = !S.cfg || S.view === 'setup';
   const cur = setup ? 'setup' : S.view;
-  const key = [cur, S.month, S.queue.length, !!S.installEvt, JSON.stringify(S.boot), JSON.stringify(S.list), S.listErr[S.month] || ''].join('|');
+  const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
+  const key = [cur, S.month, S.queue.length, !!S.installEvt, greeting(now), now.getDate(), JSON.stringify(S.boot), JSON.stringify(S.list), S.listErr[S.month] || ''].join('|');
   if (opts.bg && key === S.lastKey) return;          // ข้อมูลไม่เปลี่ยน ไม่ต้องวาดใหม่ (ไม่กระพริบ)
   S.lastKey = key;
 
@@ -600,9 +601,16 @@ function renderHome() {
 
 const TH_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+// คำทักตามช่วงเวลา (ราตรีสวัสดิ์ = ฝันดีก่อนนอน ใช้ตอนดึกเท่านั้น)
 function greeting(d) {
   const hr = d.getHours();
-  return hr < 5 ? 'ดึกแล้วนะ' : hr < 11 ? 'อรุณสวัสดิ์' : hr < 16 ? 'สวัสดีตอนบ่าย' : hr < 19 ? 'สวัสดีตอนเย็น' : 'ราตรีสวัสดิ์';
+  if (hr < 5) return 'ดึกแล้วนะ พักผ่อนบ้าง';
+  if (hr < 11) return 'อรุณสวัสดิ์';
+  if (hr < 13) return 'สวัสดีตอนเที่ยง';
+  if (hr < 16) return 'สวัสดีตอนบ่าย';
+  if (hr < 19) return 'สวัสดีตอนเย็น';
+  if (hr < 22) return 'สวัสดีตอนค่ำ';
+  return 'ราตรีสวัสดิ์';
 }
 
 // งบวันนี้ = (เงินที่ใช้ได้ + ที่จ่ายไปแล้ววันนี้) ÷ จำนวนวันที่เหลือในเดือน (นับวันนี้ด้วย)

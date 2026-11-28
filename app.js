@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1162,6 +1162,7 @@ function setCover(open) {
   b.add('sheet-anim');
   coverTimer = setTimeout(() => { b.remove('sheet-anim'); if (sheetOpen()) b.add('sheet-covered'); }, 420);
 }
+const GROW_S0 = 0.1;   // ขนาดเริ่ม/จบของแผ่นจดตอนขยายจาก/หดเข้าปุ่ม +
 const sheetOpen = () => !$('#sheet').hidden && !$('#sheet').classList.contains('closing');
 function showSheet(opts) {
   opts = opts || {};
@@ -1170,14 +1171,28 @@ function showSheet(opts) {
   S.closeWait = false;
   s.style.transform = '';
   $('#main').style.transform = ''; $('#main').style.opacity = '';
-  s.classList.remove('closing', 'dragging', 'snap-back', 'uncover');
+  s.classList.remove('closing', 'dragging', 'snap-back', 'uncover', 'grow');
+  s.style.transformOrigin = ''; s.style.opacity = '';
+  s.getAnimations().forEach((a) => a.cancel());
   s.hidden = false;
   document.body.style.overflow = 'hidden';
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
   if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
   setCover(true);
-  // เปิดจากปุ่ม +: เลื่อนขึ้นทั้งแผ่นอย่างเดียว (ไม่ไล่ทีละส่วน = เลเยอร์น้อย การ์ดจอเบา)
+  // เปิดจากปุ่ม +: แผ่นจดขยายออกจากปุ่ม (transform/opacity ล้วน การ์ดจอเบา ไม่ตัดขอบเป็นวงกลม)
+  if (opts.grow && !reduceMotion() && s.animate) {
+    const g = opts.grow;
+    S.growFrom = g;
+    s.classList.add('grow');   // ปิด animation เลื่อนขึ้นก่อน แล้ววัดจากตำแหน่งจริง (ไม่ใช้ getBoundingClientRect: ติด transform ของ animation)
+    s.style.transformOrigin = `${(g.cx - s.offsetLeft).toFixed(1)}px ${(g.cy - s.offsetTop).toFixed(1)}px`;
+    s.animate([
+      { transform: `scale(${GROW_S0})`, opacity: 0 },
+      { opacity: 1, offset: 0.3 },
+      { transform: 'none', opacity: 1 }
+    ], { duration: 380, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    return;
+  }
   if (!reduceMotion() && !opts.plain) {
     s.classList.add('opening');
     sheetOpenTimer = setTimeout(() => s.classList.remove('opening'), 480);
@@ -1201,13 +1216,26 @@ function closeSheet(opts) {
     $('#main').style.transform = ''; $('#main').style.opacity = '';
     s.style.transform = '';
     s.classList.remove('dragging', 'snap-back', 'opening');
-    if (reduceMotion()) { s.hidden = true; return; }
-    s.classList.add('closing');
+    if (reduceMotion()) { s.hidden = true; s.classList.remove('grow'); return; }
     clearTimeout(sheetTimer);
+    const shrink = opts.burst && s.classList.contains('grow') && s.animate;
+    if (!shrink) s.classList.remove('grow');   // ปิดแบบอื่น (บันทึก/ลากลง) = เลื่อนลงตามปกติ
+    s.classList.add('closing');
+    let dur = 230;
+    if (shrink) {   // ปิดด้วย X/ย้อนกลับ: หดกลับเข้าปุ่ม + (จางช่วงท้าย ให้ปุ่มจริงรับต่อ)
+      dur = 300;
+      s.getAnimations().forEach((a) => a.cancel());
+      s.animate([
+        { transform: 'none', opacity: 1 },
+        { opacity: 1, offset: 0.55 },
+        { transform: `scale(${GROW_S0})`, opacity: 0 }
+      ], { duration: dur, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards' });
+    }
     sheetTimer = setTimeout(() => {
-      s.hidden = true; s.classList.remove('closing');
-      if (opts.burst && fabPop) fabPop();   // ปิดด้วย X/ย้อนกลับ: ปุ่ม + เด้งรับ
-    }, 230);
+      s.hidden = true; s.classList.remove('closing', 'grow');
+      s.getAnimations().forEach((a) => a.cancel()); s.style.transformOrigin = '';
+      if (opts.burst) fabPop();   // ปิดด้วย X/ย้อนกลับ: ปุ่ม + เด้งรับ
+    }, dur);
   };
   if (!covered || reduceMotion()) { go2(); return; }
   // หน้าข้างหลังเพิ่งกลับมา: แผ่นจดโปร่งนิดเดียว (เบราว์เซอร์จะยอมวาดสิ่งที่อยู่ข้างหลัง) รอ 2 เฟรม แล้วค่อยเลื่อนลง
@@ -2191,8 +2219,6 @@ $('#main').addEventListener('focusout', () => {
 });
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { buzz(5); go(b.dataset.view); }));
 meteorWelcome(new Date());   // ดาวตกต้อนรับตอนเปิดแอพ (คืนฝนดาวตกมี 3 ดวง)
-(window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(prepBurstImage);   // เตรียมลายปุ่ม + ตอนว่าง
-if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => setTimeout(prepBurstImage, 500));
 $('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
 // ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจด (ไม่ออกจากแอพ)
 window.addEventListener('popstate', () => {
@@ -2203,56 +2229,21 @@ window.addEventListener('popstate', () => {
 // กด + : ลายกิโยเช่มีศูนย์กลางที่ปุ่ม + ขยายออก และหน้าจดค่อย ๆ เผยออกมาภายในวงพร้อมกัน
 // หน้าจดเผยผ่านช่องวงกลม (clip-path) ส่วนลายขยายตามขอบวงด้วยสูตรเดียวกัน ขอบลายจึงวิ่งไปพร้อมขอบที่เผย
 let bursting = false;
-// ลายกิโยเช่ตอนกด +: แปลง SVG เป็นรูปธรรมดา (PNG) ไว้ล่วงหน้าตอนแอพว่าง
-// SVG เส้นโค้ง 40 วงต้องให้เครื่องวาดใหม่ทุกครั้งที่กด (~70ms บนมือถือช้า) รูปธรรมดาวางได้เร็วกว่ามาก  เตรียมไม่ทันก็ใช้ SVG ตามเดิม
-const burstImg = {};
-function prepBurstImage() {
-  const dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches), key = dark ? 'd' : 'l';
-  if (burstImg[key] !== undefined) return;
-  burstImg[key] = null;
-  const m = getComputedStyle(document.documentElement).getPropertyValue('--guil-burst').trim().match(/^url\(["']?(.*?)["']?\)$/);
-  if (!m) return;
-  const img = new Image();
-  img.onload = () => {
-    const N = Math.min(1400, Math.round(640 * Math.min(window.devicePixelRatio || 1, 2.2)));
-    const c = document.createElement('canvas');
-    c.width = c.height = N;
-    c.getContext('2d').drawImage(img, 0, 0, N, N);
-    if (c.toBlob) c.toBlob((b) => { if (b) burstImg[key] = URL.createObjectURL(b); }, 'image/png');
-  };
-  img.src = m[1];
-}
-function burstLinesEl(L, cx, cy) {
-  const key = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'd' : 'l';
-  const bg = burstImg[key] ? `;background-image:url(${burstImg[key]})` : '';
-  return h('div', { class: 'burst-lines', 'aria-hidden': 'true', style: `width:${L}px;height:${L}px;left:${cx - L / 2}px;top:${cy - L / 2}px${bg}` });
-}
 // ปุ่ม + รับกลับตอนปิดแผ่นจด
 function fabPop() {
   const fab = $('#btn-add');
   if (fab && fab.animate && !reduceMotion()) fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
 }
-// กด +: ลายกิโยเช่วงเล็กกระเพื่อมออกจากปุ่ม (ไม่ขยายเต็มจอ) แล้วแผ่นจดเลื่อนขึ้นจากล่าง
-// (เคยเป็นวงกลมเผยแผ่นจด + ลายขยายเต็มจอ: สวยแต่มือถือรุ่นประหยัดกระตุก เจ้าของเลือกแบบนี้แทน)
+// กด +: แผ่นจดขยายออกจากปุ่ม (showSheet opts.grow) ตอนปิดด้วย X/ย้อนกลับ หดกลับเข้าปุ่ม
 function openWithBurst() {
   if (bursting || sheetOpen()) return;
   const fab = $('#btn-add');
   if (reduceMotion() || !document.body.animate) { openEntry(null); return; }
   bursting = true;
   const r = fab.getBoundingClientRect();
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(.86)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
-  const L = 200, k = 0.47 * L;   // ลายเล็ก (200px) วงนอกของลาย = 47% ของขนาด
-  const lines = burstLinesEl(L, cx, cy);
-  document.body.append(lines);
-  const a = lines.animate([
-    { transform: `scale(${(r.width / 2 / k).toFixed(3)}) rotate(-90deg)`, opacity: 0 },
-    { opacity: 0.9, offset: 0.2 },
-    { transform: `scale(${(r.width * 1.7 / k).toFixed(3)}) rotate(0deg)`, opacity: 0 }
-  ], { duration: 520, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'forwards' });
-  a.onfinish = () => { lines.remove(); bursting = false; };
-  // เฟรมถัดไปค่อยสร้างหน้าจด (ลายเริ่มกระเพื่อมก่อน ไม่ต้องรอ CPU)
-  afterPaint(() => { openEntry(null, { plain: true }); });
+  // เฟรมถัดไปค่อยสร้างหน้าจด (ปุ่มยุบตอบสนองทันที ไม่ต้องรอ CPU)
+  afterPaint(() => { bursting = false; openEntry(null, { plain: true, grow: { cx: r.left + r.width / 2, cy: r.top + r.height / 2 } }); });
 }
 $('#btn-refresh').addEventListener('click', () => syncNow(false));
 window.addEventListener('online', () => { updateSync(); syncNow(true); });

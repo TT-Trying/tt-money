@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -248,7 +248,8 @@ function refresh(silent) {
       S.lastTry = Date.now();
       try {
         const boot = await api('bootstrap');
-        S.server = boot; S.serverEpoch = ep; S.lastRefresh = Date.now();
+        if (!S.server || JSON.stringify(boot) !== JSON.stringify(S.server)) S.server = boot;   // เหมือนเดิม = ใช้ object เดิม (หน้าไม่ต้องสร้างใหม่)
+        S.serverEpoch = ep; S.lastRefresh = Date.now();
         LS.set('ttm_boot', boot);
         pruneOps();
       } catch (e) {
@@ -278,7 +279,9 @@ function loadList(month, bg) {
   listLoading[month] = (async () => {
     try {
       const r = await api('listTransactions', { month, limit: 500 });
-      S.lists[month] = { data: r, epoch: ep };
+      const old = S.lists[month];
+      if (old && old.epoch === ep && !old.dirty && JSON.stringify(old.data) === JSON.stringify(r)) { /* ไม่เปลี่ยน: ใช้ของเดิม */ }
+      else S.lists[month] = { data: r, epoch: ep };
       delete S.listErr[month];
       saveLists();
     } catch (e) {
@@ -431,12 +434,14 @@ function go(view) {
     if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   moveTabInk();                       // แถบเมนูเลื่อนทันที
-  afterPaint(() => {
+  const show = () => {
     if (S.view !== view) return;      // กดแท็บอื่นต่อเร็ว ๆ: ทำแค่อันล่าสุด
     window.scrollTo(0, 0);
     render();
     if (view === 'list') loadList(S.month, !!S.lists[S.month]);
-  });
+  };
+  // หน้าที่สร้างไว้แล้วและข้อมูลไม่เปลี่ยน: โชว์ทันที  ต้องสร้างใหม่: รอให้แถบเมนูเริ่มเลื่อนก่อน 1 เฟรม
+  if (S.viewKey && S.viewKey[view] === viewSig(view)) show(); else afterPaint(show);
   const activeSvg = $(`.tab[data-view="${view}"] svg`);
   if (activeSvg) {
     const hops = view === 'wallets'
@@ -486,18 +491,32 @@ function moveTabInk() {
   S.tabPrev = i;
 }
 
+// ป้ายรุ่นของข้อมูลที่ใช้วาดหน้า: เช็คจาก "ตัวตน" ของ object ข้อมูล + สถานะ op (เร็ว ไม่ต้องแปลงข้อมูลทั้งหมดเป็นข้อความ)
+// ข้อมูลจาก server ถูกแทนที่ด้วย object ใหม่เฉพาะตอนเนื้อหาเปลี่ยนจริง (ดู refresh / loadList)
+const OID = new WeakMap(); let oidN = 0;
+const oid = (o) => (o && typeof o === 'object' ? (OID.get(o) || (OID.set(o, ++oidN), oidN)) : 0);
+function dataSig() {
+  const L = S.month && S.lists[S.month];
+  const ops = S.ops.map((o) => o.kind + (o.confirmed || 0) + (o.items || [o.after || o.tx]).map((t) => (t && t.pending ? 'p' : '') + (t && t.queued ? 'q' : '')).join('')).join(',');
+  return [oid(S.server), S.serverEpoch, S.month, L ? oid(L.data) + ':' + L.epoch : '-', S.listErr[S.month] || '', ops].join('|');
+}
+function viewSig(cur) {
+  const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
+  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.getDate()].join('|');
+}
 function render(opts) {
   opts = opts || {};
   // กำลังพิมพ์อยู่ในหน้า: เลื่อนการวาดใหม่ไปหลังพิมพ์เสร็จ จะได้ไม่หลุดโฟกัส
   if (opts.bg && isEditingMain()) { S.deferRender = true; return; }
   S.deferRender = false;
-  derive();
+  const ds = dataSig();
+  if (ds !== S.derivedSig || !S.boot) { derive(); S.derivedSig = ds; }
   const setup = !S.cfg || S.view === 'setup';
   const cur = setup ? 'setup' : S.view;
-  const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
-  const key = [cur, S.month, S.queue.length, !!S.installEvt, greeting(now), now.getDate(), JSON.stringify(S.boot), JSON.stringify(S.list), S.listErr[S.month] || ''].join('|');
+  const key = viewSig(cur);
   if (opts.bg && key === S.lastKey) return;          // ข้อมูลไม่เปลี่ยน ไม่ต้องวาดใหม่ (ไม่กระพริบ)
   S.lastKey = key;
+  S.viewKey = S.viewKey || {};
 
   for (const v of ['setup', 'home', 'list', 'wallets']) $('#v-' + v).hidden = cur !== v;
   $('#tabs').hidden = setup;
@@ -514,15 +533,25 @@ function render(opts) {
   el.classList.remove('enter', 'enter-l', 'enter-r', 'enter-up');
 
   let ready = true;
-  if (setup) renderSetup();
+  const reuse = !setup && S.boot && !opts.force && S.viewKey[cur] === key && el.children.length;   // หน้านี้สร้างไว้แล้วและข้อมูลไม่เปลี่ยน: แค่โชว์
+  if (reuse) { /* ใช้หน้าเดิม */ }
+  else if (setup) renderSetup();
   else if (!S.boot) { el.replaceChildren(...skeleton(cur === 'home' ? 'home' : 'list')); ready = false; }
   else if (cur === 'home') renderHome();
   else if (cur === 'list') ready = renderList();
   else if (cur === 'wallets') renderWallets();
+  S.viewKey[cur] = ready && !setup ? key : null;
 
   if (entering && !reduceMotion()) {
-    [...el.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 7)));
-    el.classList.add('enter', 'enter-' + (S.navDir || 'up'));
+    if (reuse) {
+      // หน้าเดิม: element เดิม CSS animation จะไม่เล่นซ้ำ ใช้ animation ตัวเดียวเลื่อนเข้าทั้งหน้าแทน (เบากว่าด้วย)
+      const dx = S.navDir === 'r' ? 22 : S.navDir === 'l' ? -22 : 0;
+      el.animate([{ opacity: 0, transform: `translate3d(${dx}px, ${dx ? 0 : 12}px, 0)` }, { opacity: 1, transform: 'none' }],
+        { duration: 300, easing: 'cubic-bezier(.05, .7, .1, 1)' });
+    } else {
+      [...el.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 7)));
+      el.classList.add('enter', 'enter-' + (S.navDir || 'up'));
+    }
   }
   if (ready) { S.rendered = sig; S.navDir = 'up'; }
   animateDynamic(el, entering);

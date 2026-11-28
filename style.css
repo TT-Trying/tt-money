@@ -319,6 +319,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   font-size: 13px; color: var(--muted); margin: 0 0 2px; padding: 0 4px 6px; font-weight: 600;
 }
 .day-card { padding: 12px 12px 6px; scroll-margin-top: 70px; }
+/* การ์ดวันที่ยังเลื่อนไม่ถึง: เบราว์เซอร์ข้ามการจัดวาง/วาดไว้ก่อน (หน้ารายการยาวทั้งเดือนจึงเปิดเร็ว) */
 /* การ์ดแต่ละวันในหน้ารายการ: ขอบล่างหยักแบบใบเสร็จที่ฉีกออกมา (mask ฟันเลื่อย ลึก 7px) เงาใช้ drop-shadow เพราะ mask ตัดเงาปกติทิ้ง */
 .list-results .day-card {
   padding-bottom: 18px; border-bottom: 0; border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: none;

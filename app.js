@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.1.1';
+const APP_VERSION = '2.2.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -524,7 +524,7 @@ function dataSig() {
 }
 function viewSig(cur) {
   const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
-  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.getDate()].join('|');
+  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.getDate(), cur === 'home' ? moonText(now) : ''].join('|');
 }
 function render(opts) {
   opts = opts || {};
@@ -542,6 +542,7 @@ function render(opts) {
 
   for (const v of ['setup', 'home', 'list', 'wallets']) $('#v-' + v).hidden = cur !== v;
   document.body.dataset.view = cur;   // ท้องฟ้าเลือกของประจำหน้าจากค่านี้
+  if (cur === 'home') updateMoon(new Date());
   $('#tabs').hidden = setup;
   $('#btn-add').hidden = setup || !S.boot;
   document.querySelectorAll('.tab').forEach((b) => {
@@ -631,7 +632,7 @@ function renderHome() {
 
   const els = [
     h('header', { class: 'v-head' },
-      h('div', { class: 'eyebrow' }, greeting(now)),
+      h('div', { class: 'eyebrow' }, greeting(now) + ' · ' + moonText(now)),
       h('h1', { class: 'v-title' }, `${TH_DAYS_FULL[now.getDay()]} ${now.getDate()} ${TH_MONTHS[now.getMonth()]}`)),
   ];
   if (notStarted) els.push(h('div', { class: 'notice' },
@@ -654,6 +655,45 @@ function renderHome() {
 const TH_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 // คำทักตามช่วงเวลา (ราตรีสวัสดิ์ = ฝันดีก่อนนอน ใช้ตอนดึกเท่านั้น)
+// ---------- ดวงจันทร์ตามจริง (คำนวณในเครื่อง ไม่ต้องใช้เน็ต) ----------
+// สูตรตำแหน่งดวงอาทิตย์/ดวงจันทร์แบบย่อ (ความแม่นระดับไม่กี่ชั่วโมง พอสำหรับรูปเสี้ยวและ % ความสว่าง)
+// elong = มุมห่างดวงจันทร์จากดวงอาทิตย์ 0° = เดือนมืด, 180° = เต็มดวง  สว่าง = (1 − cos elong) / 2
+// ค่ำ นับแบบประมาณจากมุม (1 ค่ำ ≈ 12.2°) ปฏิทินจันทรคติไทยคิดด้วยสูตรของตัวเอง อาจต่างได้ ±1 วัน
+function moonPhase(date) {
+  const rad = Math.PI / 180, d = date.getTime() / 86400000 - 10957.5;   // วันนับจาก J2000
+  const sn = (x) => Math.sin(x * rad);
+  const M = 357.5291 + 0.98560028 * d;
+  const sun = 280.4665 + 0.98564736 * d + 1.915 * sn(M) + 0.02 * sn(2 * M);
+  const Mm = 134.963 + 13.064993 * d, F = 93.272 + 13.22935 * d, D = 297.8502 + 12.190749 * d;
+  const moon = 218.316 + 13.176396 * d + 6.289 * sn(Mm) + 1.274 * sn(2 * D - Mm) + 0.658 * sn(2 * D)
+    + 0.214 * sn(2 * Mm) - 0.186 * sn(M) - 0.114 * sn(2 * F);
+  const elong = (((moon - sun) % 360) + 360) % 360;
+  const lit = (1 - Math.cos(elong * rad)) / 2;
+  const waxing = elong < 180;
+  const kham = Math.min(15, Math.max(1, Math.floor((waxing ? elong : elong - 180) / 12.19) + 1));
+  return { elong, lit, waxing, kham };
+}
+function moonText(date) {
+  const m = moonPhase(date), pct = Math.round(m.lit * 100);
+  if (m.lit >= 0.985) return 'คืนนี้พระจันทร์เต็มดวง';
+  if (m.lit <= 0.015) return 'คืนนี้เดือนมืด';
+  return `${m.waxing ? 'ข้างขึ้น' : 'ข้างแรม'} ${m.kham} ค่ำ · สว่าง ${pct}%`;
+}
+// วาดส่วนสว่าง: ครึ่งวงกลมฝั่งที่โดนแดด + ขอบเงา (terminator) เป็นครึ่งวงรีกว้าง |1 − 2·สว่าง| × รัศมี
+// ข้างขึ้นสว่างด้านขวา ข้างแรมสว่างด้านซ้าย แล้วเอียง 30° แบบที่เห็นในไทย (ใกล้เส้นศูนย์สูตร เสี้ยวจะเอียงเป็นรูปเรือ)
+function updateMoon(now) {
+  const path = document.getElementById('moon-lit-d');
+  if (!path) return;
+  const m = moonPhase(now), R = 21, cx = 40, top = 40 - R, bot = 40 + R;
+  const rx = Math.max(0.01, Math.abs(1 - 2 * m.lit) * R).toFixed(2);
+  const side = m.waxing ? 1 : 0, gibbous = m.lit > 0.5;
+  const d = `M${cx} ${top}A${R} ${R} 0 0 ${side} ${cx} ${bot}A${rx} ${R} 0 0 ${gibbous ? side : 1 - side} ${cx} ${top}Z`;
+  if (path.getAttribute('d') === d) return;                // ไม่เปลี่ยน = ไม่แตะ DOM
+  path.setAttribute('d', d);
+  document.getElementById('moon-tilt').setAttribute('transform', `rotate(${m.waxing ? 30 : -30} 40 40)`);
+  document.getElementById('moon-halo').style.opacity = (0.35 + 0.65 * m.lit).toFixed(2);   // ใกล้เต็มดวงแสงเรืองมากขึ้น
+}
+
 function greeting(d) {
   const hr = d.getHours();
   if (hr < 5) return 'ดึกแล้วนะ พักผ่อนบ้าง';

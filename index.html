@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>TT Money</title>
   <meta name="theme-color" content="#F1F2EE" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0B0D12" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#080B1C" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,6 +15,40 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- ท้องฟ้ากลางคืน (ตกแต่งล้วน): ดาว 2 ชั้นเลื่อนช้า/เร็วต่างกันตามการเลื่อนจอ + ของประจำแต่ละหน้า -->
+  <div class="sky" aria-hidden="true">
+    <div class="sky-l sky-far"></div>
+    <div class="sky-l sky-near"></div>
+    <div class="sky-obj o-home">
+      <svg class="o-const" viewBox="0 0 170 90" width="118" height="62" fill="currentColor" stroke="currentColor">
+        <path d="M8 30 46 62 78 26 112 58 160 14" fill="none" stroke-width=".8" stroke-opacity=".45" stroke-dasharray="2 4" stroke-linecap="round"/>
+        <circle cx="8" cy="30" r="2.1"/><circle cx="46" cy="62" r="2.6"/><circle cx="78" cy="26" r="1.9"/><circle cx="112" cy="58" r="2.4"/><circle cx="160" cy="14" r="2.2"/>
+      </svg>
+      <div class="moon"></div>
+    </div>
+    <div class="sky-obj o-list">
+      <svg viewBox="0 0 240 240" width="240" height="240" fill="none">
+        <defs>
+          <radialGradient id="sun" cx="1" cy="0" r="1"><stop offset="0" style="stop-color:var(--sun)"/><stop offset=".18" style="stop-color:var(--sun);stop-opacity:.55"/><stop offset=".5" style="stop-color:var(--sun);stop-opacity:0"/></radialGradient>
+          <linearGradient id="pl1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3C98B"/><stop offset="1" stop-color="#B36B3E"/></linearGradient>
+          <linearGradient id="pl2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9FD4FF"/><stop offset="1" stop-color="#3767C9"/></linearGradient>
+        </defs>
+        <rect width="240" height="240" fill="url(#sun)"/>
+        <g style="stroke:var(--orbit)" stroke-width=".9"><circle cx="240" cy="0" r="78"/><circle cx="240" cy="0" r="132"/><circle cx="240" cy="0" r="196"/></g>
+        <circle cx="185" cy="54" r="5" fill="#E7836B"/>
+        <circle cx="122" cy="62" r="8.5" fill="url(#pl2)"/>
+        <g transform="rotate(-18 71 100)"><ellipse cx="71" cy="100" rx="25" ry="6.5" stroke="#E9D2A6" stroke-width="2.4" stroke-opacity=".85"/>
+          <circle cx="71" cy="100" r="13" fill="url(#pl1)"/>
+          <path d="M46 100a25 6.5 0 0 0 50 0" stroke="#E9D2A6" stroke-width="2.4" stroke-opacity=".85"/></g>
+      </svg>
+    </div>
+    <div class="sky-obj o-wallets">
+      <div class="bh-glow"></div>
+      <div class="bh-tilt"><div class="bh-disk"></div></div>
+      <div class="bh-core"></div>
+      <div class="bh-tilt bh-front"><div class="bh-disk"></div></div>
+    </div>
+  </div>
   <header class="top">
     <h1 class="brand">TT Money</h1>
     <span id="sync" class="sync" role="status" aria-live="polite"></span>

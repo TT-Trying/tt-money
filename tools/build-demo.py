@@ -43,6 +43,7 @@ bar='''<div class="demo-bar"><div class="in">
   <div class="acts">
     <button type="button" id="demo-off" aria-pressed="false">จำลองเน็ตหลุด</button>
     <button type="button" id="demo-reset">เริ่มใหม่</button>
+    <button type="button" id="demo-hide">ซ่อนคำอธิบาย</button>
   </div>
 </div></div>
 '''
@@ -54,6 +55,7 @@ document.getElementById('demo-off').addEventListener('click', (e) => {
   if (!window.DEMO.offline) syncNow(false);
 });
 document.getElementById('demo-reset').addEventListener('click', () => location.reload());
+document.getElementById('demo-hide').addEventListener('click', () => document.querySelector('.demo-bar').remove());
 '''
 page=f'''<!doctype html>
 <meta charset="utf-8">

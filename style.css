@@ -958,3 +958,92 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+/* ---------- ท้องฟ้ากลางคืน (พื้นหลังทุกหน้า) ----------
+ * .sky ติดจออยู่หลังทุกอย่าง: พื้นไล่สี + เนบิวลา (วาดครั้งเดียว) / ดาว 2 ชั้น (mask ลายต่อกันได้ จาก tools/make-sky.py)
+ * ของประจำหน้า: ภาพรวม = ดวงจันทร์ + หมู่ดาว, รายการ = ระบบสุริยะ, กระเป๋า = หลุมดำ (เลือกจาก body[data-view])
+ * ขยับตามการเลื่อนจอแบบ scroll-driven (ไม่มี JS, GPU ทำเอง, นิ่ง = ไม่เปลืองแบต):
+ *   ดาวไกลเลื่อน ~6% ของระยะเลื่อน ดาวใกล้ ~29% (ต่างความเร็ว = รู้สึกมีความลึก) ชั้นดาววนซ้ำทุก 1 แผ่นลาย (iteration)
+ *   ของประจำหน้าลอยขึ้น ~30% แผ่นหมุนของหลุมดำหมุนตามการเลื่อน */
+:root {
+  --stars-far: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Ccircle cx='284.4' cy='118.4' r='0.55' fill-opacity='0.38'/%3E%3Ccircle cx='160.8' cy='109.7' r='0.95' fill-opacity='0.38'/%3E%3Ccircle cx='64.4' cy='25.8' r='0.70' fill-opacity='0.60'/%3E%3Ccircle cx='27.2' cy='127.4' r='0.50' fill-opacity='0.85'/%3E%3Ccircle cx='284.2' cy='189.2' r='0.45' fill-opacity='0.70'/%3E%3Ccircle cx='173.1' cy='119.0' r='0.45' fill-opacity='0.94'/%3E%3Ccircle cx='167.0' cy='40.0' r='0.45' fill-opacity='0.60'/%3E%3Ccircle cx='35.3' cy='92.5' r='0.70' fill-opacity='0.84'/%3E%3Ccircle cx='30.9' cy='171.4' r='0.50' fill-opacity='0.46'/%3E%3Ccircle cx='164.3' cy='18.8' r='0.45' fill-opacity='0.39'/%3E%3Ccircle cx='148.9' cy='159.5' r='0.50' fill-opacity='0.82'/%3E%3Ccircle cx='175.7' cy='136.0' r='0.60' fill-opacity='0.53'/%3E%3Ccircle cx='53.9' cy='233.9' r='0.95' fill-opacity='0.40'/%3E%3Ccircle cx='157.6' cy='262.5' r='0.55' fill-opacity='0.79'/%3E%3Ccircle cx='182.7' cy='22.0' r='0.55' fill-opacity='0.66'/%3E%3Ccircle cx='227.1' cy='45.6' r='0.50' fill-opacity='0.64'/%3E%3Ccircle cx='288.6' cy='23.3' r='0.45' fill-opacity='0.68'/%3E%3Ccircle cx='262.6' cy='94.1' r='0.95' fill-opacity='0.77'/%3E%3Ccircle cx='149.0' cy='239.1' r='0.70' fill-opacity='0.39'/%3E%3Ccircle cx='283.4' cy='142.2' r='0.45' fill-opacity='0.75'/%3E%3Ccircle cx='219.3' cy='92.9' r='0.45' fill-opacity='0.70'/%3E%3Ccircle cx='246.6' cy='85.4' r='0.80' fill-opacity='0.58'/%3E%3Ccircle cx='104.1' cy='282.2' r='0.80' fill-opacity='0.56'/%3E%3Ccircle cx='35.1' cy='17.7' r='0.70' fill-opacity='0.81'/%3E%3Ccircle cx='221.5' cy='119.4' r='0.50' fill-opacity='0.90'/%3E%3Ccircle cx='24.2' cy='134.8' r='0.60' fill-opacity='0.68'/%3E%3Ccircle cx='245.8' cy='259.2' r='0.50' fill-opacity='0.52'/%3E%3Ccircle cx='-4.1' cy='204.8' r='0.60' fill-opacity='0.58'/%3E%3Ccircle cx='295.9' cy='204.8' r='0.60' fill-opacity='0.58'/%3E%3Ccircle cx='45.3' cy='52.9' r='0.50' fill-opacity='0.49'/%3E%3Ccircle cx='3.6' cy='249.3' r='0.50' fill-opacity='0.46'/%3E%3Ccircle cx='303.6' cy='249.3' r='0.50' fill-opacity='0.46'/%3E%3Ccircle cx='1.2' cy='125.7' r='0.55' fill-opacity='0.57'/%3E%3Ccircle cx='301.2' cy='125.7' r='0.55' fill-opacity='0.57'/%3E%3Ccircle cx='95.6' cy='37.6' r='0.70' fill-opacity='0.87'/%3E%3Ccircle cx='196.5' cy='221.9' r='0.70' fill-opacity='0.62'/%3E%3Ccircle cx='234.0' cy='262.4' r='0.95' fill-opacity='0.83'/%3E%3Ccircle cx='119.4' cy='118.2' r='0.60' fill-opacity='0.64'/%3E%3Ccircle cx='18.7' cy='20.2' r='0.60' fill-opacity='0.48'/%3E%3Ccircle cx='33.0' cy='180.2' r='0.50' fill-opacity='0.41'/%3E%3Ccircle cx='45.4' cy='30.4' r='0.70' fill-opacity='0.57'/%3E%3Ccircle cx='21.1' cy='62.4' r='0.45' fill-opacity='0.58'/%3E%3Ccircle cx='75.7' cy='104.2' r='0.80' fill-opacity='0.57'/%3E%3Ccircle cx='34.6' cy='146.4' r='0.45' fill-opacity='0.94'/%3E%3Ccircle cx='145.2' cy='25.8' r='0.60' fill-opacity='0.41'/%3E%3Ccircle cx='222.1' cy='143.6' r='0.55' fill-opacity='0.77'/%3E%3Ccircle cx='6.9' cy='285.3' r='0.70' fill-opacity='0.67'/%3E%3Ccircle cx='207.0' cy='274.2' r='0.50' fill-opacity='0.80'/%3E%3Ccircle cx='293.6' cy='259.0' r='0.55' fill-opacity='0.77'/%3E%3Ccircle cx='155.5' cy='272.5' r='0.55' fill-opacity='0.56'/%3E%3Ccircle cx='159.8' cy='233.7' r='0.50' fill-opacity='0.55'/%3E%3Ccircle cx='184.0' cy='236.5' r='0.50' fill-opacity='0.80'/%3E%3Ccircle cx='241.8' cy='245.5' r='0.50' fill-opacity='0.79'/%3E%3Ccircle cx='60.0' cy='147.8' r='0.50' fill-opacity='0.79'/%3E%3Ccircle cx='237.0' cy='141.7' r='0.45' fill-opacity='0.47'/%3E%3Ccircle cx='287.0' cy='134.2' r='0.70' fill-opacity='0.91'/%3E%3Ccircle cx='286.5' cy='109.4' r='0.55' fill-opacity='0.48'/%3E%3Ccircle cx='141.0' cy='101.3' r='0.50' fill-opacity='0.64'/%3E%3Ccircle cx='252.1' cy='143.8' r='0.70' fill-opacity='0.74'/%3E%3Ccircle cx='192.9' cy='250.4' r='0.95' fill-opacity='0.42'/%3E%3Ccircle cx='234.7' cy='225.0' r='0.60' fill-opacity='0.64'/%3E%3Ccircle cx='130.2' cy='190.8' r='0.50' fill-opacity='0.40'/%3E%3Ccircle cx='118.8' cy='120.4' r='0.80' fill-opacity='0.92'/%3E%3Ccircle cx='47.7' cy='-2.1' r='0.80' fill-opacity='0.37'/%3E%3Ccircle cx='47.7' cy='297.9' r='0.80' fill-opacity='0.37'/%3E%3Ccircle cx='271.5' cy='242.0' r='0.70' fill-opacity='0.44'/%3E%3Ccircle cx='178.8' cy='142.3' r='0.95' fill-opacity='0.91'/%3E%3Ccircle cx='164.6' cy='39.3' r='0.50' fill-opacity='0.36'/%3E%3C/svg%3E");
+  --stars-near: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 440 440'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-opacity='.55'/%3E%3Cstop offset='1' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='72.6' cy='303.5' r='4.22' fill='url(%23g)'/%3E%3Ccircle cx='210.8' cy='95.0' r='4.47' fill='url(%23g)'/%3E%3Ccircle cx='355.5' cy='225.5' r='4.01' fill='url(%23g)'/%3E%3Ccircle cx='103.9' cy='1.4' r='3.79' fill='url(%23g)'/%3E%3Ccircle cx='257.6' cy='30.5' r='4.47' fill='url(%23g)'/%3E%3Ccircle cx='102.2' cy='102.4' r='3.27' fill='url(%23g)'/%3E%3Ccircle cx='438.9' cy='325.0' r='4.60' fill='url(%23g)'/%3E%3Ccircle cx='271.0' cy='15.0' r='3.73' fill='url(%23g)'/%3E%3Ccircle cx='218.9' cy='51.0' r='4.72' fill='url(%23g)'/%3E%3Ccircle cx='162.1' cy='68.1' r='4.51' fill='url(%23g)'/%3E%3Ccircle cx='54.9' cy='408.3' r='3.93' fill='url(%23g)'/%3E%3Ccircle cx='72.6' cy='303.5' r='1.32' fill-opacity='1.00'/%3E%3Ccircle cx='210.8' cy='95.0' r='1.40' fill-opacity='1.00'/%3E%3Ccircle cx='355.5' cy='225.5' r='1.25' fill-opacity='1.00'/%3E%3Ccircle cx='103.9' cy='1.4' r='1.19' fill-opacity='1.00'/%3E%3Ccircle cx='103.9' cy='441.4' r='1.19' fill-opacity='1.00'/%3E%3Ccircle cx='257.6' cy='30.5' r='1.40' fill-opacity='1.00'/%3E%3Ccircle cx='102.2' cy='102.4' r='1.02' fill-opacity='1.00'/%3E%3Ccircle cx='-1.1' cy='325.0' r='1.44' fill-opacity='1.00'/%3E%3Ccircle cx='438.9' cy='325.0' r='1.44' fill-opacity='1.00'/%3E%3Ccircle cx='271.0' cy='15.0' r='1.16' fill-opacity='1.00'/%3E%3Ccircle cx='218.9' cy='51.0' r='1.48' fill-opacity='1.00'/%3E%3Ccircle cx='162.1' cy='68.1' r='1.41' fill-opacity='1.00'/%3E%3Ccircle cx='54.9' cy='408.3' r='1.23' fill-opacity='1.00'/%3E%3Cpath d='M239.8 154.1Q240.8 159.3 246.0 160.3Q240.8 161.3 239.8 166.5Q238.8 161.3 233.5 160.3Q238.8 159.3 239.8 154.1Z'/%3E%3Cpath d='M101.0 36.9Q102.2 43.0 108.2 44.1Q102.2 45.3 101.0 51.3Q99.9 45.3 93.9 44.1Q99.9 43.0 101.0 36.9Z'/%3E%3Cpath d='M119.2 321.0Q120.1 325.6 124.8 326.5Q120.1 327.4 119.2 332.0Q118.4 327.4 113.7 326.5Q118.4 325.6 119.2 321.0Z'/%3E%3C/svg%3E");
+  --sky-bg: radial-gradient(120% 55% at 100% 0%, #D9DCF2 0%, rgba(217, 220, 242, 0) 62%),
+            radial-gradient(90% 45% at 0% 100%, #F3E4DA 0%, rgba(243, 228, 218, 0) 70%), var(--bg);
+  --star: #2D3878;
+  --star-far-o: .42;
+  --star-near-o: .5;
+  --moon: #E3AE4C;
+  --moon-glow: rgba(227, 174, 76, .28);
+  --const: #3A4A8F;
+  --sun: #FFB042;
+  --orbit: rgba(45, 56, 120, .2);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky-bg: radial-gradient(95% 55% at 100% 0%, rgba(86, 66, 196, .32), rgba(86, 66, 196, 0) 65%),
+              radial-gradient(85% 45% at 0% 55%, rgba(28, 98, 172, .2), rgba(28, 98, 172, 0) 70%),
+              radial-gradient(75% 40% at 85% 100%, rgba(170, 58, 140, .16), rgba(170, 58, 140, 0) 70%),
+              linear-gradient(180deg, #070A1C, #0A0D1B 55%, #06070D);
+    --star: #FFFFFF;
+    --star-far-o: .8;
+    --star-near-o: 1;
+    --moon: #F6E6B4;
+    --moon-glow: rgba(246, 230, 180, .22);
+    --const: #C9D3FF;
+    --sun: #FFB347;
+    --orbit: rgba(205, 214, 255, .16);
+  }
+}
+.sky { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; background: var(--sky-bg); }
+.sky-l {
+  position: absolute; left: 0; right: 0; top: 0; height: calc(100% + var(--t));
+  background: var(--star);
+  -webkit-mask: var(--m) 0 0 / var(--t) var(--t) repeat; mask: var(--m) 0 0 / var(--t) var(--t) repeat;
+}
+.sky-far { --t: 300px; --m: var(--stars-far); opacity: var(--star-far-o); }
+.sky-near { --t: 440px; --m: var(--stars-near); opacity: var(--star-near-o); }
+.sky-obj { position: absolute; opacity: 0; }
+body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="wallets"] .o-wallets { opacity: 1; }
+
+.o-home { top: calc(env(safe-area-inset-top) + 56px); right: 16px; width: 190px; height: 120px; }
+.o-home .moon {
+  position: absolute; right: 4px; top: 6px; width: 48px; height: 48px; border-radius: 50%;
+  box-shadow: inset -13px 8px 0 0 var(--moon), 0 0 30px 4px var(--moon-glow);
+  rotate: -18deg;
+}
+.o-home .o-const { position: absolute; right: 150px; top: -48px; color: var(--const); opacity: .75; }
+
+.o-list { top: 0; right: 0; width: 240px; height: 240px; }
+.o-list svg { display: block; }
+
+.o-wallets { top: calc(env(safe-area-inset-top) + 34px); right: 8px; width: 150px; height: 150px; }
+.bh-glow { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 150, 80, .3), rgba(150, 60, 210, .12) 45%, rgba(150, 60, 210, 0) 70%); }
+.bh-tilt { position: absolute; inset: 12px; transform: rotate(-16deg) rotateX(72deg); }
+.bh-front { clip-path: inset(50% 0 0 0); }
+.bh-disk {
+  width: 100%; height: 100%; border-radius: 50%;
+  background: conic-gradient(#FFE0A8, #FF8A3D, #B83C9C, #5B2DC0, #FF8A3D, #FFF2D2, #FF9A4A, #C4469C, #FFE0A8);
+  -webkit-mask: radial-gradient(circle, transparent 29%, #000 33%, #000 50%, transparent 70%);
+  mask: radial-gradient(circle, transparent 29%, #000 33%, #000 50%, transparent 70%);
+}
+.bh-core {
+  position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%;
+  background: #000;
+  box-shadow: 0 0 0 1.5px rgba(255, 224, 176, .95), 0 0 9px 3px rgba(255, 150, 70, .6), 0 0 24px 8px rgba(190, 80, 210, .24);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky-obj { transition: opacity .5s ease; }
+  @supports (animation-timeline: scroll()) {
+    .sky-l, .sky-obj, .bh-disk { animation-timeline: scroll(root block); animation-timing-function: linear; animation-fill-mode: both; }
+    .sky-l { will-change: translate; animation-name: sky-drift; animation-range: 0px 96000px; }
+    .sky-far { animation-iteration-count: 20; }     /* เลื่อน 4,800px = ลายขยับ 300px (~6%) */
+    .sky-near { animation-iteration-count: 64; }    /* เลื่อน 1,500px = ลายขยับ 440px (~29%) */
+    .sky-obj { animation-name: sky-rise; animation-range: 0px 1400px; }
+    .bh-disk { animation-name: bh-spin; animation-range: 0px 3000px; }
+    @keyframes sky-drift { to { translate: 0 calc(-1 * var(--t)); } }
+    @keyframes sky-rise { to { translate: 0 -420px; } }
+    @keyframes bh-spin { to { rotate: -540deg; } }
+  }
+}

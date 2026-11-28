@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.1.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -429,6 +429,7 @@ function go(view) {
   const a = VIEWS.indexOf(S.view), b = VIEWS.indexOf(view);
   S.navDir = a < 0 || b < 0 ? 'up' : (b > a ? 'r' : 'l');
   S.view = view;
+  document.body.dataset.view = view;  // ของบนท้องฟ้าเปลี่ยนพร้อมแถบเมนู ไม่รอสร้างหน้า
   if (view === 'list' && !S.month) S.month = curMonth();
   document.querySelectorAll('.tab').forEach((t) => {
     if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
@@ -519,6 +520,7 @@ function render(opts) {
   S.viewKey = S.viewKey || {};
 
   for (const v of ['setup', 'home', 'list', 'wallets']) $('#v-' + v).hidden = cur !== v;
+  document.body.dataset.view = cur;   // ท้องฟ้าเลือกของประจำหน้าจากค่านี้
   $('#tabs').hidden = setup;
   $('#btn-add').hidden = setup || !S.boot;
   document.querySelectorAll('.tab').forEach((b) => {

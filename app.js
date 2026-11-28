@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.4.1';
+const APP_VERSION = '2.4.2';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1230,6 +1230,7 @@ function closeSheet(opts) {
         { opacity: 1, offset: 0.55 },
         { transform: `scale(${GROW_S0})`, opacity: 0 }
       ], { duration: dur, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards' });
+      if (S.growFrom) starBurst(S.growFrom.cx, S.growFrom.cy, 'in');   // ดาวถูกดูดกลับเข้าปุ่มพร้อมแผ่นจด
     }
     sheetTimer = setTimeout(() => {
       s.hidden = true; s.classList.remove('closing', 'grow');
@@ -2234,7 +2235,31 @@ function fabPop() {
   const fab = $('#btn-add');
   if (fab && fab.animate && !reduceMotion()) fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
 }
-// กด +: แผ่นจดขยายออกจากปุ่ม (showSheet opts.grow) ตอนปิดด้วย X/ย้อนกลับ หดกลับเข้าปุ่ม
+// ดาวดวงเล็กพุ่งออกจาก/ถูกดูดเข้าปุ่ม + (ตกแต่งตอนเปิด/ปิดแผ่นจด) dir: 'out' | 'in'
+// ดาวละไม่กี่ px ใช้แค่ transform/opacity = การ์ดจอเบา (ห้ามทำของตกแต่งที่ขยายใหญ่เต็มจอ: เคยกระตุกบนมือถือเจ้าของ)
+function starBurst(cx, cy, dir) {
+  if (reduceMotion() || !document.body.animate) return;
+  const N = 9, out = dir === 'out', dur = out ? 620 : 320;
+  const layer = h('div', { class: 'fab-stars', 'aria-hidden': 'true' });
+  document.body.append(layer);
+  let left = N;
+  for (let i = 0; i < N; i++) {
+    // ปุ่มอยู่มุมขวาล่าง: พุ่งไปทางซ้าย-บน (มุม 150°-290°) ระยะ 110-210px กระจายเท่า ๆ กัน + สุ่มนิดหน่อย
+    const ang = (150 + (140 / (N - 1)) * i + (Math.random() - 0.5) * 14) * Math.PI / 180;
+    const dist = 110 + Math.random() * 100, size = i % 3 === 0 ? 22 : 11 + Math.random() * 5;
+    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist;
+    const st = h('i', { class: i % 3 === 0 ? 'spark' : 'dot', style: `left:${cx - size / 2}px;top:${cy - size / 2}px;width:${size}px;height:${size}px` });
+    layer.append(st);
+    const far = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.6) rotate(${out ? 90 : -90}deg)`;
+    const near = 'translate3d(0, 0, 0) scale(.3) rotate(0deg)';
+    const a = st.animate(out
+      ? [{ transform: near, opacity: 0 }, { opacity: 1, offset: 0.18 }, { transform: `translate3d(${(dx * 0.8).toFixed(1)}px, ${(dy * 0.8).toFixed(1)}px, 0) scale(1) rotate(60deg)`, opacity: 1, offset: 0.6 }, { transform: far, opacity: 0 }]
+      : [{ transform: far, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: near, opacity: 0.2 }],
+    { duration: dur + i * 18, delay: out ? i * 14 : 0, easing: out ? 'cubic-bezier(.15, .8, .3, 1)' : 'cubic-bezier(.5, 0, .9, .4)', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => { if (--left === 0) layer.remove(); };
+  }
+}
+// กด +: แผ่นจดขยายออกจากปุ่ม (showSheet opts.grow) + ดาวพุ่งออก  ตอนปิดด้วย X/ย้อนกลับ หดกลับเข้าปุ่ม + ดาวถูกดูดกลับ
 function openWithBurst() {
   if (bursting || sheetOpen()) return;
   const fab = $('#btn-add');
@@ -2242,6 +2267,7 @@ function openWithBurst() {
   bursting = true;
   const r = fab.getBoundingClientRect();
   fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(.86)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+  starBurst(r.left + r.width / 2, r.top + r.height / 2, 'out');   // ดาวพุ่งทันทีที่แตะ (ไม่ต้องรอสร้างหน้าจด)
   // เฟรมถัดไปค่อยสร้างหน้าจด (ปุ่มยุบตอบสนองทันที ไม่ต้องรอ CPU)
   afterPaint(() => { bursting = false; openEntry(null, { plain: true, grow: { cx: r.left + r.width / 2, cy: r.top + r.height / 2 } }); });
 }

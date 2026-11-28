@@ -489,6 +489,11 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .dock.mini .fab { transform: scale(.9) translate3d(0, 6px, 0); }
 
 /* ---------- กด + : ลายกิโยเช่ขยายจากปุ่ม เผยหน้าจดในวง ---------- */
+/* ดาวพุ่งออกจาก/ถูกดูดเข้าปุ่ม + (starBurst ใน app.js) อยู่เหนือแผ่นจด ดวงเล็ก = การ์ดจอเบา */
+.fab-stars { position: fixed; inset: 0; z-index: 22; pointer-events: none; }
+.fab-stars i { position: absolute; opacity: 0; }
+.fab-stars .dot { border-radius: 50%; background: radial-gradient(circle, #fff 0 14%, var(--burst-star) 24% 34%, color-mix(in srgb, var(--burst-star) 45%, transparent) 50%, transparent 72%); }
+.fab-stars .spark { background: var(--burst-star); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
 /* ตอนเพิ่งกดปิด: แผ่นจดโปร่งนิดเดียว (ตาแยกไม่ออก) ให้เบราว์เซอร์ยอมวาดหน้าข้างหลังที่อยู่ใต้แผ่นจดให้เสร็จก่อนเลื่อนลง */
 .sheet.uncover { background: color-mix(in srgb, var(--bg) 99.5%, transparent); }
 /* ---------- animation ตอนบันทึก ---------- */
@@ -971,6 +976,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
             radial-gradient(90% 45% at 0% 100%, #F3E4DA 0%, rgba(243, 228, 218, 0) 70%), var(--bg);
   --img-far: var(--stars-far-l); --img-near: var(--stars-near-l); --img-dust: var(--stars-dust-l);
   --tw-c: rgba(45, 56, 120, .7);
+  --burst-star: #E39A1F;
   --star-far-o: .42;
   --star-near-o: .5;
   --moon-a: #FBE3A0;
@@ -996,6 +1002,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
               linear-gradient(180deg, #070A1C, #0A0D1B 55%, #06070D);
     --img-far: var(--stars-far-d); --img-near: var(--stars-near-d); --img-dust: var(--stars-dust-d);
     --tw-c: #FFFFFF;
+    --burst-star: #FFE7A8;
     --star-far-o: .8;
     --star-near-o: 1;
     --moon-a: #FFFBEA;

@@ -250,6 +250,14 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), var(--shadow);
 }
 .wcard:active, .wcard.is-pressed { transform: scale(.96); }
+/* แสงฟอยล์โฮโลแกรมแบบบัตรจริง: แถบแสงเฉียง + สีรุ้งจาง ๆ เลื่อนผ่านบัตรตามการเลื่อนหน้าจอ */
+.wcard .foil {
+  position: absolute; top: -20%; bottom: -20%; left: 0; width: 70%; pointer-events: none;
+  background: linear-gradient(100deg, transparent 10%, rgba(255, 140, 220, .10) 30%, rgba(255, 255, 255, .30) 47%,
+    rgba(140, 230, 255, .14) 56%, rgba(255, 240, 150, .10) 68%, transparent 88%);
+  transform: translate3d(-110%, 0, 0) skewX(-14deg); opacity: .9;
+}
+.wcard > :not(.foil) { position: relative; }
 .wc-top { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; opacity: .8; }
 .wc-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wc-bal { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
@@ -311,6 +319,14 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   font-size: 13px; color: var(--muted); margin: 0 0 2px; padding: 0 4px 6px; font-weight: 600;
 }
 .day-card { padding: 12px 12px 6px; scroll-margin-top: 70px; }
+/* การ์ดแต่ละวันในหน้ารายการ: ขอบล่างหยักแบบใบเสร็จที่ฉีกออกมา (mask ฟันเลื่อย ลึก 7px) เงาใช้ drop-shadow เพราะ mask ตัดเงาปกติทิ้ง */
+.list-results .day-card {
+  padding-bottom: 18px; border-bottom: 0; border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: none;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+.list-results > .day-card { filter: drop-shadow(0 3px 6px rgba(16, 22, 34, .07)); }
+@media (prefers-color-scheme: dark) { .list-results > .day-card { filter: none; } }
 .month-nav { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
 .month-nav .v-title { display: inline-block; }
 .mn-btns { display: flex; gap: 4px; padding-bottom: 2px; }
@@ -403,6 +419,12 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   padding: 14px 14px 14px 14px; cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .wallet summary::-webkit-details-marker { display: none; }
+.w-sheen {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none; z-index: 2;
+  /* การ์ดสีขาว: แสงขาวจะมองไม่เห็น ใช้สีหมึกจาง ๆ + ขอบขาวสว่างตรงกลาง ให้ดูเหมือนแสงสะท้อนบนบัตร */
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--ink) 9%, transparent) 35%, rgba(255, 255, 255, .9) 50%, color-mix(in srgb, var(--ink) 9%, transparent) 65%, transparent 100%);
+}
+@media (prefers-color-scheme: dark) { .w-sheen { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .16), transparent); } }
 .w-ico {
   width: 42px; height: 42px; border-radius: 14px; flex: none; display: grid; place-items: center; color: #fff;
   background:
@@ -825,6 +847,8 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
     .hero .guil { animation: guil-turn linear both; animation-timeline: scroll(root block); }
     .view.enter .hero .guil { animation: guilloche 2.4s var(--e-in) backwards, guil-turn linear both; animation-timeline: auto, scroll(root block); }
     @keyframes guil-turn { from { rotate: 0deg; } to { rotate: 150deg; } }
+    .wcard .foil { animation: foil-sweep linear both; animation-timeline: scroll(root block); animation-range: 0px 520px; }
+    @keyframes foil-sweep { from { translate: 0 0; } to { translate: 330% 0; } }
   }
   @keyframes guilloche { from { transform: rotate(-24deg) scale(.96); opacity: 0; } }
   .db i { animation: bar-up .5s var(--e-in) backwards; animation-delay: calc(var(--d) * 12ms); }

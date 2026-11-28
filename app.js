@@ -670,7 +670,8 @@ function walletRail(ws) {
   const cards = ws.map((w) => {
     const lk = walletLook(w);
     return h('button', { type: 'button', class: 'wcard', style: `--wh:${lk.h}`, 'data-flash': '',
-      onclick: () => { S.openWallets.add(w.name); go('wallets'); } },
+      onclick: () => { S.openWallets.add(w.name); S.flipWallet = w.name; go('wallets'); } },
+      h('span', { class: 'foil', 'aria-hidden': 'true' }),
       h('span', { class: 'wc-top' }, svgIcon(lk.ico, 16), h('span', null, lk.lbl)),
       h('span', { class: 'wc-name' }, w.name),
       tw('w:' + w.name, Number(w.balance || 0), 'wc-bal num' + (w.balance < 0 ? ' neg' : '')));
@@ -988,7 +989,8 @@ function renderWallets() {
         } else S.openWallets.delete(w.name);
       } }, sum, body);
     sum.addEventListener('click', (e) => {
-      if (!det.open || reduceMotion() || det.classList.contains('closing')) return;
+      if (!det.open) { cardFlip(sum); return; }   // กำลังจะกาง: เอียงพลิก + แสงวิ่งผ่านเหมือนพลิกบัตร
+      if (reduceMotion() || det.classList.contains('closing')) return;
       e.preventDefault();
       buzz(5);
       det.classList.add('closing');
@@ -996,6 +998,7 @@ function renderWallets() {
       if (ch) ch.style.transform = 'rotate(0deg)';
       setTimeout(() => { det.open = false; det.classList.remove('closing'); if (ch) ch.style.transform = ''; }, 175);
     });
+    if (S.flipWallet === w.name) { S.flipWallet = null; afterPaint(() => cardFlip(sum)); }   // แตะบัตรจากหน้าแรกมา
     return det;
   });
 
@@ -1022,6 +1025,22 @@ function renderWallets() {
       h('p', { class: 'hint' }, `TT Money ${APP_VERSION}`))
   ];
   $('#v-wallets').replaceChildren(...els);
+}
+
+// กางกระเป๋า: การ์ดเอียงพลิกนิด ๆ แล้วแสงวิ่งผ่าน (เล่นเฉพาะตอนผู้ใช้กาง ไม่ผูกกับ event toggle ที่ยิงซ้ำตอนวาดหน้าใหม่)
+function cardFlip(sum) {
+  if (reduceMotion() || !sum.animate) return;
+  sum.animate([
+    { transform: 'perspective(700px) rotateX(0deg)' },
+    { transform: 'perspective(700px) rotateX(14deg) scale(.985)', offset: 0.3 },
+    { transform: 'perspective(700px) rotateX(-3deg)', offset: 0.7 },
+    { transform: 'perspective(700px) rotateX(0deg)' }
+  ], { duration: 520, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+  const sheen = h('span', { class: 'w-sheen', 'aria-hidden': 'true' });
+  sum.append(sheen);
+  const a = sheen.animate([{ transform: 'translate3d(-120%, 0, 0) skewX(-18deg)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'translate3d(260%, 0, 0) skewX(-18deg)', opacity: 0 }],
+    { duration: 640, delay: 60, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+  a.onfinish = () => sheen.remove();
 }
 
 // ------------------------------------------------------------ entry sheet (จด / แก้ไข)

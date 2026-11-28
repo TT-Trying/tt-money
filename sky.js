@@ -245,6 +245,8 @@ function updateDusk(now, sun) {
   const mins = Math.min(Math.abs(now - sun.set), Math.abs(now - sun.rise)) / 60000;
   const op = Math.max(0, 1 - mins / 70).toFixed(2);
   if (el.style.opacity !== op) el.style.opacity = op;
+  const disp = op > 0 ? '' : 'none';   // นอกช่วงพระอาทิตย์ขึ้น/ตก ไม่ต้องมีเลเยอร์นี้เลย
+  if (el.style.display !== disp) el.style.display = disp;
 }
 function updateSky(now, view) {
   const t = skyTonight(now);
@@ -260,7 +262,7 @@ function updateSky(now, view) {
 // ---------- ดาวตก ----------
 // เส้นแสงพุ่งเฉียงลงซ้ายแล้วจางหาย ใช้แค่ transform/opacity แล้วลบ element ทิ้ง
 function meteor() {
-  const sky = document.querySelector('.sky');
+  const sky = document.querySelector('.sky-fx');   // ชั้นของดาวตกเอง ไม่ให้พื้นฟ้าต้องวาดใหม่
   if (!sky || document.hidden || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
   const ang = 12 + Math.random() * 10, dist = 260 + Math.random() * 100, r = ang * RAD;   // เฉียงตื้น ๆ จะได้อยู่ในแถบหัวหน้านาน
   const m = document.createElement('i');

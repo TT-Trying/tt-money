@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.4.3';
+const APP_VERSION = '2.5.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1155,12 +1155,12 @@ let sheetTimer = null, sheetOpenTimer = null, coverTimer = null;
 //  - ระหว่างเลื่อนขึ้น (sheet-anim) ซ่อนดาวที่ขยับ/ของประจำหน้า
 //  - เปิดเสร็จแล้ว (sheet-covered) ซ่อนท้องฟ้ากับหน้าข้างหลังทั้งหมด (แผ่นจดบังอยู่แล้ว) กดตัวเลขการ์ดจอวาดแค่แผ่นจด
 //  - ปิด: คืนหน้าข้างหลังก่อน รอ 2 เฟรมให้วาดเสร็จ แล้วค่อยเลื่อนแผ่นลง (ไม่งั้นตอนเลื่อนลงจะสะดุด/วาร์ป)
-function setCover(open) {
+function setCover(open, delay) {
   clearTimeout(coverTimer);
   const b = document.body.classList;
   if (!open) { b.remove('sheet-anim', 'sheet-covered'); return; }
   b.add('sheet-anim');
-  coverTimer = setTimeout(() => { b.remove('sheet-anim'); if (sheetOpen()) b.add('sheet-covered'); }, 420);
+  coverTimer = setTimeout(() => { b.remove('sheet-anim'); if (sheetOpen()) b.add('sheet-covered'); }, 420 + (delay || 0));
 }
 const GROW_S0 = 0.1;   // ขนาดเริ่ม/จบของแผ่นจดตอนขยายจาก/หดเข้าปุ่ม +
 const sheetOpen = () => !$('#sheet').hidden && !$('#sheet').classList.contains('closing');
@@ -1179,7 +1179,7 @@ function showSheet(opts) {
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
   if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
-  setCover(true);
+  setCover(true, opts.grow ? opts.grow.delay : 0);
   // เปิดจากปุ่ม +: แผ่นจดขยายออกจากปุ่ม (transform/opacity ล้วน การ์ดจอเบา ไม่ตัดขอบเป็นวงกลม)
   if (opts.grow && !reduceMotion() && s.animate) {
     const g = opts.grow;
@@ -1190,7 +1190,8 @@ function showSheet(opts) {
       { transform: `scale(${GROW_S0})`, opacity: 0 },
       { opacity: 1, offset: 0.3 },
       { transform: 'none', opacity: 1 }
-    ], { duration: 380, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    ], { duration: 380, delay: g.delay || 0, fill: 'backwards', easing: 'cubic-bezier(.2, .8, .2, 1)' });   // delay: รอหลุมดำกลืนบาร์ก่อน (สร้างหน้าจดไว้ระหว่างนั้น)
+    if (g.delay) setTimeout(() => starBurst(g.cx, g.cy, 'out'), g.delay); else starBurst(g.cx, g.cy, 'out');
     return;
   }
   if (!reduceMotion() && !opts.plain) {
@@ -1235,7 +1236,8 @@ function closeSheet(opts) {
     sheetTimer = setTimeout(() => {
       s.hidden = true; s.classList.remove('closing', 'grow');
       s.getAnimations().forEach((a) => a.cancel()); s.style.transformOrigin = '';
-      if (opts.burst) fabPop();   // ปิดด้วย X/ย้อนกลับ: ปุ่ม + เด้งรับ
+      if (S.swallow) spitTabs();   // หลุมดำพ่นบาร์เมนูกลับออกมา
+      else if (opts.burst) fabPop();   // ปิดด้วย X/ย้อนกลับ: ปุ่ม + เด้งรับ
     }, dur);
   };
   if (!covered || reduceMotion()) { go2(); return; }
@@ -2249,7 +2251,7 @@ function starBurst(cx, cy, dir) {
     const ang = (150 + (140 / (N - 1)) * i + (Math.random() - 0.5) * 14) * Math.PI / 180;
     const ux = Math.cos(ang), uy = Math.sin(ang);
     const toEdge = Math.min(ux < 0 ? cx / -ux : (W - cx) / Math.max(ux, 1e-3), uy < 0 ? cy / -uy : (H - cy) / Math.max(uy, 1e-3));
-    const dist = toEdge * (0.92 + Math.random() * 0.1), size = i % 3 === 0 ? 22 : 11 + Math.random() * 5;
+    const dist = toEdge * (0.92 + Math.random() * 0.1), size = i % 3 === 0 ? 28 : 14 + Math.random() * 6;
     const dx = ux * dist, dy = uy * dist;
     const st = h('i', { class: i % 3 === 0 ? 'spark' : 'dot', style: `left:${cx - size / 2}px;top:${cy - size / 2}px;width:${size}px;height:${size}px` });
     layer.append(st);
@@ -2262,17 +2264,49 @@ function starBurst(cx, cy, dir) {
     a.onfinish = a.oncancel = () => { if (--left === 0) layer.remove(); };
   }
 }
-// กด +: แผ่นจดขยายออกจากปุ่ม (showSheet opts.grow) + ดาวพุ่งออก  ตอนปิดด้วย X/ย้อนกลับ หดกลับเข้าปุ่ม + ดาวถูกดูดกลับ
+// กด +: ปุ่มหลุมดำหมุน กลืนบาร์เมนูเข้าไป (~0.3 วิ) แล้วแผ่นจดขยายออกจากหลุม + ดาวพุ่ง
+// ปิดด้วย X/ย้อนกลับ: แผ่นจดกับดาวถูกดูดกลับเข้าหลุม แล้วหลุมพ่นบาร์เมนูคืน (spitTabs)
+// ทุกชิ้นเล็ก (ปุ่ม 62px, บาร์ ~320×62px, ดาวไม่กี่ px) ใช้แค่ transform/opacity = การ์ดจอเบา
+const SWALLOW_MS = 300;
+function swallowTabs(cx, cy) {
+  const tabs = $('#tabs');
+  if (!tabs || tabs.hidden || !tabs.animate) return;
+  const tr = tabs.getBoundingClientRect();
+  const dx = cx - (tr.left + tr.width / 2), dy = cy - (tr.top + tr.height / 2);
+  S.swallowTo = { dx, dy };
+  document.body.classList.add('via-fab');   // ไม่ให้ dock เลื่อนลงซ่อนตามปกติ บาร์ถูกกลืนแทน
+  S.swallow = tabs.animate([
+    { transform: 'none', opacity: 1 },
+    { transform: `translate3d(${(dx * 0.45).toFixed(1)}px, ${(dy * 0.45).toFixed(1)}px, 0) scale(.55) rotate(-12deg)`, opacity: 1, offset: 0.55 },
+    { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.04) rotate(-80deg)`, opacity: 0 }
+  ], { duration: SWALLOW_MS, easing: 'cubic-bezier(.5, 0, .9, .45)', fill: 'forwards' });   // เร่งขึ้นเรื่อย ๆ เหมือนถูกดูด
+}
+function spitTabs() {
+  const tabs = $('#tabs'), a = S.swallow, to = S.swallowTo;
+  S.swallow = null;
+  document.body.classList.remove('via-fab');
+  if (a) a.cancel();
+  if (!tabs || !to || reduceMotion()) return;
+  tabs.animate([
+    { transform: `translate3d(${to.dx.toFixed(1)}px, ${to.dy.toFixed(1)}px, 0) scale(.04) rotate(80deg)`, opacity: 0 },
+    { opacity: 1, offset: 0.35 },
+    { transform: 'none', opacity: 1 }
+  ], { duration: 380, easing: 'cubic-bezier(.2, .9, .3, 1.15)' });
+  fabPop();
+}
 function openWithBurst() {
   if (bursting || sheetOpen()) return;
   const fab = $('#btn-add');
   if (reduceMotion() || !document.body.animate) { openEntry(null); return; }
   bursting = true;
-  const r = fab.getBoundingClientRect();
-  fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(.86)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
-  starBurst(r.left + r.width / 2, r.top + r.height / 2, 'out');   // ดาวพุ่งทันทีที่แตะ (ไม่ต้องรอสร้างหน้าจด)
-  // เฟรมถัดไปค่อยสร้างหน้าจด (ปุ่มยุบตอบสนองทันที ไม่ต้องรอ CPU)
-  afterPaint(() => { bursting = false; openEntry(null, { plain: true, grow: { cx: r.left + r.width / 2, cy: r.top + r.height / 2 } }); });
+  const r = fab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const disc = fab.querySelector('.bh-disc');
+  if (disc) disc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-540deg)' }], { duration: 900, easing: 'cubic-bezier(.3, 0, .2, 1)' });   // จานหมุนเร็วตอนดูด
+  fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+  swallowTabs(cx, cy);
+  const t0 = performance.now();
+  // เฟรมถัดไปสร้างหน้าจดระหว่างที่บาร์กำลังถูกกลืน แล้วให้แผ่นจดเริ่มขยายตอนกลืนเสร็จ
+  afterPaint(() => { bursting = false; openEntry(null, { plain: true, grow: { cx, cy, delay: Math.max(0, SWALLOW_MS - (performance.now() - t0)) } }); });
 }
 $('#btn-refresh').addEventListener('click', () => syncNow(false));
 window.addEventListener('online', () => { updateSync(); syncNow(true); });

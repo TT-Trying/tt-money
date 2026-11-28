@@ -478,10 +478,23 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   position: relative; width: 62px; height: 62px; padding: 0; flex: none;
   display: grid; place-items: center;
   border: 0; border-radius: 50%;
-  background: radial-gradient(120% 120% at 30% 20%, var(--cta-b), var(--cta-a));
-  color: var(--on-cta);
-  box-shadow: 0 12px 26px rgba(18, 33, 63, .32), inset 0 1px 0 rgba(255, 255, 255, .18);
+  /* หลุมดำ: พื้นมืด + จานสีหมุน (.bh-disc) + แกนดำมีวงแสงรอบ (::after) + เครื่องหมาย + สีขาวตรงกลาง (บอกว่าเป็นปุ่มจด) */
+  background: #07050D;
+  color: #FFF;
+  box-shadow: 0 0 0 1px rgba(255, 196, 140, .28), 0 10px 24px rgba(90, 45, 190, .38), 0 0 18px rgba(255, 140, 60, .22);
 }
+.fab .bh-disc {
+  position: absolute; inset: 2px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#FFE0A8, #FF8A3D, #B83C9C, #5B2DC0, #FF8A3D, #FFF2D2, #FF9A4A, #C4469C, #FFE0A8);
+  -webkit-mask: radial-gradient(circle, transparent 38%, #000 44%, #000 60%, transparent 98%);
+  mask: radial-gradient(circle, transparent 38%, #000 44%, #000 60%, transparent 98%);   /* mask ได้เพราะเล็ก (62px) */
+}
+.fab::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
+  background: #000; pointer-events: none;
+  box-shadow: 0 0 0 1.5px rgba(255, 226, 176, .9), 0 0 8px 2px rgba(255, 150, 70, .55);
+}
+.fab svg { position: relative; z-index: 1; width: 15px; height: 15px; }
 .fab:active, .fab.is-pressed { transform: scale(.92); }
 .dock.mini .tabs { transform: scale(.94) translate3d(0, 6px, 0); }
 .dock.mini .tab span { opacity: 0; translate: 0 6px; scale: .7; }
@@ -843,6 +856,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   body.sheet-open #main { transform: scale(.93) translate3d(0, 10px, 0); opacity: .55; }
   body.sheet-open .top { transform: scale(.95) translate3d(0, -6px, 0); opacity: 0; }
   body.sheet-open .dock { transform: translate3d(0, 140%, 0); }
+  body.sheet-open.via-fab .dock { transform: none; }   /* เปิดจากหลุมดำ: บาร์ถูกกลืนแทนการเลื่อนลง (แผ่นจดบังอยู่แล้ว) */
   .dock { transition: transform .4s var(--ease-sheet); }
   .tabs, .dock .fab { transition: transform var(--d2) var(--e-pop); }
   .tab span { transition: opacity var(--d1) ease, translate var(--d2) var(--e-std), scale var(--d2) var(--e-std); }

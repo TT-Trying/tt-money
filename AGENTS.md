@@ -114,6 +114,9 @@
   - ทดสอบวันอื่นด้วย Playwright: `page.clock.setFixedTime(...)` + `timezoneId: 'Asia/Bangkok'`
 - **กดแล้วต้องสร้างหน้าใหม่: ให้ animation เริ่มก่อน แล้วค่อยสร้างหน้าใน `afterPaint()`** (ดู `go()` และ `submitEntry`)
 - อย่าใส่ `will-change` ให้ของที่มีหลายชิ้น (ทุกแถว/ทุกตัวเลข) จะกินหน่วยความจำ GPU
+- ปุ่มจด (`.fab`) เป็นหลุมดำ: `.bh-disc` จานสี (conic + mask ได้เพราะเล็ก 62px) + `::after` แกนดำมีวงแสง + เครื่องหมาย + สีขาว (บอกว่าเป็นปุ่มจด)
+  กดแล้ว `swallowTabs()` ดูดบาร์เมนู (`#tabs`) เข้าหลุม `SWALLOW_MS` (300ms) ระหว่างนั้น `body.via-fab` กันไม่ให้ dock เลื่อนลงซ่อนตามปกติ
+  แผ่นจดถูกสร้างระหว่างกลืน แล้วเริ่มขยาย (`grow.delay`) ปิดแผ่นจดแบบไหนก็ตาม `spitTabs()` พ่นบาร์คืน (ใน `sheetTimer` ตอนแผ่นจดหายแล้ว)
 - กด + (`openWithBurst`): ปุ่มยุบทันที แล้วสร้างหน้าจดใน `afterPaint` แผ่นจด**ขยายออกจากปุ่ม +** (`showSheet({ grow })`: class `.grow` ปิด `sheet-in`,
   WAAPI `scale(GROW_S0)` → none + opacity, `transformOrigin` = ตำแหน่งปุ่มเทียบ `offsetLeft/offsetTop` ห้ามใช้ `getBoundingClientRect` ตอนนั้น เพราะติด transform ของ animation)
   ดาวสีทอง 9 ดวงพุ่งออกจากปุ่มไปจนถึงขอบจอ (`starBurst(cx, cy, 'out')` ดวงละ 11-22px ใน `.fab-stars`) ตอนหดกลับถูกดูดเข้าปุ่ม (`'in'`) ของตกแต่งตอนกด + ต้องเล็กแบบนี้ ห้ามขยายเต็มจอ

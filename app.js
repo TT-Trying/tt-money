@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.3.1';
+const APP_VERSION = '2.3.2';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -550,7 +550,8 @@ function render(opts) {
     if (reuse) {
       // หน้าเดิม: element เดิม CSS animation จะไม่เล่นซ้ำ ใช้ animation ตัวเดียวเลื่อนเข้าทั้งหน้าแทน (เบากว่าด้วย)
       const dx = S.navDir === 'r' ? 22 : S.navDir === 'l' ? -22 : 0;
-      el.animate([{ opacity: 0, transform: `translate3d(${dx}px, ${dx ? 0 : 12}px, 0)` }, { opacity: 1, transform: 'none' }],
+      // เลื่อน #main (มีเลเยอร์ของตัวเองอยู่แล้ว) ไม่ใช่ตัวหน้า: ไม่ต้องสร้างเลเยอร์ใหม่ = การ์ดจอไม่ต้องวาดทั้งหน้าใหม่ก่อนเริ่ม
+      $('#main').animate([{ opacity: 0, transform: `translate3d(${dx}px, ${dx ? 0 : 12}px, 0)` }, { opacity: 1, transform: 'none' }],
         { duration: 300, easing: 'cubic-bezier(.05, .7, .1, 1)' });
     } else {
       [...el.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 7)));
@@ -1149,7 +1150,13 @@ function walletForCategory(cat, fallback) {
   return map[cat] && walletNames().includes(map[cat]) ? map[cat] : fallback;
 }
 
-let sheetTimer = null, sheetOpenTimer = null;
+let sheetTimer = null, sheetOpenTimer = null, coverTimer = null;
+// แผ่นจดคลุมเต็มจอแล้ว: ไม่ต้องให้การ์ดจอวาดท้องฟ้า/หน้าข้างหลัง (มือถือการ์ดจอเล็กกดคีย์ลื่นขึ้น)
+function coverBehind(on, delay) {
+  clearTimeout(coverTimer);
+  if (!on) { document.body.classList.remove('sheet-covered'); return; }
+  coverTimer = setTimeout(() => { if (sheetOpen()) document.body.classList.add('sheet-covered'); }, delay);
+}
 const sheetOpen = () => !$('#sheet').hidden && !$('#sheet').classList.contains('closing');
 function showSheet() {
   const s = $('#sheet');
@@ -1162,6 +1169,7 @@ function showSheet() {
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
   if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
+  coverBehind(true, 620);
   if (S.revealNext) { S.revealNext = false; s.classList.add('reveal'); return; }   // เปิดด้วยวงกิโยเช่ (openWithBurst จัดการ animation เอง)
   if (!reduceMotion()) {
     s.classList.add('opening');
@@ -1177,6 +1185,7 @@ function closeSheet(opts) {
   // ปุ่มย้อนกลับของมือถือ: ตอนเปิดแผ่นจดเราใส่ประวัติไว้ 1 ขั้น ปิดด้วยวิธีอื่นต้องถอยประวัติคืนด้วย
   if (!opts.fromPop && history.state && history.state.ttmSheet) { S.ignorePop = true; history.back(); }
   clearTimeout(sheetOpenTimer);
+  coverBehind(false);
   document.body.style.overflow = '';
   document.body.classList.remove('sheet-open');
   $('#main').style.transform = ''; $('#main').style.opacity = '';
@@ -2098,7 +2107,7 @@ $('#sheet').addEventListener('focusout', () => {
     const my = e.touches[0].clientY - y0, mx = e.touches[0].clientX - x0;
     if (dy === 0 && Math.abs(mx) > Math.abs(my)) { y0 = null; return; }
     dy = Math.max(0, my);
-    if (dy > 2) s.classList.add('dragging');
+    if (dy > 2) { s.classList.add('dragging'); coverBehind(false); }   // ลากลงจะเห็นหน้าข้างหลัง
     if (!raf) raf = requestAnimationFrame(paint);
   }, { passive: true });
   s.addEventListener('touchend', () => {
@@ -2115,6 +2124,7 @@ $('#sheet').addEventListener('focusout', () => {
       s.style.transform = '';
       m.style.transform = ''; m.style.opacity = '';
       setTimeout(() => s.classList.remove('snap-back'), 290);
+      coverBehind(true, 320);   // เด้งกลับที่เดิม = คลุมเต็มจออีกครั้ง
     }
     dy = 0;
   }, { passive: true });

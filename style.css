@@ -134,10 +134,9 @@ button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit
   transform: translateZ(0);
 }
 .top.scrolled {
+  /* ไม่ใช้ backdrop-filter (กระจกฝ้า): ข้างหลังมีดาวขยับตามการเลื่อน การ์ดจอต้องเบลอใหม่ทุกเฟรม มือถือการ์ดจอเล็กหน่วง */
   background: var(--bg);
-  background: color-mix(in srgb, var(--bg) 84%, transparent);
-  -webkit-backdrop-filter: saturate(1.5) blur(14px);
-  backdrop-filter: saturate(1.5) blur(14px);
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
   border-bottom-color: var(--border-card);
 }
 .brand {
@@ -452,10 +451,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .tabs {
   position: relative; display: grid; grid-template-columns: repeat(3, 72px); padding: 5px;
   border-radius: 999px;
-  background: var(--surface-2);
-  background: color-mix(in srgb, var(--surface-2) 82%, transparent);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px);
-  backdrop-filter: saturate(1.6) blur(18px);
+  background: var(--surface-2);   /* ทึบ ไม่ใช้กระจกฝ้า (เหตุผลเดียวกับหัวแอพ) */
   border: 1px solid var(--border-card);
   box-shadow: 0 12px 30px rgba(10, 16, 30, .14), 0 2px 6px rgba(10, 16, 30, .06);
 }
@@ -833,6 +829,10 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
     transition: opacity .3s ease;
   }
   body.sheet-open::before { opacity: 1; }
+  /* เปิดแผ่นจด: ดาวที่ขยับ/ของประจำหน้าหายทันที (จอกำลังมืดลงอยู่แล้ว) การ์ดจอจะได้ว่างไปวาดวงเปิดแผ่นจด
+     พอแผ่นจดคลุมเต็มจอ (sheet-covered) ท้องฟ้ากับหน้าข้างหลังก็ไม่ต้องวาดเลย  ใช้ opacity 0 ไม่ใช้ visibility (กลับมาแล้วไม่ต้องวาดเลเยอร์ใหม่) */
+  body.sheet-open .sky .sky-near, body.sheet-open .sky .sky-tws, body.sheet-open .sky .sky-obj { opacity: 0; transition: none; }
+  body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; }
   body.sheet-open #main { transform: scale(.93) translate3d(0, 10px, 0); opacity: .55; }
   body.sheet-open .top { transform: scale(.95) translate3d(0, -6px, 0); opacity: 0; }
   body.sheet-open .dock { transform: translate3d(0, 140%, 0); }

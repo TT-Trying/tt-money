@@ -1226,6 +1226,7 @@ function saveFx(type) {
     const pop = (el, delay) => el && el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.9)', offset: 0.3 }, { transform: 'scale(1.08)', offset: 0.65 }, { transform: 'scale(1)' }],
       { duration: 320, delay, easing: 'ease-out' });
     const segBtn = (i) => sheet.querySelectorAll('.seg button')[i];
+    const FX = 460;          // สีกลืนแถบ + ตัวเลขไปถึงแถบ จบพร้อมกันที่เวลานี้ แล้วปิดแผ่นจดต่อทันที
     let total;
 
     // สีของชนิดที่เลือกกลืนทั้งแถบด้านบน (เปิดช่องแคปซูลให้กว้างขึ้น ปลายมนไม่เบี้ยว)
@@ -1238,9 +1239,9 @@ function saveFx(type) {
       flood.animate([
         { clipPath: `inset(0px ${R0}px 0px ${L0}px round 999px)` },
         { clipPath: 'inset(0px 0px 0px 0px round 999px)' }
-      ], { duration: 380, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+      ], { duration: FX, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' });
       seg.classList.add('flood');
-      seg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)', offset: 0.55 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+      seg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)', offset: 0.8 }, { transform: 'scale(1)' }], { duration: FX + 80, easing: 'ease-out' });
     }
 
     if (type === 'Income') {
@@ -1251,7 +1252,7 @@ function saveFx(type) {
       const T = SEGC[1];
       const wrap = h('span', { class: 'fx-wrap', style: 'left:0;top:0' });
       layer.append(wrap); wrap.append(baht.el);
-      const FLY = 320;
+      const FLY = 200;
       // กล่องห่อมีจุดหมุนที่มุมจอ จึงเลื่อนอย่างเดียว ส่วนการย่อทำที่ตัว ฿ ด้วย property scale (หมุนรอบจุดกลางตัวเอง ไม่ชนกับการงับ)
       wrap.animate([
         { transform: 'translate3d(0, 0, 0)' },
@@ -1259,13 +1260,13 @@ function saveFx(type) {
         { transform: `translate3d(${(T.x - baht.x).toFixed(1)}px, ${(T.y - baht.y).toFixed(1)}px, 0)` }
       ], { duration: FLY, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
       baht.el.animate([{ scale: '1' }, { scale: '.85', offset: 0.55 }, { scale: '.72' }], { duration: FLY, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
-      const step = Math.min(55, 300 / Math.max(1, digits.length)), SUCK = 260;
+      const SUCK = 160, step = Math.min(35, (FX - FLY + 40 - SUCK - 20) / Math.max(1, digits.length - 1));
       const arrive = digits.map((d, i) => FLY - 40 + i * step + SUCK);
       digits.forEach((d, i) => d.el.animate([
         { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
         { transform: `translate3d(${(T.x - d.x).toFixed(1)}px, ${(T.y - d.y).toFixed(1)}px, 0) scale(.12)`, opacity: 0.2 }
       ], { duration: SUCK, delay: FLY - 40 + i * step, easing: 'cubic-bezier(.55, 0, .85, .35)', fill: 'forwards' }));   // เร่งปลาย = ถูกดูด
-      const END = arrive[arrive.length - 1] + 140;
+      const END = Math.max(FX, arrive[arrive.length - 1] + 40);
       const bites = [{ offset: 0, transform: 'scale(1)' }, { offset: Math.min(0.9, (FLY - 40) / END), transform: 'scale(1)' }];
       arrive.forEach((t) => {
         bites.push({ offset: Math.min(0.96, (t - 30) / END), transform: 'scale(1.32) rotate(-8deg)' });
@@ -1274,8 +1275,8 @@ function saveFx(type) {
       bites.push({ offset: 1, transform: 'scale(0)' });
       bites.sort((a, b) => a.offset - b.offset).forEach((k, i, arr) => { if (i && k.offset <= arr[i - 1].offset) k.offset = Math.min(1, arr[i - 1].offset + 0.001); });
       baht.el.animate(bites, { duration: END, fill: 'forwards' });
-      pop(segBtn(1), END - 120);
-      total = END + 160;
+      pop(segBtn(1), END - 200);
+      total = END;
     } else if (type === 'Transfer') {
       const C = AMTC;
       const wrap = h('span', { class: 'fx-wrap', style: `left:${C.x}px;top:${C.y}px` });
@@ -1290,25 +1291,25 @@ function saveFx(type) {
           { transform: 'none' },
           { transform: `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${(a * 180 / Math.PI + 90).toFixed(0)}deg) scale(.62)`, offset: 0.5 },
           { transform: `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${(a * 180 / Math.PI + 90).toFixed(0)}deg) scale(.62)` }
-        ], { duration: 780, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
+        ], { duration: FX, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' });
       });
       const T = SEGC[2];
       wrap.animate([
         { transform: 'rotate(0deg) scale(1)', opacity: 1, easing: 'cubic-bezier(.2, 0, .3, 1)' },
         { transform: 'rotate(260deg) scale(1)', opacity: 1, offset: 0.52, easing: 'cubic-bezier(.6, 0, .9, .4)' },   // ช่วงหลังเร่ง = ถูกดูด
         { transform: `translate3d(${(T.x - C.x).toFixed(1)}px, ${(T.y - C.y).toFixed(1)}px, 0) rotate(760deg) scale(.04)`, opacity: 0.5 }
-      ], { duration: 780, fill: 'forwards' });
-      pop(segBtn(2), 720);
-      total = 780 + 200;
+      ], { duration: FX, fill: 'forwards' });
+      pop(segBtn(2), FX - 200);
+      total = FX;
     } else {
       const T = SEGC[0];
       const chars = [cur, ...amtEl.children].map((el) => clone(el, FONT.get(el === cur ? cur : amtEl)));
       disp.style.visibility = 'hidden';
       // ผงของแต่ละตัวเลขสร้างในเฟรมที่ตัวนั้นเริ่มสลาย (ห่างกันตัวละ 35ms) ภาระจะกระจายหลายเฟรม ไม่กองที่เฟรมแรก
-      const STAG = 35, MAXD = 90, MAXDUR = 690;
+      const STAG = Math.min(25, 120 / Math.max(1, chars.length - 1)), MAXD = 30, MAXDUR = FX - 46 - (chars.length - 1) * Math.min(25, 120 / Math.max(1, chars.length - 1));
       chars.forEach((c, i) => {
         c.el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0, -4px, 0) scale(.55)' }],
-          { duration: 240, delay: i * STAG, easing: 'ease-in', fill: 'forwards' });
+          { duration: 200, delay: i * STAG, easing: 'ease-in', fill: 'forwards' });
         const spawn = () => {
           const frag = document.createDocumentFragment();
           const parts = c.r.width < 14 ? 3 : 5;
@@ -1324,18 +1325,18 @@ function saveFx(type) {
               { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1, offset: 0.08 },
               { transform: `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) scale(1.1)`, opacity: 0.95, offset: 0.48 },
               { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.3)`, opacity: 0.25 }
-            ], { duration: 540 + Math.random() * (MAXDUR - 540), delay: Math.random() * MAXD, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
+            ], { duration: MAXDUR * (0.82 + Math.random() * 0.18), delay: Math.random() * MAXD, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
           }
           layer.append(frag);
         };
-        if (i === 0) spawn(); else setTimeout(spawn, i * STAG);
+        setTimeout(spawn, 16 + i * STAG);   // เริ่มเฟรมถัดไป: ให้สีกลืนแถบเริ่มก่อน ไม่ไปกองในเฟรมที่กด
       });
-      const last = (chars.length - 1) * STAG + MAXD + MAXDUR;
-      pop(segBtn(0), last - 120);
-      total = last + 200;
+      pop(segBtn(0), FX - 200);
+      total = FX;
     }
     buzz(8);
-    const done = () => { if (!S.fxBusy) return; S.fxBusy = false; layer.remove(); sheet.classList.remove('saving'); disp.style.visibility = ''; resolve(); };
+    // ไม่คืนช่องตัวเลขให้เห็น (แผ่นจดกำลังจะปิด) ช่องนี้ถูกสร้างใหม่ทุกครั้งที่เปิด/วาดแผ่นจด
+    const done = () => { if (!S.fxBusy) return; S.fxBusy = false; layer.remove(); sheet.classList.remove('saving'); resolve(); };
     setTimeout(done, Math.min(total, 1300));
   });
 }

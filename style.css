@@ -491,13 +491,8 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .dock.mini .fab { transform: scale(.9) translate3d(0, 6px, 0); }
 
 /* ---------- กด + : ลายกิโยเช่ขยายจากปุ่ม เผยหน้าจดในวง ---------- */
-/* กล่องวงกลมที่ครอบแผ่นจดตลอดเวลา (placeSheetClip ใน app.js ตั้งตัวแปร): ศูนย์กลางที่ปุ่ม + รัศมีถึงมุมจอที่ไกลสุด = คลุมทั้งจอพอดี
-   ตอนเปิด/ปิดด้วยปุ่ม + ย่อ-ขยายกล่องด้วย scale (การ์ดจอตัดขอบโค้งด้วยสูตร) ไม่มีพื้นหลัง = ไม่มีภาพให้การ์ดจอเก็บ
-   ห้ามใช้ clip-path: circle() แทน: ต้องทำภาพบังขนาดวง (~1700px × DPR) ทุกเฟรม มือถือรุ่นประหยัดกระตุก */
-.sheet-clip {
-  position: fixed; z-index: 20; pointer-events: none; border-radius: 50%; overflow: hidden; will-change: transform;
-  left: calc(var(--cx, 0px) - var(--R, 0px)); top: calc(var(--cy, 0px) - var(--R, 0px)); width: calc(2 * var(--R, 0px)); height: calc(2 * var(--R, 0px));
-}
+/* ตอนเพิ่งกดปิด: แผ่นจดโปร่งนิดเดียว (ตาแยกไม่ออก) ให้เบราว์เซอร์ยอมวาดหน้าข้างหลังที่อยู่ใต้แผ่นจดให้เสร็จก่อนเลื่อนลง */
+.sheet.uncover { background: color-mix(in srgb, var(--bg) 99.5%, transparent); }
 .burst-lines {
   position: fixed; z-index: 21; pointer-events: none; contain: strict;
   background: var(--guil-burst) center / contain no-repeat; opacity: 0;
@@ -527,10 +522,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 
 /* ---------- แผ่นจดรายการ ---------- */
 .sheet {
-  /* อยู่ใน .sheet-clip: ตำแหน่งอิงกล่อง แต่ตั้งให้ตรงกับจอเหมือน fixed inset (top = ขอบบนจอ + 12px) */
-  position: absolute; z-index: 20; background: var(--bg); pointer-events: auto;
-  left: calc(var(--R, 0px) - var(--cx, 0px)); top: calc(var(--R, 0px) - var(--cy, 0px) + env(safe-area-inset-top) + 12px);
-  width: var(--vw, 100vw); height: calc(var(--vh, 100vh) - env(safe-area-inset-top) - 12px);
+  position: fixed; inset: calc(env(safe-area-inset-top) + 12px) 0 0 0; z-index: 20; background: var(--bg);
   display: flex; flex-direction: column;
   border-radius: 28px 28px 0 0; overflow: hidden;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, .25);
@@ -812,7 +804,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 }
 .toast.show { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 .toast button { margin-left: auto; background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; }
-.sheet-clip:has(> .sheet:not([hidden]):not(.closing)) ~ .toast { bottom: auto; top: calc(116px + env(safe-area-inset-top)); }
+.sheet:not([hidden]):not(.closing) ~ .toast { bottom: auto; top: calc(116px + env(safe-area-inset-top)); }
 
 .amt-ch { display: inline-block; }
 .month-nav strong { display: inline-block; will-change: transform, opacity; }
@@ -846,9 +838,11 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
     transition: opacity .3s ease;
   }
   body.sheet-open::before { opacity: 1; }
-  /* แผ่นจดกำลังเปิด (sheet-anim ~0.6 วิ): ดาวที่ขยับ/ของประจำหน้าหายชั่วคราว การ์ดจอจะได้ว่างไปวาดวง แล้วคืนเมื่อเปิดเสร็จ
-     ห้ามซ่อนท้องฟ้า/#main ตลอดที่แผ่นจดเปิด: เบราว์เซอร์ทิ้งภาพที่วาดไว้ ตอนปิดต้องวาดทั้งจอใหม่ วงตอนปิดวาร์ป (2.3.3) */
+  /* การ์ดจอเบา ๆ ตอนแผ่นจดเปิด (setCover ใน app.js):
+     sheet-anim = ระหว่างเลื่อนขึ้น ซ่อนดาวที่ขยับ/ของประจำหน้า, sheet-covered = เปิดเสร็จ ซ่อนท้องฟ้า+หน้าข้างหลัง (แผ่นจดบังอยู่แล้ว กดตัวเลขลื่น)
+     ตอนปิดต้องเอา sheet-covered ออกแล้วรอ 2 เฟรมก่อนเลื่อนลง (closeSheet ทำให้) ไม่งั้นหน้าข้างหลังยังวาดไม่เสร็จ แผ่นจดเลื่อนลงจะสะดุด */
   body.sheet-anim .sky .sky-near, body.sheet-anim .sky .sky-tws, body.sheet-anim .sky .sky-obj { opacity: 0; transition: none; }
+  body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; transition: none; }
   body.sheet-open #main { transform: scale(.93) translate3d(0, 10px, 0); opacity: .55; }
   body.sheet-open .top { transform: scale(.95) translate3d(0, -6px, 0); opacity: 0; }
   body.sheet-open .dock { transform: translate3d(0, 140%, 0); }
@@ -921,9 +915,6 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 
   /* แผ่นจด: สไลด์ขึ้น/ลง + ไล่เลเยอร์เฉพาะจังหวะเปิดครั้งแรก (.opening) ไม่เล่นซ้ำตอนกดเลือกหมวด */
   .sheet:not([hidden]):not(.dragging) { animation: sheet-in .36s var(--ease-sheet); }
-  .sheet.reveal:not([hidden]):not(.dragging) { animation: none; }   /* เปิดด้วยวงกิโยเช่: ไม่ต้องเลื่อนขึ้นซ้ำ */
-  .sheet.reveal.closing:not([hidden]):not(.dragging) { animation: sheet-out .23s cubic-bezier(.32, 0, .67, 0) forwards; }
-  .sheet.reveal.closing.burst-out:not([hidden]):not(.dragging) { animation: none; }   /* ปิดด้วยวงกิโยเช่ย้อนกลับ */
   .sheet.opening .sheet-head { animation: v-up .32s var(--ease-out) .04s backwards; }
   .sheet.opening .amount-display { animation: v-up .34s var(--ease-spring) .07s backwards; }
   .sheet.opening .sheet-scroll > * {

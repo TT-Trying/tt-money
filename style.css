@@ -19,8 +19,19 @@
   --border-card: rgba(18, 22, 30, .07);
   --red: #C0352E;
   --red-soft: rgba(192, 53, 46, .10);
+  --seg-exp: #C0352E;
   --green: #137A4E;
   --green-soft: rgba(19, 122, 78, .10);
+  --seg-inc: #137A4E;
+  --sky-card-bg: linear-gradient(160deg, #F8F9FD 0%, #FFFFFF 45%, #F5F6FC 100%);
+  --sky-card-line: rgba(45, 56, 120, .18);
+  --dock-bg: linear-gradient(180deg, #FFFFFF 0%, #EFF2FA 100%);
+  --dock-border: rgba(24, 42, 82, .19);
+  --dock-shine: rgba(255, 255, 255, .98);
+  --dock-pill: linear-gradient(155deg, #21376D 0%, #0F1C38 100%);
+  --dock-pill-border: rgba(244, 199, 95, .52);
+  --dock-active: #FFF7E0;
+  --dock-muted: #56607A;
   --amber: #B06A0C;
   --soft: #E6EAF1;
   --ink-soft: rgba(18, 33, 63, .07);
@@ -57,7 +68,14 @@
   --ease-out: var(--e-in);
   --ease-sheet: cubic-bezier(.32, .72, 0, 1);
   --ease-spring: var(--e-pop);
-  --guilloche: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 320' fill='none' stroke='white' stroke-width='.7'%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%280.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%287.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2815.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2822.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2830.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2837.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2845.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2852.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2860.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2867.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2875.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2882.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2890.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%2897.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28105.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28112.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28120.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28127.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28135.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28142.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28150.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28157.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28165.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='150' ry='54' transform='rotate%28172.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%280.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2811.25 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2822.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2833.75 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2845.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2856.25 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2867.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2878.75 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%2890.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%28101.25 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%28112.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%28123.75 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%28135.0 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%28146.25 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%28157.5 160 160%29'/%3E%3Cellipse cx='160' cy='160' rx='96' ry='30' transform='rotate%28168.75 160 160%29'/%3E%3C/svg%3E");
+  --hero-sun: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2096%2096%27%20fill=%27none%27%3E%3Cdefs%3E%3CradialGradient%20id=%27sg%27%3E%3Cstop%20offset=%270%27%20stop-color=%27%23FFF7D6%27%20stop-opacity=%27.95%27/%3E%3Cstop%20offset=%27.28%27%20stop-color=%27%23F8C555%27%20stop-opacity=%27.55%27/%3E%3Cstop%20offset=%27.62%27%20stop-color=%27%23FF9A3C%27%20stop-opacity=%27.18%27/%3E%3Cstop%20offset=%271%27%20stop-color=%27%23FF9A3C%27%20stop-opacity=%270%27/%3E%3C/radialGradient%3E%3CradialGradient%20id=%27sc%27%20cx=%27.4%27%20cy=%27.35%27%20r=%27.7%27%3E%3Cstop%20offset=%270%27%20stop-color=%27%23FFFDF2%27/%3E%3Cstop%20offset=%27.55%27%20stop-color=%27%23FAD06C%27/%3E%3Cstop%20offset=%271%27%20stop-color=%27%23E89B35%27/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx=%2748%27%20cy=%2748%27%20r=%2747%27%20fill=%27url(%23sg)%27/%3E%3Cline%20x1=%2765.5%27%20y1=%2748.0%27%20x2=%2777.0%27%20y2=%2748.0%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2763.2%27%20y1=%2756.8%27%20x2=%2768.4%27%20y2=%2759.8%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2756.8%27%20y1=%2763.2%27%20x2=%2762.5%27%20y2=%2773.1%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2748.0%27%20y1=%2765.5%27%20x2=%2748.0%27%20y2=%2771.5%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2739.2%27%20y1=%2763.2%27%20x2=%2733.5%27%20y2=%2773.1%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2732.8%27%20y1=%2756.8%27%20x2=%2727.6%27%20y2=%2759.8%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2730.5%27%20y1=%2748.0%27%20x2=%2719.0%27%20y2=%2748.0%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2732.8%27%20y1=%2739.2%27%20x2=%2727.6%27%20y2=%2736.2%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2739.2%27%20y1=%2732.8%27%20x2=%2733.5%27%20y2=%2722.9%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2748.0%27%20y1=%2730.5%27%20x2=%2748.0%27%20y2=%2724.5%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2756.8%27%20y1=%2732.8%27%20x2=%2762.5%27%20y2=%2722.9%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Cline%20x1=%2763.2%27%20y1=%2739.2%27%20x2=%2768.4%27%20y2=%2736.2%27%20stroke=%27%23FFE29A%27%20stroke-width=%271.1%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2748%27%20cy=%2748%27%20r=%2713.5%27%20fill=%27url(%23sc)%27/%3E%3C/svg%3E");
+  --orbit-1: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20156%20156%27%20fill=%27none%27%3E%3Cpath%20d=%27M108.1%2088.9A32%2032%200%200%201%2092.2%20106.7%27%20stroke=%27%23FFE099%27%20stroke-width=%270.66%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M92.2%20106.7A32%2032%200%200%201%2067.1%20108.1%27%20stroke=%27%23FFE099%27%20stroke-width=%270.94%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M67.1%20108.1A32%2032%200%200%201%2051.8%2096.4%27%20stroke=%27%23FFE099%27%20stroke-width=%271.10%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2751.8%27%20cy=%2796.4%27%20r=%272.8%27%20fill=%27%23FFE099%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%2751.8%27%20cy=%2796.4%27%20r=%271.5%27%20fill=%27%23FFE099%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M32.2%2074.0A46%2046%200%200%201%2049.8%2041.6%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.60%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M49.8%2041.6A46%2046%200%200%201%2087.7%2033.0%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.85%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M87.7%2033.0A46%2046%200%200%201%20113.2%2048.4%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.00%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27113.2%27%20cy=%2748.4%27%20r=%272.5%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%27113.2%27%20cy=%2748.4%27%20r=%271.5%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M93.5%20136.0A60%2060%200%200%201%2042.9%20126.7%27%20stroke=%27%23F4C75F%27%20stroke-width=%270.72%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M42.9%20126.7A60%2060%200%200%201%2018.0%2078.6%27%20stroke=%27%23F4C75F%27%20stroke-width=%271.02%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M18.0%2078.6A60%2060%200%200%201%2032.0%2039.4%27%20stroke=%27%23F4C75F%27%20stroke-width=%271.20%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2732.0%27%20cy=%2739.4%27%20r=%273.0%27%20fill=%27%23F4C75F%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%2732.0%27%20cy=%2739.4%27%20r=%271.6%27%20fill=%27%23F4C75F%27%20fill-opacity=%270.98%27/%3E%3C/svg%3E");
+  --orbit-2: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20244%20244%27%20fill=%27none%27%3E%3Cpath%20d=%27M186.6%2085.8A74%2074%200%200%201%20189.1%20153.3%27%20stroke=%27%23CFE4FF%27%20stroke-width=%270.63%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M126.4%2048.1A74%2074%200%200%201%20186.6%2085.8%27%20stroke=%27%23CFE4FF%27%20stroke-width=%270.89%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M74.4%2065.3A74%2074%200%200%201%20126.4%2048.1%27%20stroke=%27%23CFE4FF%27%20stroke-width=%271.05%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2774.4%27%20cy=%2765.3%27%20r=%272.6%27%20fill=%27%23CFE4FF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%2774.4%27%20cy=%2765.3%27%20r=%271.5%27%20fill=%27%23CFE4FF%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M62.5%20186.9A88%2088%200%200%201%2034.3%20114.3%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.75%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M141.8%20207.7A88%2088%200%200%201%2062.5%20186.9%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.06%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M194.1%20172.5A88%2088%200%200%201%20141.8%20207.7%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.25%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27194.1%27%20cy=%27172.5%27%20r=%273.1%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%27194.1%27%20cy=%27172.5%27%20r=%271.7%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M132.9%2022.6A100%20100%200%200%201%20198.6%2057.7%27%20stroke=%27%23FFE099%27%20stroke-width=%270.54%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M57.7%2045.4A100%20100%200%200%201%20132.9%2022.6%27%20stroke=%27%23FFE099%27%20stroke-width=%270.77%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M25.4%2096.1A100%20100%200%200%201%2057.7%2045.4%27%20stroke=%27%23FFE099%27%20stroke-width=%270.90%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2725.4%27%20cy=%2796.1%27%20r=%272.2%27%20fill=%27%23FFE099%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%2725.4%27%20cy=%2796.1%27%20r=%271.5%27%20fill=%27%23FFE099%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M18.5%2079.1A112%20112%200%200%201%2093.0%2013.8%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.72%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M28.1%20183.0A112%20112%200%200%201%2018.5%2079.1%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.02%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M93.0%20230.2A112%20112%200%200%201%2028.1%20183.0%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.20%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2793.0%27%20cy=%27230.2%27%20r=%273.0%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%2793.0%27%20cy=%27230.2%27%20r=%271.6%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.98%27/%3E%3C/svg%3E");
+  --orbit-3: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20332%20332%27%20fill=%27none%27%3E%3Cpath%20d=%27M285.8%20198.1A124%20124%200%200%201%20213.5%20280.6%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.69%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M213.5%20280.6A124%20124%200%200%201%2098.5%20270.0%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.98%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M98.5%20270.0A124%20124%200%200%201%2046.2%20198.1%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.15%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2746.2%27%20cy=%27198.1%27%20r=%272.9%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%2746.2%27%20cy=%27198.1%27%20r=%271.6%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M31.1%20142.2A137%20137%200%200%201%20106.5%2042.6%27%20stroke=%27%23F4C75F%27%20stroke-width=%270.78%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M106.5%2042.6A137%20137%200%200%201%20237.8%2049.3%27%20stroke=%27%23F4C75F%27%20stroke-width=%271.10%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M237.8%2049.3A137%20137%200%200%201%20298.3%20130.5%27%20stroke=%27%23F4C75F%27%20stroke-width=%271.30%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27298.3%27%20cy=%27130.5%27%20r=%273.2%27%20fill=%27%23F4C75F%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%27298.3%27%20cy=%27130.5%27%20r=%271.8%27%20fill=%27%23F4C75F%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M192.0%20313.7A150%20150%200%200%201%2068.1%20279.6%27%20stroke=%27%23CFE4FF%27%20stroke-width=%270.60%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M68.1%20279.6A150%20150%200%200%201%2016.4%20154.5%27%20stroke=%27%23CFE4FF%27%20stroke-width=%270.85%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M16.4%20154.5A150%20150%200%200%201%2059.9%2059.9%27%20stroke=%27%23CFE4FF%27%20stroke-width=%271.00%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2759.9%27%20cy=%2759.9%27%20r=%272.5%27%20fill=%27%23CFE4FF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%2759.9%27%20cy=%2759.9%27%20r=%271.5%27%20fill=%27%23CFE4FF%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M152.1%206.6A160%20160%200%200%201%20277.1%2050.9%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.69%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M277.1%2050.9A160%20160%200%200%201%20325.2%20182.2%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.98%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M325.2%20182.2A160%20160%200%200%201%20279.1%20279.1%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.15%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27279.1%27%20cy=%27279.1%27%20r=%272.9%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%27279.1%27%20cy=%27279.1%27%20r=%271.6%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.98%27/%3E%3C/svg%3E");
+  --orbit-4: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20416%20416%27%20fill=%27none%27%3E%3Cpath%20d=%27M65.8%20111.2A172%20172%200%200%201%20193.0%2036.7%27%20stroke=%27%23FFFFFF%27%20stroke-width=%270.72%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M45.8%20265.1A172%20172%200%200%201%2065.8%20111.2%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.02%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M122.0%20357.0A172%20172%200%200%201%2045.8%20265.1%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.20%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27122.0%27%20cy=%27357.0%27%20r=%273.0%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%27122.0%27%20cy=%27357.0%27%20r=%271.6%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M375.5%20288.8A186%20186%200%200%201%20240.3%20391.2%27%20stroke=%27%23FFE099%27%20stroke-width=%270.63%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M366.4%20110.5A186%20186%200%200%201%20375.5%20288.8%27%20stroke=%27%23FFE099%27%20stroke-width=%270.89%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M256.1%2028.3A186%20186%200%200%201%20366.4%20110.5%27%20stroke=%27%23FFE099%27%20stroke-width=%271.05%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27256.1%27%20cy=%2728.3%27%20r=%272.6%27%20fill=%27%23FFE099%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%27256.1%27%20cy=%2728.3%27%20r=%271.5%27%20fill=%27%23FFE099%27%20fill-opacity=%270.98%27/%3E%3Cpath%20d=%27M96.0%20372.5A199%20199%200%200%201%209.8%20225.3%27%20stroke=%27%23CFE4FF%27%20stroke-width=%270.78%27%20stroke-opacity=%270.16%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M274.1%20395.7A199%20199%200%200%201%2096.0%20372.5%27%20stroke=%27%23CFE4FF%27%20stroke-width=%271.10%27%20stroke-opacity=%270.45%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M380.3%20307.5A199%20199%200%200%201%20274.1%20395.7%27%20stroke=%27%23CFE4FF%27%20stroke-width=%271.30%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27380.3%27%20cy=%27307.5%27%20r=%273.2%27%20fill=%27%23CFE4FF%27%20fill-opacity=%270.32%27/%3E%3Ccircle%20cx=%27380.3%27%20cy=%27307.5%27%20r=%271.8%27%20fill=%27%23CFE4FF%27%20fill-opacity=%270.98%27/%3E%3C/svg%3E");
+  --bh-lensing: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20120%20120%27%20fill=%27none%27%3E%3Cpath%20d=%27M83.3%2099.7A46%2046%200%200%201%2031.7%2096.2%27%20stroke=%27%23FF9E44%27%20stroke-width=%271.43%27%20stroke-opacity=%270.25%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M105.3%2068.0A46%2046%200%200%201%2083.3%2099.7%27%20stroke=%27%23FF9E44%27%20stroke-width=%272.20%27%20stroke-opacity=%270.72%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%27105.3%27%20cy=%2768.0%27%20r=%272.5%27%20fill=%27%23FFF9E6%27%20fill-opacity=%27.9%27/%3E%3Cpath%20d=%27M26.5%2028.5A46%2046%200%200%201%2075.7%2016.8%27%20stroke=%27%23FFD28A%27%20stroke-width=%271.17%27%20stroke-opacity=%270.19%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M14.2%2064.0A46%2046%200%200%201%2026.5%2028.5%27%20stroke=%27%23FFD28A%27%20stroke-width=%271.80%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2714.2%27%20cy=%2764.0%27%20r=%272.1%27%20fill=%27%23FFF9E6%27%20fill-opacity=%27.9%27/%3E%3Cpath%20d=%27M47.7%20100.2A42%2042%200%200%201%2019.4%2070.9%27%20stroke=%27%23FF6A2B%27%20stroke-width=%271.04%27%20stroke-opacity=%270.22%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M77.7%2098.1A42%2042%200%200%201%2047.7%20100.2%27%20stroke=%27%23FF6A2B%27%20stroke-width=%271.60%27%20stroke-opacity=%270.62%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2777.7%27%20cy=%2798.1%27%20r=%271.8%27%20fill=%27%23FFF9E6%27%20fill-opacity=%27.9%27/%3E%3Cpath%20d=%27M66.1%2018.4A42%2042%200%200%201%20100.6%2049.1%27%20stroke=%27%23FFF2CC%27%20stroke-width=%271.56%27%20stroke-opacity=%270.29%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M33.0%2027.8A42%2042%200%200%201%2066.1%2018.4%27%20stroke=%27%23FFF2CC%27%20stroke-width=%272.40%27%20stroke-opacity=%270.82%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2733.0%27%20cy=%2727.8%27%20r=%272.8%27%20fill=%27%23FFF9E6%27%20fill-opacity=%27.9%27/%3E%3Cpath%20d=%27M23.9%2071.7A38%2038%200%200%201%2030.9%2035.6%27%20stroke=%27%23FFB347%27%20stroke-width=%271.23%27%20stroke-opacity=%270.24%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M41.0%2092.9A38%2038%200%200%201%2023.9%2071.7%27%20stroke=%27%23FFB347%27%20stroke-width=%271.90%27%20stroke-opacity=%270.68%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2741.0%27%20cy=%2792.9%27%20r=%272.2%27%20fill=%27%23FFF9E6%27%20fill-opacity=%27.9%27/%3E%3Cpath%20d=%27M97.9%2057.0A38%2038%200%200%201%2076.1%2094.4%27%20stroke=%27%23FF8238%27%20stroke-width=%270.98%27%20stroke-opacity=%270.19%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M81.8%2028.9A38%2038%200%200%201%2097.9%2057.0%27%20stroke=%27%23FF8238%27%20stroke-width=%271.50%27%20stroke-opacity=%270.55%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2781.8%27%20cy=%2728.9%27%20r=%271.7%27%20fill=%27%23FFF9E6%27%20fill-opacity=%27.9%27/%3E%3C/svg%3E");
+  --bh-photon: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20100%20100%27%20fill=%27none%27%3E%3Ccircle%20cx=%2750%27%20cy=%2750%27%20r=%2739%27%20stroke=%27%23FFAC52%27%20stroke-width=%272.2%27%20stroke-opacity=%27.35%27/%3E%3Cpath%20d=%27M87.7%2060.1A39%2039%200%200%201%2055.0%2088.7%27%20stroke=%27%23FFF9E8%27%20stroke-width=%272.28%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M55.0%2088.7A39%2039%200%200%201%2018.1%2072.4%27%20stroke=%27%23FFF9E8%27%20stroke-width=%273.80%27%20stroke-opacity=%270.96%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2718.1%27%20cy=%2772.4%27%20r=%273.6%27%20fill=%27%23FFFFFF%27%20fill-opacity=%27.95%27/%3E%3Cpath%20d=%27M12.3%2039.9A39%2039%200%200%201%2034.8%2014.1%27%20stroke=%27%23FFC670%27%20stroke-width=%271.80%27%20stroke-opacity=%270.30%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M34.8%2014.1A39%2039%200%200%201%2066.5%2014.7%27%20stroke=%27%23FFC670%27%20stroke-width=%273.00%27%20stroke-opacity=%270.85%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2766.5%27%20cy=%2714.7%27%20r=%272.8%27%20fill=%27%23FFFFFF%27%20fill-opacity=%27.95%27/%3E%3Cpath%20d=%27M70.8%2079.7A36.2%2036.2%200%200%201%2039.4%2084.6%27%20stroke=%27%23FFFFFF%27%20stroke-width=%271.20%27%20stroke-opacity=%270.33%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M39.4%2084.6A36.2%2036.2%200%200%201%2017.2%2065.3%27%20stroke=%27%23FFFFFF%27%20stroke-width=%272.00%27%20stroke-opacity=%270.95%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2717.2%27%20cy=%2765.3%27%20r=%271.9%27%20fill=%27%23FFFFFF%27%20fill-opacity=%27.95%27/%3E%3Cpath%20d=%27M18.0%2023.1A41.8%2041.8%200%200%201%2053.4%208.3%27%20stroke=%27%23FF7B2E%27%20stroke-width=%271.08%27%20stroke-opacity=%270.25%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M53.4%208.3A41.8%2041.8%200%200%201%2084.2%2026.0%27%20stroke=%27%23FF7B2E%27%20stroke-width=%271.80%27%20stroke-opacity=%270.72%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2784.2%27%20cy=%2726.0%27%20r=%271.7%27%20fill=%27%23FFFFFF%27%20fill-opacity=%27.95%27/%3E%3C/svg%3E");
+  --bh-disk-swirl: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20100%20100%27%20fill=%27none%27%3E%3Cpath%20d=%27M78.6%2085.4A45.5%2045.5%200%200%201%2046.0%2095.3%27%20stroke=%27%23FFB866%27%20stroke-width=%272.73%27%20stroke-opacity=%270.27%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M93.9%2061.8A45.5%2045.5%200%200%201%2078.6%2085.4%27%20stroke=%27%23FFB866%27%20stroke-width=%274.40%27%20stroke-opacity=%270.78%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2793.9%27%20cy=%2761.8%27%20r=%272.8%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.86%27/%3E%3Cpath%20d=%27M22.5%2013.8A45.5%2045.5%200%200%201%2061.8%206.1%27%20stroke=%27%23FF7E33%27%20stroke-width=%272.98%27%20stroke-opacity=%270.26%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M5.2%2042.1A45.5%2045.5%200%200%201%2022.5%2013.8%27%20stroke=%27%23FF7E33%27%20stroke-width=%274.80%27%20stroke-opacity=%270.74%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%275.2%27%20cy=%2742.1%27%20r=%273.1%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.82%27/%3E%3Cpath%20d=%27M34.5%2086.9A40.0%2040.0%200%200%201%2011.4%2060.4%27%20stroke=%27%23FFF5D6%27%20stroke-width=%273.35%27%20stroke-opacity=%270.33%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M63.7%2087.6A40.0%2040.0%200%200%201%2034.5%2086.9%27%20stroke=%27%23FFF5D6%27%20stroke-width=%275.40%27%20stroke-opacity=%270.94%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2763.7%27%20cy=%2787.6%27%20r=%273.5%27%20fill=%27%23FFFFFF%27%20fill-opacity=%271.00%27/%3E%3Cpath%20d=%27M59.2%2011.1A40.0%2040.0%200%200%201%2084.6%2030.0%27%20stroke=%27%23FFC875%27%20stroke-width=%272.85%27%20stroke-opacity=%270.29%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M33.1%2013.7A40.0%2040.0%200%200%201%2059.2%2011.1%27%20stroke=%27%23FFC875%27%20stroke-width=%274.60%27%20stroke-opacity=%270.82%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2733.1%27%20cy=%2713.7%27%20r=%272.9%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.90%27/%3E%3Cpath%20d=%27M16.0%2051.0A34.0%2034.0%200%200%201%2026.0%2026.0%27%20stroke=%27%23FFFFFF%27%20stroke-width=%273.60%27%20stroke-opacity=%270.34%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M24.0%2071.9A34.0%2034.0%200%200%201%2016.0%2051.0%27%20stroke=%27%23FFFFFF%27%20stroke-width=%275.80%27%20stroke-opacity=%270.98%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2724.0%27%20cy=%2771.9%27%20r=%273.7%27%20fill=%27%23FFFFFF%27%20fill-opacity=%271.00%27/%3E%3Cpath%20d=%27M83.6%2044.7A34.0%2034.0%200%200%201%2077.9%2069.5%27%20stroke=%27%23FFE09E%27%20stroke-width=%273.10%27%20stroke-opacity=%270.31%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M74.0%2026.0A34.0%2034.0%200%200%201%2083.6%2044.7%27%20stroke=%27%23FFE09E%27%20stroke-width=%275.00%27%20stroke-opacity=%270.88%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2774.0%27%20cy=%2726.0%27%20r=%273.2%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.96%27/%3E%3Cpath%20d=%27M61.6%2075.5A28.0%2028.0%200%200%201%2038.2%2075.4%27%20stroke=%27%23FFFDF2%27%20stroke-width=%273.22%27%20stroke-opacity=%270.33%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M75.4%2061.8A28.0%2028.0%200%200%201%2061.6%2075.5%27%20stroke=%27%23FFFDF2%27%20stroke-width=%275.20%27%20stroke-opacity=%270.95%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2775.4%27%20cy=%2761.8%27%20r=%273.3%27%20fill=%27%23FFFFFF%27%20fill-opacity=%271.00%27/%3E%3Cpath%20d=%27M37.4%2025.0A28.0%2028.0%200%200%201%2059.6%2023.7%27%20stroke=%27%23FFAB4C%27%20stroke-width=%272.73%27%20stroke-opacity=%270.29%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M24.6%2038.2A28.0%2028.0%200%200%201%2037.4%2025.0%27%20stroke=%27%23FFAB4C%27%20stroke-width=%274.40%27%20stroke-opacity=%270.84%27%20stroke-linecap=%27round%27/%3E%3Ccircle%20cx=%2724.6%27%20cy=%2738.2%27%20r=%272.8%27%20fill=%27%23FFFFFF%27%20fill-opacity=%270.92%27/%3E%3C/svg%3E");
   --font: "Anuphan", "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
   color-scheme: light;
 }
@@ -76,8 +94,19 @@
     --border-card: rgba(255, 255, 255, .065);
     --red: #FF7B72;
     --red-soft: rgba(255, 123, 114, .13);
+    --seg-exp: #C82838;
     --green: #4FD394;
     --green-soft: rgba(79, 211, 148, .13);
+    --seg-inc: #0D7A4F;
+    --sky-card-bg: linear-gradient(160deg, #11162B 0%, #161B2A 50%, #141724 100%);
+    --sky-card-line: rgba(201, 211, 255, .20);
+    --dock-bg: linear-gradient(180deg, #161E38 0%, #0C1124 100%);
+    --dock-border: rgba(196, 210, 255, .17);
+    --dock-shine: rgba(244, 199, 95, .24);
+    --dock-pill: linear-gradient(155deg, #25386B 0%, #162348 100%);
+    --dock-pill-border: rgba(244, 199, 95, .56);
+    --dock-active: #FFF7DF;
+    --dock-muted: #8E9AB8;
     --amber: #F0B95A;
     --soft: #222836;
     --ink-soft: rgba(232, 236, 245, .08);
@@ -118,6 +147,8 @@ body {
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 button, input, select { font: inherit; color: inherit; }
+input, textarea { caret-color: var(--ink); }
+::selection { background: color-mix(in srgb, var(--ink) 18%, transparent); color: var(--text); }
 button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 [hidden] { display: none !important; }
@@ -130,11 +161,13 @@ button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit
 .neg { color: var(--red); }
 .pos { color: var(--green); }
 .svg-ic { display: inline-grid; place-items: center; line-height: 0; flex: none; }
+/* โหมดซ่อนยอดเงิน (กดรูปตาที่หัวแอพ): เบลอเฉพาะตัวเลขยอดเงิน ไม่สร้างเลเยอร์เพิ่มตอนปิดอยู่ */
+body.hide-bal .bal { filter: blur(7px); opacity: .78; user-select: none; -webkit-user-select: none; }
 
 /* ---------- หัวแอพ: โปร่งใส ชื่อหน้าโผล่ตอนเลื่อนลง ---------- */
 .top {
   position: sticky; top: 0; z-index: 5;
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; gap: 4px;
   padding: calc(8px + env(safe-area-inset-top)) 12px 8px 18px;
   background: transparent;
   border-bottom: 1px solid transparent;
@@ -165,6 +198,7 @@ button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit
   display: grid; place-items: center; width: 40px; height: 40px; flex: none;
   border: 0; border-radius: 50%; background: transparent; color: var(--text);
 }
+.icon-btn[aria-pressed="true"] { background: var(--ink-soft); color: var(--ink); }
 .icon-btn:active, .icon-btn.is-pressed { background: var(--soft); transform: scale(.9); }
 
 main { max-width: 560px; margin: 0 auto; padding: 0 16px 120px; overflow-x: clip; }
@@ -174,6 +208,15 @@ main { max-width: 560px; margin: 0 auto; padding: 0 16px 120px; overflow-x: clip
 /* หัวข้อใหญ่ของแต่ละหน้า */
 .v-head { padding: 2px 2px 4px; }
 .eyebrow { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+/* ป้ายข้างขึ้น-ข้างแรมบนหัวหน้าแรก: แตะแล้วปล่อยดาวตก + เลื่อนไปดูแผนที่ดาวคืนนี้ */
+.moon-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  margin: 0 0 4px -6px; padding: 4px 10px 4px 8px;
+  border: 1px solid transparent; border-radius: 999px; background: transparent;
+  font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .01em;
+}
+.moon-chip .m-star { color: var(--gold); font-size: 11px; line-height: 1; }
+.moon-chip:active, .moon-chip.is-pressed { background: var(--ink-soft); color: var(--text); transform: scale(.96); }
 .v-title {
   display: block; margin: 0; font-size: 30px; line-height: 1.15; font-weight: 700;
   letter-spacing: -0.025em; color: var(--text);
@@ -191,17 +234,28 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   box-shadow: var(--shadow);
 }
 
-/* ---------- การ์ดวันนี้: ปกหมึกน้ำเงิน + ลายกิโยเช่ + รอยปรุ ---------- */
+/* ---------- การ์ดวันนี้: ปกหมึกน้ำเงิน + ลายกิโยเช่ + เส้นเย็บสมุดฝากสีทอง ---------- */
 .hero {
   position: relative; overflow: hidden; isolation: isolate;
   border-radius: 26px; color: var(--hero-text);
+  border: 1px solid rgba(255, 255, 255, .09);
   background: radial-gradient(120% 90% at 100% 0%, var(--hero-b) 0%, var(--hero-a) 62%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), var(--shadow-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), var(--shadow-lg);
 }
-.hero .guil {   /* ลายกิโยเช่ (ambient: หมุนช้ามาก) */
-  position: absolute; z-index: -1; width: 420px; height: 420px; right: -170px; top: -170px;
-  background: var(--guilloche) center / contain no-repeat; opacity: .16; pointer-events: none;
+/* ดวงอาทิตย์สีทอง + เส้นทางดาว 4 ชั้น (แต่ละชั้นหมุนคนละความเร็ว/คนละทิศทางตามการเลื่อนจอ 0 JS) */
+.hero-orbits {
+  position: absolute; z-index: -1; right: 36px; top: 36px; width: 0; height: 0; pointer-events: none;
 }
+.hero-orbits i {
+  position: absolute; left: 0; top: 0; translate: -50% -50%;
+  background-position: center; background-size: contain; background-repeat: no-repeat;
+}
+.hero-sun { width: 92px; height: 92px; background-image: var(--hero-sun); opacity: .9; }
+.hero-orbits .orb { opacity: .48; }
+.hero-orbits .o1 { width: 156px; height: 156px; background-image: var(--orbit-1); }
+.hero-orbits .o2 { width: 244px; height: 244px; background-image: var(--orbit-2); }
+.hero-orbits .o3 { width: 332px; height: 332px; background-image: var(--orbit-3); }
+.hero-orbits .o4 { width: 416px; height: 416px; background-image: var(--orbit-4); opacity: .4; }
 .hero::after {    /* แสงวาบตอนยอดเปลี่ยน */
   content: ""; position: absolute; top: -30%; bottom: -30%; left: 0; width: 46%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .10), transparent);
@@ -210,6 +264,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .hero-top { display: flex; align-items: center; gap: 16px; padding: 18px 18px 16px; }
 .ring { position: relative; width: 128px; height: 128px; flex: none; }
 .ring svg { display: block; transform: rotate(-90deg); }
+.ring-dial { fill: none; stroke: rgba(255, 255, 255, .20); stroke-width: 1.5; stroke-dasharray: 1.5 5.6; }
 .ring-track { fill: none; stroke: rgba(255, 255, 255, .12); stroke-width: 11; }
 .ring-fill { fill: none; stroke: var(--mint); stroke-width: 11; stroke-linecap: round; }
 .hero.near .ring-fill { stroke: var(--gold); }
@@ -225,15 +280,20 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .t-sub { font-size: 12.5px; opacity: .74; }
 .t-chip {
   justify-self: start; margin-top: 5px; font-size: 11.5px; font-weight: 600;
-  padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .12);
+  padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14);
 }
-/* รอยปรุแบบสมุดฝาก: เส้นประ + รอยเว้าสองข้าง */
-.perf { position: relative; height: 0; margin: 0 18px; border-top: 1.5px dashed rgba(255, 255, 255, .2); }
+/* เส้นปรุสีทองแบบสมุดฝาก + หมุดดาว 4 แฉกสองข้าง (กลืนกับพื้นท้องฟ้าทุกสี ไม่เป็นวงทึบตัดฉากหลัง) */
+.perf {
+  position: relative; height: 1px; margin: 0 22px;
+  background: repeating-linear-gradient(90deg, rgba(244, 199, 95, .36) 0 4px, transparent 4px 9px);
+}
 .perf::before, .perf::after {
-  content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg);
+  content: ""; position: absolute; top: -4px; width: 9px; height: 9px;
+  background: rgba(244, 199, 95, .62);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 }
-.perf::before { left: -28px; }
-.perf::after { right: -28px; }
+.perf::before { left: -12px; }
+.perf::after { right: -12px; }
 .hero-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 18px 18px; }
 .hero-foot div { display: grid; gap: 2px; min-width: 0; }
 .hero-foot div > span { font-size: 13px; font-weight: 500; opacity: .7; }
@@ -247,13 +307,13 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .rail::-webkit-scrollbar { display: none; }
 .wcard {
   position: relative; overflow: hidden; flex: none; scroll-snap-align: start;
-  width: 152px; min-height: 108px; padding: 12px 13px; text-align: left;
+  width: 156px; min-height: 110px; padding: 12px 13px; text-align: left;
   display: grid; align-content: space-between; gap: 6px;
-  border: 0; border-radius: 18px; color: #fff;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 18px; color: #fff;
   background:
     repeating-radial-gradient(circle at 110% -10%, transparent 0 7px, rgba(255, 255, 255, .07) 7px 8px),
     linear-gradient(150deg, hsl(var(--wh) 52% calc(var(--wc-l) + 8%)), hsl(var(--wh) 58% var(--wc-l)));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), var(--shadow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), var(--shadow);
 }
 .wcard:active, .wcard.is-pressed { transform: scale(.96); }
 /* แสงฟอยล์โฮโลแกรมแบบบัตรจริง: แถบแสงเฉียง + สีรุ้งจาง ๆ เลื่อนผ่านบัตรตามการเลื่อนหน้าจอ */
@@ -264,7 +324,12 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   transform: translate3d(-110%, 0, 0) skewX(-14deg); opacity: .9;
 }
 .wcard > :not(.foil) { position: relative; }
-.wc-top { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; opacity: .8; }
+.wc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.wc-top { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; opacity: .82; }
+.wc-pct {
+  font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .92);
+}
 .wc-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wc-bal { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .wc-bal.neg { color: #FFD1CD; }
@@ -321,8 +386,27 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .pend::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
 .day {
-  display: flex; justify-content: space-between; align-items: baseline;
-  font-size: 13px; color: var(--muted); margin: 0 0 2px; padding: 0 4px 6px; font-weight: 600;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  font-size: 13px; color: var(--muted); margin: 0 0 4px; padding: 0 4px 8px; font-weight: 600;
+  border-bottom: 1px dashed var(--rule);
+}
+.day-meta { display: inline-flex; align-items: center; gap: 6px; }
+.day-cnt {
+  font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
+  background: var(--ink-soft); color: var(--muted);
+}
+.type-filters {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
+}
+.type-filters::-webkit-scrollbar { display: none; }
+.tf-chip {
+  flex: none; min-height: 36px; padding: 0 13px; border-radius: 999px;
+  border: 1px solid var(--border-card); background: var(--surface-2); color: var(--muted);
+  font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow-xs);
+}
+.tf-chip:active, .tf-chip.is-pressed { transform: scale(.95); }
+.tf-chip[aria-pressed="true"] {
+  background: var(--ink); border-color: var(--ink); color: var(--on-ink); box-shadow: none;
 }
 .day-card { padding: 12px 12px 6px; scroll-margin-top: 70px; }
 /* การ์ดวันที่ยังเลื่อนไม่ถึง: เบราว์เซอร์ข้ามการจัดวาง/วาดไว้ก่อน (หน้ารายการยาวทั้งเดือนจึงเปิดเร็ว) */
@@ -448,32 +532,44 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .diff-ok { background: var(--green-soft); color: var(--green); }
 .diff-bad { background: var(--red-soft); color: var(--red); }
 
-/* ---------- dock ลอย: เมนู 3 อัน + ปุ่ม + ---------- */
+/* ---------- dock ลอย: เมนูหอดูดาว (Celestial Observatory) + ปุ่มหลุมดำ Gargantua ---------- */
 .dock {
   position: fixed; z-index: 7; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom));
-  display: flex; justify-content: center; align-items: center; gap: 10px;
+  display: flex; justify-content: center; align-items: center; gap: 18px;
   pointer-events: none;
 }
 .dock > * { pointer-events: auto; }
 .tabs {
   position: relative; display: grid; grid-template-columns: repeat(3, 72px); padding: 5px;
   border-radius: 999px;
-  background: var(--surface-2);   /* ทึบ ไม่ใช้กระจกฝ้า (เหตุผลเดียวกับหัวแอพ) */
-  border: 1px solid var(--border-card);
-  box-shadow: 0 12px 30px rgba(10, 16, 30, .14), 0 2px 6px rgba(10, 16, 30, .06);
+  /* ทึบ ไม่ใช้กระจกฝ้า (Mali-G57 ลื่น) + เติมประกายดาวจาง ๆ บนแคปซูลให้เข้าธีมท้องฟ้า */
+  background:
+    radial-gradient(1px 1px at 18% 26%, rgba(244, 199, 95, .45), transparent 60%),
+    radial-gradient(1.2px 1.2px at 82% 72%, rgba(201, 211, 255, .38), transparent 60%),
+    radial-gradient(1px 1px at 54% 18%, rgba(255, 255, 255, .32), transparent 60%),
+    var(--dock-bg);
+  border: 1px solid var(--dock-border);
+  box-shadow: inset 0 1px 0 var(--dock-shine), 0 14px 32px rgba(6, 10, 26, .28), 0 3px 8px rgba(6, 10, 26, .12);
 }
 .tab {
   position: relative; z-index: 1; height: 52px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 600; border-radius: 999px;
+  border: 0; background: none; color: var(--dock-muted); font-size: 11px; font-weight: 600; border-radius: 999px;
+  letter-spacing: .01em;
 }
-.tab[aria-current="page"] { color: var(--on-ink); }
+.tab[aria-current="page"] { color: var(--dock-active); }
+.tab[aria-current="page"] svg { color: var(--gold); }
 .tab span { display: block; line-height: 16px; }   /* สูงคงที่ ไอคอนเลื่อนลงกลางได้เป๊ะตอน dock ย่อ */
 .tab-ink {
   position: absolute; top: 5px; left: 5px; width: 72px; height: 52px; z-index: 0;
   display: flex; pointer-events: none;
 }
-.tab-blob { width: 100%; height: 100%; border-radius: 999px; background: var(--ink); box-shadow: 0 4px 12px rgba(18, 33, 63, .25); }
+.tab-blob {
+  width: 100%; height: 100%; border-radius: 999px;
+  background: var(--dock-pill);
+  border: 1px solid var(--dock-pill-border);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 165, .30), 0 4px 12px rgba(8, 14, 34, .34);
+}
 .fab {
   position: relative; width: 62px; height: 62px; padding: 0; flex: none;
   display: grid; place-items: center;
@@ -481,29 +577,49 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   background: transparent;   /* หลุมดำล้วน ๆ ไม่มีวงพื้นหลังครอบ (พื้นที่กดยังเท่าเดิม) */
   color: #FFF;
 }
-.fab .bhole { font-size: 78px; inset: -8px; }   /* ไม่มีวงพื้นหลังแล้ว: วาดหลุมดำใหญ่กว่าพื้นที่กดนิดหน่อยให้เด่น */
+.fab .bhole { font-size: 86px; inset: -12px; }   /* ไม่มีวงพื้นหลังแล้ว: วาดหลุมดำให้เด่นชัดข้างบาร์เมนู */
 .fab .sr { position: absolute; }
-/* หลุมดำ (แบบ Interstellar) ใช้ทั้งปุ่มจดและท้องฟ้าหน้ากระเป๋า ขนาดตาม font-size (หน่วย em)
-   แกนดำ + วงแสงรอบแกน (แสงจากจานด้านหลังที่ถูกแรงโน้มถ่วงดัดโค้งขึ้นมา) + จานร้อนเอียงเกือบตะแคง (ครึ่งหลังอยู่หลังแกน ครึ่งหน้าบังแกน)
-   ทุกชิ้นนิ่ง วาดครั้งเดียว ขยับตามการเลื่อนจอแค่วงแสง (ส่วนสว่างวนรอบแกน) ซึ่งเล็ก */
-.bhole { position: absolute; inset: 0; rotate: -16deg; pointer-events: none; }
+/* หลุมดำ Gargantua (แบบ Interstellar) ใช้ทั้งปุ่มจดและท้องฟ้าหน้ากระเป๋า ขนาดตาม font-size (หน่วย em)
+   ประกอบด้วย: ออร่าส้ม-ม่วงอวกาศ + พลาสมาดัดโค้งตามแรงโน้มถ่วง (bh-lensing หมุนทวนเข็ม) + จานมวลสาร Doppler (ซ้ายขาวทองจัด ขวาส้มแดง)
+   + วงโฟตอนสว่างคม (bh-ring หมุนตามเข็มเร็ว) + แกนดำสนิทขอบเรือง (bh-core) + ครึ่งหน้าจานพาดทับแกนดำ
+   ไม่ใช้ mask/drop-shadow ที่ชั้นหมุน (ใช้ SVG โปร่งใสล้วน) → คมกว่าเดิมและประหยัดการ์ดจอ Mali-G57 */
+.bhole { position: absolute; inset: 0; rotate: -15deg; pointer-events: none; }
 .bhole i { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%; }
-.bhole .bh-glow { width: 1.02em; height: 1.02em; background: radial-gradient(circle closest-side, rgba(255, 150, 70, .34) 30%, rgba(255, 110, 50, .1) 62%, transparent 100%); }
-.bhole .bh-ring {   /* วงแสง: ด้านหนึ่งสว่างกว่า (ฝั่งที่จานพุ่งเข้าหาเรา) พอหมุนจะเห็นแสงวนรอบแกน */
-  width: .5em; height: .5em;
-  background: conic-gradient(from -90deg, rgba(255, 200, 140, .3), #FFF6E4 18%, #FFE2B8 38%, rgba(255, 190, 120, .45) 60%, rgba(255, 170, 100, .22) 80%, rgba(255, 200, 140, .3));
-  -webkit-mask: radial-gradient(circle closest-side, transparent 62%, #000 68%, #000 84%, transparent 100%);
-  mask: radial-gradient(circle closest-side, transparent 62%, #000 68%, #000 84%, transparent 100%);   /* mask ได้เพราะเล็ก */
-  filter: drop-shadow(0 0 .03em rgba(255, 170, 90, .9));
+.bhole .bh-glow {
+  width: 1.08em; height: 1.08em;
+  background:
+    radial-gradient(circle closest-side, rgba(255, 194, 110, .42) 18%, rgba(255, 118, 44, .24) 44%, rgba(138, 72, 186, .12) 72%, transparent 100%);
 }
-.bhole .bh-core { width: .33em; height: .33em; background: #000; }
-.bhole .bh-disk {   /* จานร้อน: ขาวที่กลาง → ส้ม → แดงจางที่ขอบ */
-  width: .98em; height: .18em;
-  background: radial-gradient(ellipse closest-side, #FFFDF6 0 18%, #FFD9A0 34%, #FF9640 58%, rgba(190, 60, 30, .55) 82%, transparent 100%);
+.bhole .bh-lensing {
+  width: .64em; height: .64em;
+  background: var(--bh-lensing) center / contain no-repeat;
 }
-.bhole .bh-disk.front { clip-path: inset(50% 0 0 0); }   /* ครึ่งหน้าบังแกนดำ */
-.bhole .bh-disk.back { opacity: .85; }
+.bhole .bh-ring {
+  width: .48em; height: .48em;
+  background: var(--bh-photon) center / contain no-repeat;
+}
+.bhole .bh-core {
+  width: .31em; height: .31em;
+  background: radial-gradient(circle, #000000 0 83%, #1A0B04 93%, rgba(255, 240, 198, .72) 100%);
+  box-shadow: 0 0 .045em rgba(255, 182, 92, .65);
+}
+.bhole .bh-disk {   /* จานร้อน Doppler beaming: ฝั่งซ้ายพุ่งเข้าหาเราสว่างขาวทอง ฝั่งขวาแดงส้มลึก + ร่องฝุ่นบาง ๆ */
+  width: 1.06em; height: .19em;
+  background:
+    radial-gradient(ellipse 46% 30% at 44% 50%, rgba(255, 255, 250, .96) 0 32%, transparent 82%),
+    radial-gradient(ellipse 76% 48% at 50% 50%, transparent 48%, rgba(42, 10, 4, .42) 56%, transparent 64%),
+    radial-gradient(ellipse closest-side at 42% 50%, #FFFDF5 0 16%, #FFE19B 34%, #FF9638 58%, rgba(206, 62, 26, .74) 80%, transparent 100%);
+}
+.bhole .bh-disk.front { clip-path: inset(50% 0 0 0); }   /* ครึ่งหน้าพาดบังแกนดำให้มีมิติ 3D */
+.bhole .bh-disk.back { opacity: .88; }
+/* พลาสมาไหลวนในจานมวลสารแบบ 3D perspective: scale 1 0.18 บีบวงกลมหลัง transform: rotate() ทำให้เส้นพลาสมาวิ่งรอบจานในระนาบเอียงจริง */
+.bhole .bh-swirl {
+  position: absolute; left: 50%; top: 50%; width: .98em; height: .98em;
+  margin: -.49em 0 0 -.49em; scale: 1 .18; border-radius: 50%; pointer-events: none;
+  background: var(--bh-disk-swirl) center / contain no-repeat;
+}
 .fab:active, .fab.is-pressed { transform: scale(.92); }
+.fab:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
 .dock.mini .tabs { transform: scale(.94) translate3d(0, 6px, 0); }
 .dock.mini .tab span { opacity: 0; translate: 0 6px; scale: .7; }
 .dock.mini .tab svg { translate: 0 9px; }   /* (ตัวหนังสือ 16px + ช่องว่าง 2px) ÷ 2 = ไอคอนอยู่กลางปุ่มพอดี */
@@ -515,10 +631,22 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .fab-stars i { position: absolute; opacity: 0; }
 .fab-stars .dot { border-radius: 50%; background: radial-gradient(circle, #fff 0 14%, var(--burst-star) 24% 34%, color-mix(in srgb, var(--burst-star) 45%, transparent) 50%, transparent 72%); }
 .fab-stars .spark { background: var(--burst-star); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+/* วงหลุมดำขยายตอนกระโดดเข้า/ออกจากหน้าจด: เท็กซ์เจอร์จริงแค่ 128×128px (0.05x ของจอ) ขยายด้วย GPU scale() ล้วน ไม่มี clip-path/mask */
+.bh-void {
+  position: fixed; z-index: 19; width: 128px; height: 128px; margin: -64px 0 0 -64px;
+  border-radius: 50%; pointer-events: none; opacity: 0; will-change: transform, opacity;
+  background: radial-gradient(circle closest-side,
+    #06080E 0 78%,
+    #1C0D06 87%,
+    rgba(255, 178, 86, .92) 93%,
+    rgba(255, 118, 42, .45) 97%,
+    transparent 100%);
+}
+.bh-void[hidden] { display: none; }
 /* ตอนเพิ่งกดปิด: แผ่นจดโปร่งนิดเดียว (ตาแยกไม่ออก) ให้เบราว์เซอร์ยอมวาดหน้าข้างหลังที่อยู่ใต้แผ่นจดให้เสร็จก่อนเลื่อนลง */
 .sheet.uncover { background: color-mix(in srgb, var(--bg) 99.5%, transparent); }
 /* ---------- animation ตอนบันทึก ---------- */
-.seg-flood { position: absolute; inset: 3px; z-index: 0; border-radius: 999px; background: var(--accent); pointer-events: none; }
+.seg-flood { position: absolute; inset: 3px; z-index: 0; border-radius: 999px; background: var(--seg-bg); pointer-events: none; }
 .seg.flood button { color: #fff; transition: color .25s ease; }
 .sheet[data-type="Transfer"] .seg.flood button { color: var(--on-ink); }
 .fx-layer { position: fixed; inset: 0; z-index: 31; pointer-events: none; }
@@ -540,15 +668,18 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 
 /* ---------- แผ่นจดรายการ ---------- */
 .sheet {
-  position: fixed; inset: calc(env(safe-area-inset-top) + 12px) 0 0 0; z-index: 20; background: var(--bg);
+  position: fixed; inset: calc(env(safe-area-inset-top) + 12px) 0 0 0; z-index: 20;
+  background: radial-gradient(90% 180px at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%), var(--bg);
   display: flex; flex-direction: column;
   border-radius: 28px 28px 0 0; overflow: hidden;
+  border-top: 1px solid var(--border-card);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, .25);
   --accent: var(--ink);
+  --seg-bg: var(--ink);
   will-change: transform;
 }
-.sheet[data-type="Expense"] { --accent: var(--red); }
-.sheet[data-type="Income"] { --accent: var(--green); }
+.sheet[data-type="Expense"] { --accent: var(--red); --seg-bg: var(--seg-exp); }
+.sheet[data-type="Income"] { --accent: var(--green); --seg-bg: var(--seg-inc); }
 .sheet-grab {
   width: 40px; height: 5px; border-radius: 999px; background: var(--line);
   margin: 8px auto 2px; flex: none;
@@ -564,7 +695,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   transform: translate3d(calc(var(--i, 0) * 100%), 0, 0); pointer-events: none; will-change: transform;
 }
 .seg-blob {
-  display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--accent); will-change: transform;
+  display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--seg-bg); will-change: transform;
 }
 .seg button {
   position: relative; z-index: 1; flex: 1; min-height: 38px; border: 0; border-radius: 999px;
@@ -574,13 +705,24 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .sheet[data-type="Transfer"] .seg button[aria-pressed="true"] { color: var(--on-ink); }
 
 .amount-display {
-  padding: 8px 20px 12px; text-align: center;
+  padding: 6px 20px 4px; text-align: center;
   font-size: 54px; font-weight: 700; line-height: 1.05; letter-spacing: -0.035em; color: var(--accent);
-  min-height: 70px; overflow-x: auto; white-space: nowrap; touch-action: none;
+  min-height: 62px; overflow-x: auto; white-space: nowrap; touch-action: none;
 }
 .amount-display .amt { display: inline-block; will-change: transform; }
 .amount-display small { font-size: 24px; font-weight: 600; margin-right: 4px; opacity: .78; }
 .amount-display.empty { color: var(--line); }
+/* สรุปสั้นใต้ตัวเลข (กระเป๋า · หมวด) ให้เห็นชัดแม้เลื่อนแผ่นจดอยู่ */
+.sheet-ctx {
+  display: flex; justify-content: center; padding: 0 16px 8px; touch-action: none;
+}
+.sheet-ctx span {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 2px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  color: var(--muted); background: var(--surface-2); border: 1px solid var(--border-card);
+}
+.sheet-ctx b { color: var(--text); font-weight: 600; }
 
 .sheet-scroll { flex: 1; overflow-y: auto; padding: 2px 16px 14px; overscroll-behavior: contain; }
 .sheet-scroll > * + * { margin-top: 13px; }
@@ -862,6 +1004,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   body.sheet-anim .sky .sky-near, body.sheet-anim .sky .sky-tws, body.sheet-anim .sky .sky-obj { opacity: 0; transition: none; }
   body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; transition: none; }
   body.sheet-open #main { transform: scale(.93) translate3d(0, 10px, 0); opacity: .55; }
+  body.sheet-open.via-fab #main { transform: scale(1.05); opacity: .42; }   /* กระโดดเข้าหลุมดำ: ฉากหลังซูมดิ่งไปข้างหน้าแทนการถอยหลัง */
   body.sheet-open .top { transform: scale(.95) translate3d(0, -6px, 0); opacity: 0; }
   body.sheet-open .dock { transform: translate3d(0, 140%, 0); }
   body.sheet-open.via-fab .dock { transform: none; }   /* เปิดจากหลุมดำ: บาร์ถูกกลืนแทนการเลื่อนลง (แผ่นจดบังอยู่แล้ว) */
@@ -870,17 +1013,29 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   .tab span { transition: opacity var(--d1) ease, translate var(--d2) var(--e-std), scale var(--d2) var(--e-std); }
   .ring-fill { transition: stroke-dashoffset .8s var(--e-in), stroke .3s ease; }
   .sb-in { transition: transform .8s var(--e-in); }
-  .view.enter .hero .guil { animation: guilloche 2.4s var(--e-in) backwards; }
-  /* ลายหมุนตามการเลื่อนหน้าจอ: ผูกกับตำแหน่งเลื่อนตรง ๆ (scroll-driven) ไม่มี JS, GPU ทำเอง, นิ่ง = ไม่เปลืองแบต
-     ใช้ property rotate แยกจาก transform จึงไม่ชนกับ animation ตอนเปิดหน้า  (เบราว์เซอร์ที่ไม่รองรับ: ลายนิ่งเฉย ๆ) */
+  .view.enter .hero-orbits .orb { animation: orbit-in 1.4s var(--e-in) backwards; }
+  .view.enter .hero-orbits .hero-sun { animation: sun-in .9s var(--e-in) backwards; }
+  /* เส้นทางดาว 4 ชั้นหมุนคนละความเร็ว/คนละทิศทางตามการเลื่อนจอ (scroll-driven, 0 JS, นิ่ง = 0 แบต)
+     ใช้ property rotate แยกจาก translate/transform จึงไม่ชนกับการจัดกึ่งกลางและ animation ตอนเปิดหน้า */
   @supports (animation-timeline: scroll()) {
-    .hero .guil { animation: guil-turn linear both; animation-timeline: scroll(root block); }
-    .view.enter .hero .guil { animation: guilloche 2.4s var(--e-in) backwards, guil-turn linear both; animation-timeline: auto, scroll(root block); }
-    @keyframes guil-turn { from { rotate: 0deg; } to { rotate: 150deg; } }
+    .hero-orbits .orb { animation-timeline: scroll(root block); animation-timing-function: linear; animation-fill-mode: both; animation-range: 0px 850px; }
+    .hero-orbits .o1 { animation-name: orb-1; }
+    .hero-orbits .o2 { animation-name: orb-2; }
+    .hero-orbits .o3 { animation-name: orb-3; }
+    .hero-orbits .o4 { animation-name: orb-4; }
+    .view.enter .hero-orbits .o1 { animation: orbit-in 1.2s var(--e-in) backwards, orb-1 linear both; animation-timeline: auto, scroll(root block); animation-range: normal, 0px 850px; }
+    .view.enter .hero-orbits .o2 { animation: orbit-in 1.4s var(--e-in) backwards, orb-2 linear both; animation-timeline: auto, scroll(root block); animation-range: normal, 0px 850px; }
+    .view.enter .hero-orbits .o3 { animation: orbit-in 1.6s var(--e-in) backwards, orb-3 linear both; animation-timeline: auto, scroll(root block); animation-range: normal, 0px 850px; }
+    .view.enter .hero-orbits .o4 { animation: orbit-in 1.8s var(--e-in) backwards, orb-4 linear both; animation-timeline: auto, scroll(root block); animation-range: normal, 0px 850px; }
+    @keyframes orb-1 { from { rotate: 0deg; } to { rotate: 280deg; } }
+    @keyframes orb-2 { from { rotate: 0deg; } to { rotate: -165deg; } }
+    @keyframes orb-3 { from { rotate: 0deg; } to { rotate: 110deg; } }
+    @keyframes orb-4 { from { rotate: 0deg; } to { rotate: -60deg; } }
     .wcard .foil { animation: foil-sweep linear both; animation-timeline: scroll(root block); animation-range: 0px 520px; }
     @keyframes foil-sweep { from { translate: 0 0; } to { translate: 330% 0; } }
   }
-  @keyframes guilloche { from { transform: rotate(-24deg) scale(.96); opacity: 0; } }
+  @keyframes orbit-in { from { transform: rotate(-18deg) scale(.94); opacity: 0; } }
+  @keyframes sun-in { from { transform: scale(.8); opacity: 0; } }
   .db i { animation: bar-up .5s var(--e-in) backwards; animation-delay: calc(var(--d) * 12ms); }
   @keyframes bar-up { from { transform: scaleY(0); } }
   .view.enter .wcard { animation: v-right .46s var(--e-in) backwards; }
@@ -892,7 +1047,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   @keyframes pop-in { from { opacity: 0; transform: scale(.7); } }
   .wcard { transition: transform var(--d1) var(--e-pop); }
 
-  .icon-btn, .btn, .tx, .chip, .cat-pill, .stamp, .when-pill, .day-chip, .step, .keypad button, .search-x, .tx-del, .fab, .db i {
+  .icon-btn, .btn, .tx, .chip, .tf-chip, .cat-pill, .stamp, .when-pill, .day-chip, .step, .keypad button, .search-x, .tx-del, .fab, .db i, .moon-chip, .sky-wish {
     transition: transform .18s var(--ease-spring), background-color .16s ease, border-color .16s ease, color .16s ease, opacity .16s ease;
   }
   .fab svg { transition: transform .28s var(--ease-spring); }
@@ -1116,7 +1271,7 @@ body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="
 @media (prefers-reduced-motion: no-preference) {
   .sky-obj { transition: opacity .3s ease; }
   @supports (animation-timeline: scroll()) {
-    .sky-l, .sky-obj, .bhole .bh-ring { animation-timeline: scroll(root block); animation-timing-function: linear; animation-fill-mode: both; }
+    .sky-l, .sky-obj, .bhole .bh-ring, .bhole .bh-lensing, .bhole .bh-swirl { animation-timeline: scroll(root block); animation-timing-function: linear; animation-fill-mode: both; }
     .sky-l { will-change: translate; animation-name: sky-drift; animation-range: 0px 96000px; }
     .sky-near { animation-iteration-count: 64; }    /* เลื่อน 1,500px = ลายขยับ 440px (~29%) */
     .sky-tws i { animation: tw-a linear both; animation-timeline: scroll(root block); animation-range: 0px 96000px; animation-iteration-count: 400; }
@@ -1125,16 +1280,43 @@ body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="
     @keyframes tw-a { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
     @keyframes tw-b { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
     .sky-obj { animation-name: sky-rise; animation-range: 0px 1400px; }
-    .bhole .bh-ring { animation-name: ring-turn; animation-range: 0px 2400px; }   /* เลื่อนจอ = แสงรอบขอบฟ้าเหตุการณ์วนรอบแกน */
+    /* ขอบฟ้าเหตุการณ์หมุนครบทุกวงตามการเลื่อนจอ (วนครบ 360° เนียนไม่สะดุด ไม่หยุดแม้หน้ายาวมาก):
+       วงโฟตอนตามเข็มเร็ว (1 รอบ/480px) + พลาสมาโค้งทวนเข็ม (1 รอบ/1066px) + จานมวลสาร 3D ไหลจากซ้ายไปขวา (1 รอบ/640px) */
+    .bhole .bh-ring { animation-name: ring-turn; animation-range: 0px 48000px; animation-iteration-count: 100; }
+    .bhole .bh-lensing { animation-name: lens-turn; animation-range: 0px 48000px; animation-iteration-count: 45; }
+    .bhole .bh-swirl { animation-name: disk-turn; animation-range: 0px 48000px; animation-iteration-count: 75; }
     @keyframes sky-drift { to { translate: 0 calc(-1 * var(--t)); } }
     @keyframes sky-rise { to { translate: 0 -420px; } }
-    @keyframes ring-turn { to { rotate: 540deg; } }
+    @keyframes ring-turn { from { rotate: 0deg; } to { rotate: 360deg; } }
+    @keyframes lens-turn { from { rotate: 0deg; } to { rotate: -360deg; } }
+    @keyframes disk-turn { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
   }
 }
 
-/* ---------- การ์ด "ท้องฟ้าคืนนี้" ---------- */
+/* ---------- การ์ด "ท้องฟ้าคืนนี้" (แผนที่ดาว · Star Chart) ---------- */
+.sky-card {
+  position: relative; scroll-margin-top: 72px;
+  background: var(--sky-card-bg);
+  border-color: var(--sky-card-line);
+}
+/* มุมแผนที่ดาราศาสตร์ (ใช้ background บนตัวการ์ด 0 เลเยอร์เพิ่ม) */
+.sky-card::before, .sky-card::after {
+  content: ""; position: absolute; width: 12px; height: 12px; pointer-events: none;
+  border-color: color-mix(in srgb, var(--const) 48%, transparent); border-style: solid;
+}
+.sky-card::before { top: 9px; left: 9px; border-width: 1.5px 0 0 1.5px; border-radius: 3px 0 0 0; }
+.sky-card::after { bottom: 9px; right: 9px; border-width: 0 1.5px 1.5px 0; border-radius: 0 0 3px 0; }
+.sky-head-r { display: inline-flex; align-items: center; gap: 8px; }
 .sky-loc { font-size: 12px; color: var(--muted); }
-.sky-solar { display: flex; align-items: center; gap: 14px; padding: 2px 0 10px; border-bottom: 1px solid var(--rule); }
+.sky-wish {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 30px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--sky-card-line); background: var(--ink-soft);
+  color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.sky-wish .w-star { color: var(--gold); font-size: 11px; line-height: 1; }
+.sky-wish:active, .sky-wish.is-pressed { transform: scale(.93); }
+.sky-solar { display: flex; align-items: center; gap: 14px; padding: 4px 0 12px; border-bottom: 1px solid var(--rule); }
 .orrery { flex: none; line-height: 0; }
 .orrery .orb { stroke: var(--line); stroke-width: .7; }
 .sky-legend { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 13px; }
@@ -1148,6 +1330,37 @@ body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="
 .sky-k { font-size: 12.5px; font-weight: 600; color: var(--muted); padding-top: 1px; }
 .sky-sub { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
 .sky-sub:empty { display: none; }
+.sky-const-wrap { display: flex; align-items: flex-start; gap: 10px; }
+.sky-const-box {
+  flex: none; width: 52px; height: 52px; padding: 6px; border-radius: 14px;
+  display: grid; place-items: center; color: var(--const);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--const) 14%, transparent), color-mix(in srgb, var(--ink) 7%, transparent));
+  border: 1px solid var(--sky-card-line);
+}
+.sky-const-box svg { display: block; width: 100%; height: 100%; }
+
+/* ประกายดาวเล็ก ๆ ตอนเทียบยอดกระเป๋าตรง (miniSparkle ใน app.js) */
+.mini-sparks { position: fixed; inset: 0; z-index: 32; pointer-events: none; }
+.mini-sparks i {
+  position: absolute; opacity: 0; background: var(--burst-star);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+/* Hover สำหรับเดสก์ท็อป/เมาส์ (ไม่ให้ค้างบนมือถือจอสัมผัส) */
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover, .moon-chip:hover { background: var(--ink-soft); }
+  .sky-wish:hover { border-color: var(--ink); }
+  .tx:hover { background: var(--soft); }
+  .wcard:hover { transform: translateY(-2px); }
+  .tf-chip:not([aria-pressed="true"]):hover,
+  .chip:not([aria-pressed="true"]):hover,
+  .cat-pill:not([aria-pressed="true"]):hover,
+  .stamp:hover,
+  .when-pill:hover,
+  .keypad button:not(.save):hover { border-color: var(--ink-2); }
+  .tx-del:not(.arm):hover { background: var(--red-soft); color: var(--red); }
+  .fab:hover { transform: scale(1.06); }
+}
 
 /* stars:begin (สร้างด้วย tools/make-sky.py ห้ามแก้มือ) */
 :root {

@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.5.2';
+const APP_VERSION = '2.6.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -56,6 +56,8 @@ const S = {
   segPrev: null,
   tabPrev: -1,
   sheetFx: null,
+  hideBal: !!LS.get('ttm_hide', false),
+  typeFilter: 'all',
   openWallets: new Set(),  // กระเป๋าที่กางอยู่ (คงไว้หลังรีเฟรช)
   drafts: {}               // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
 };
@@ -504,7 +506,7 @@ function dataSig() {
 }
 function viewSig(cur) {
   const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
-  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) : ''].join('|');
+  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) : '', cur === 'list' ? S.typeFilter : ''].join('|');
 }
 function render(opts) {
   opts = opts || {};
@@ -525,6 +527,8 @@ function render(opts) {
   updateSky(new Date(), cur);         // ดวงจันทร์/กลุ่มดาว/ดาวเคราะห์/แสงขอบฟ้าให้ตรงกับเวลาจริง (sky.js)
   $('#tabs').hidden = setup;
   $('#btn-add').hidden = setup || !S.boot;
+  const eyeBtn = $('#btn-eye');
+  if (eyeBtn) eyeBtn.hidden = setup || !S.boot;
   document.querySelectorAll('.tab').forEach((b) => {
     if (b.dataset.view === S.view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
@@ -611,9 +615,22 @@ function renderHome() {
   const notStarted = ws.every((w) => !w.opening);
   const now = new Date();
 
+  const moonBtn = h('button', {
+    type: 'button', class: 'moon-chip', 'aria-label': 'ดูท้องฟ้าคืนนี้และปล่อยดาวตก',
+    onclick: () => {
+      buzz(6);
+      meteor();
+      const sc = $('.sky-card');
+      if (sc) {
+        sc.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+        springEl(sc, [{ transform: 'scale(.99)' }, { transform: 'scale(1)' }], 320);
+      }
+    }
+  }, h('span', { class: 'm-star', 'aria-hidden': 'true' }, '✦'), `${greeting(now)} · ${moonText(now)}`);
+
   const els = [
     h('header', { class: 'v-head' },
-      h('div', { class: 'eyebrow' }, greeting(now) + ' · ' + moonText(now)),
+      moonBtn,
       h('h1', { class: 'v-title' }, `${TH_DAYS_FULL[now.getDay()]} ${now.getDate()} ${TH_MONTHS[now.getMonth()]}`)),
   ];
   if (notStarted) els.push(h('div', { class: 'notice' },
@@ -629,7 +646,7 @@ function renderHome() {
   els.push(h('section', { class: 'card' },
     h('div', { class: 'sec-head' }, h('h2', null, 'ล่าสุด'),
       h('button', { class: 'link', type: 'button', onclick: () => go('list') }, 'ดูทั้งหมด', uiIcon('chevR', 15))),
-    b.recent.length ? h('ul', { class: 'tx-list' }, b.recent.slice(0, 6).map((t) => txItem(t))) : h('p', { class: 'muted' }, 'ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่ม')));
+    b.recent.length ? h('ul', { class: 'tx-list' }, b.recent.slice(0, 6).map((t) => txItem(t))) : h('p', { class: 'muted' }, 'ยังไม่มีรายการ กดปุ่มหลุมดำเพื่อเริ่ม')));
   els.push(skyCard(now));
   $('#v-home').replaceChildren(...els);
 }
@@ -674,6 +691,8 @@ function skyCard(now) {
   if (seen.length && hidden.length) planetLines.push(sub(`มองไม่เห็นคืนนี้: ${hidden.map((p) => p.th).join(', ')} (อยู่ทิศเดียวกับดวงอาทิตย์ แสงแดดกลบ)`));
 
   const c = t.constellation;
+  const constBox = h('div', { class: 'sky-const-box', 'aria-hidden': 'true' });
+  constBox.innerHTML = constSvg(c);
   const sh = t.showers, moonNote = (lit) => (lit < 0.35 ? 'แสงจันทร์น้อย ดูได้ดี' : lit > 0.65 ? 'แสงจันทร์ค่อนข้างแรง จะเห็นดวงที่สว่าง ๆ เท่านั้น' : 'มีแสงจันทร์บ้าง');
   const showerLines = sh.tonight
     ? [h('div', null, h('b', null, `คืนนี้ฝนดาวตก${sh.tonight.th}`), ` (${sh.tonight.en})`),
@@ -681,8 +700,19 @@ function skyCard(now) {
     : sh.next ? [h('div', null, `ครั้งถัดไป: ${sh.next.th} (${sh.next.en})`),
       sub(`คืน ${thDate(sh.next.peak)} (อีก ${sh.next.days} วัน) · ${sh.next.best} · ${moonNote(sh.next.moon)}`)] : [];
 
+  const wishBtn = h('button', {
+    type: 'button', class: 'sky-wish', 'aria-label': 'ปล่อยดาวตกบนท้องฟ้า',
+    onclick: (e) => {
+      buzz(6);
+      meteor();
+      springEl(e.currentTarget, [{ transform: 'scale(.9)' }, { transform: 'scale(1.06)', offset: 0.5 }, { transform: 'scale(1)' }], 260);
+    }
+  }, h('span', { class: 'w-star', 'aria-hidden': 'true' }, '✦'), 'ดาวตก');
+
   return h('section', { class: 'card sky-card' },
-    h('div', { class: 'sec-head' }, h('h2', null, 'ท้องฟ้าคืนนี้'), h('span', { class: 'sky-loc' }, 'คำนวณจากกรุงเทพฯ')),
+    h('div', { class: 'sec-head' },
+      h('h2', null, 'ท้องฟ้าคืนนี้'),
+      h('div', { class: 'sky-head-r' }, h('span', { class: 'sky-loc' }, 'กรุงเทพฯ'), wishBtn)),
     h('div', { class: 'sky-solar' }, orrerySvg(t.helio),
       h('div', null,
         h('ul', { class: 'sky-legend' }, ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn'].map((k) =>
@@ -691,7 +721,7 @@ function skyCard(now) {
     row('ดวงจันทร์', ...moonLines),
     row('ดวงอาทิตย์', h('div', null, `ขึ้น ${bkkTime(t.sun.rise)} · ตก ${bkkTime(t.sun.set)}`)),
     row('ดาวเคราะห์', ...planetLines),
-    row('กลุ่มดาว', h('div', null, h('b', null, c.th)), sub(`${c.where} · ${c.tip}`)),
+    row('กลุ่มดาว', h('div', { class: 'sky-const-wrap' }, constBox, h('div', null, h('div', null, h('b', null, c.th)), sub(`${c.where} · ${c.tip}`)))),
     row('ฝนดาวตก', ...showerLines));
 }
 
@@ -727,14 +757,14 @@ function dailyBudget(ws, avail) {
   return { perDay, left, spent, daysLeft, frac: perDay > 0 ? Math.max(0, Math.min(1, left / perDay)) : 0 };
 }
 
-// การ์ดหลัก: วงแหวนงบวันนี้ + รอยปรุแบบสมุดฝาก + ยอดรวมด้านล่าง
+// การ์ดหลัก: วงแหวนงบวันนี้ + เส้นเย็บสมุดฝากสีทอง + ยอดรวมด้านล่าง
 function todayCard(ws, total, savings) {
   const avail = round2(total - savings);
   const d = dailyBudget(ws, avail);
   const state = d.empty || d.left < 0 ? 'over' : d.frac <= 0.2 ? 'near' : 'ok';
   const R = 52, C = +(2 * Math.PI * R).toFixed(2);
   const ring = h('div', { class: 'ring', 'aria-hidden': 'true' });
-  ring.innerHTML = `<svg viewBox="0 0 128 128" width="128" height="128"><circle class="ring-track" cx="64" cy="64" r="${R}"/>` +
+  ring.innerHTML = `<svg viewBox="0 0 128 128" width="128" height="128"><circle class="ring-dial" cx="64" cy="64" r="41"/><circle class="ring-track" cx="64" cy="64" r="${R}"/>` +
     `<circle class="ring-fill" cx="64" cy="64" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-ring="today" data-f="${d.empty ? 0 : d.frac}" data-c="${C}"/></svg>`;
   ring.append(h('div', { class: 'ring-mid' },
     h('b', { class: 'num' }, d.empty ? '0%' : Math.round(d.frac * 100) + '%'), h('span', null, 'เหลือ')));
@@ -742,17 +772,19 @@ function todayCard(ws, total, savings) {
   if (d.empty) main = [h('div', { class: 't-lbl' }, 'เงินที่ใช้ได้หมดแล้ว'), h('div', { class: 't-sub' }, 'ลองโอนจากเงินเก็บ หรือรอรายรับเข้า')];
   else main = [
     h('div', { class: 't-lbl' }, d.left >= 0 ? 'วันนี้ใช้ได้อีก' : 'วันนี้ใช้เกินงบ'),
-    h('div', { class: 't-amt num' }, h('small', null, '฿'), d.left >= 0 ? tw('dleft', d.left, null, true) : tw('dover', Math.abs(d.left))),
-    h('div', { class: 't-sub num' }, `จ่ายแล้ว ${money(d.spent)} · งบวันละ ${money(d.perDay)}`),
+    h('div', { class: 't-amt num bal' }, h('small', null, '฿'), d.left >= 0 ? tw('dleft', d.left, null, true) : tw('dover', Math.abs(d.left))),
+    h('div', { class: 't-sub num' }, 'จ่ายแล้ว ', h('span', { class: 'bal' }, money(d.spent)), ' · งบวันละ ', h('span', { class: 'bal' }, money(d.perDay))),
     h('div', { class: 't-chip' }, `อีก ${d.daysLeft} วันจะสิ้นเดือน`)];
   return h('section', { class: 'hero ' + state, 'data-flash': '' },
-    h('i', { class: 'guil', 'aria-hidden': 'true' }),
+    h('div', { class: 'hero-orbits', 'aria-hidden': 'true' },
+      h('i', { class: 'orb o4' }), h('i', { class: 'orb o3' }), h('i', { class: 'orb o2' }), h('i', { class: 'orb o1' }),
+      h('i', { class: 'hero-sun' })),
     h('div', { class: 'hero-top' }, ring, h('div', { class: 'hero-txt' }, main)),
     h('div', { class: 'perf', 'aria-hidden': 'true' }),
     h('div', { class: 'hero-foot' },
-      h('div', null, h('span', null, 'ยอดรวม'), h('b', { class: 'num' }, tw('total', total))),
-      h('div', null, h('span', null, 'ใช้ได้'), h('b', { class: 'num' }, tw('avail', avail))),
-      h('div', null, h('span', null, 'เงินเก็บ'), h('b', { class: 'num' }, tw('sav', savings)))));
+      h('div', null, h('span', null, 'ยอดรวม'), h('b', { class: 'num bal' }, tw('total', total))),
+      h('div', null, h('span', null, 'ใช้ได้'), h('b', { class: 'num bal' }, tw('avail', avail))),
+      h('div', null, h('span', null, 'เงินเก็บ'), h('b', { class: 'num bal' }, tw('sav', savings)))));
 }
 
 // กระเป๋าเป็นบัตรเลื่อนแนวนอน สีตามประเภท
@@ -762,15 +794,20 @@ const WALLET_LOOK = {
   Other: { h: 255, ico: 'more', lbl: 'อื่น ๆ' }
 };
 const walletLook = (w) => WALLET_LOOK[w.type] || WALLET_LOOK.Other;
-function walletRail(ws) {
+function walletRail(ws, total) {
+  const posSum = ws.reduce((s, w) => s + Math.max(0, Number(w.balance || 0)), 0);
   const cards = ws.map((w) => {
     const lk = walletLook(w);
+    const bal = Number(w.balance || 0);
+    const pct = posSum > 0 && bal > 0 ? Math.round((bal / posSum) * 100) : null;
     return h('button', { type: 'button', class: 'wcard', style: `--wh:${lk.h}`, 'data-flash': '',
       onclick: () => { S.openWallets.add(w.name); S.flipWallet = w.name; go('wallets'); } },
       h('span', { class: 'foil', 'aria-hidden': 'true' }),
-      h('span', { class: 'wc-top' }, svgIcon(lk.ico, 16), h('span', null, lk.lbl)),
+      h('span', { class: 'wc-head' },
+        h('span', { class: 'wc-top' }, svgIcon(lk.ico, 15), h('span', null, lk.lbl)),
+        pct !== null && pct > 0 ? h('span', { class: 'wc-pct num' }, pct + '%') : null),
       h('span', { class: 'wc-name' }, w.name),
-      tw('w:' + w.name, Number(w.balance || 0), 'wc-bal num' + (w.balance < 0 ? ' neg' : '')));
+      tw('w:' + w.name, bal, 'wc-bal num bal' + (bal < 0 ? ' neg' : '')));
   });
   return h('section', null,
     h('div', { class: 'sec-head' }, h('h2', null, 'กระเป๋า'),
@@ -789,8 +826,8 @@ function monthCard(sm) {
   if (rest > 0) segs.push({ name: 'อื่น ๆ', amount: rest, hue: null });
   return h('section', { class: 'card month' },
     h('div', { class: 'sec-head' }, h('h2', null, TH_MONTHS_FULL[mo - 1]),
-      h('span', { class: 'm-io num' }, h('span', { 'data-flash': '' }, 'รับ ', tw('inc', Number(sm.incomeTotal || 0), 'pos')))),
-    h('div', { class: 'm-big num', 'data-flash': '' }, h('small', null, 'ใช้ไป ฿'), tw('exp', Number(sm.expenseTotal || 0))),
+      h('span', { class: 'm-io num' }, h('span', { 'data-flash': '' }, 'รับ ', tw('inc', Number(sm.incomeTotal || 0), 'pos bal')))),
+    h('div', { class: 'm-big num', 'data-flash': '' }, h('small', null, 'ใช้ไป ฿'), tw('exp', Number(sm.expenseTotal || 0), 'bal')),
     cats.length ? [
       h('div', { class: 'stackbar', 'aria-hidden': 'true' },
         h('span', { class: 'sb-in', 'data-bar': 'month', 'data-w': 100 },
@@ -799,7 +836,7 @@ function monthCard(sm) {
         h('span', { class: 'lg-dot' + (s.hue === null ? ' rest' : ''), style: s.hue === null ? null : `--h:${s.hue}` }),
         h('span', { class: 'lg-name' }, s.name),
         h('span', { class: 'lg-pct num' }, Math.round(s.amount / tot * 100) + '%'),
-        h('b', { class: 'num' }, money(s.amount)))))
+        h('b', { class: 'num bal' }, money(s.amount)))))
     ] : h('p', { class: 'muted' }, 'ยังไม่มีรายจ่ายเดือนนี้'));
 }
 
@@ -830,7 +867,7 @@ function txItem(t, opts) {
     h('button', { class: 'tx', type: 'button', onclick: () => openEntry(t) },
       txBadge(t),
       h('span', { class: 't1' }, title),
-      h('span', { class: 'a num ' + cls }, sign + money(t.amount)),
+      h('span', { class: 'a num bal ' + cls }, sign + money(t.amount)),
       h('span', { class: 't2' }, status ? h('span', { class: 'pend' }, status) : null, meta.filter(Boolean).join(' · '))));
   if (opts && opts.del && !busy && !String(t.id || '').startsWith('tmp-')) li.append(delButton(t, li));
   return li;
@@ -875,10 +912,14 @@ function groupByDay(items) {
     const dayExp = round2(g.items.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
     const y = g.d.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + g.d.slice(0, 4) : '';
     return h('section', { class: 'card day-card', id: 'day-' + g.d },
-      h('div', { class: 'day' }, h('span', null, dayLabel(g.d) + y), dayExp ? h('span', { class: 'num' }, 'จ่าย ' + money(dayExp)) : null),
+      h('div', { class: 'day' },
+        h('span', { class: 'day-meta' }, h('span', null, dayLabel(g.d) + y), h('span', { class: 'day-cnt num' }, `${g.items.length}`)),
+        dayExp ? h('span', { class: 'num' }, 'จ่าย ', h('span', { class: 'bal' }, money(dayExp))) : null),
       h('ul', { class: 'tx-list' }, g.items.map((t) => txItem(t, { del: true }))));
   });
 }
+
+const LIST_FILTERS = [['all', 'ทั้งหมด'], ['Expense', 'รายจ่าย'], ['Income', 'รายรับ'], ['Transfer', 'โอนย้าย']];
 
 function renderList() {
   const el = $('#v-list');
@@ -898,7 +939,20 @@ function renderList() {
   clear.addEventListener('click', () => { S.q = ''; input.value = ''; clear.hidden = true; fillListResults(); input.focus(); });
   const bar = h('div', { class: 'search' },
     h('span', { class: 'search-ico', 'aria-hidden': 'true' }, uiIcon('search', 18)), input, clear);
-  el.replaceChildren(head, bar, h('div', { id: 'list-results', class: 'list-results' }));
+  const filters = h('div', { class: 'type-filters', role: 'group', 'aria-label': 'กรองตามประเภท' },
+    LIST_FILTERS.map(([k, lbl]) => h('button', {
+      type: 'button', class: 'tf-chip', 'aria-pressed': String(S.typeFilter === k),
+      onclick: (e) => {
+        if (S.typeFilter === k) return;
+        buzz(5);
+        S.typeFilter = k;
+        filters.querySelectorAll('.tf-chip').forEach((b, idx) => b.setAttribute('aria-pressed', String(LIST_FILTERS[idx][0] === k)));
+        S.viewKey = S.viewKey || {};
+        S.viewKey.list = viewSig('list');
+        fillListResults();
+      }
+    }, lbl)));
+  el.replaceChildren(head, bar, filters, h('div', { id: 'list-results', class: 'list-results' }));
   return fillListResults();
 }
 
@@ -918,15 +972,21 @@ function fillListResults() {
     box.replaceChildren(...skeleton('list'));
     return false;
   }
-  const items = S.list.items;
-  if (!items.length) {
+  const allItems = S.list.items;
+  if (!allItems.length) {
     box.replaceChildren(h('div', { class: 'empty' }, h('div', { class: 'empty-ico' }, uiIcon('ledger', 22)), h('p', { class: 'muted' }, 'ไม่มีรายการในเดือนนี้')));
     return true;
   }
-  const exp = round2(items.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
-  box.replaceChildren(
-    dayBars(items, exp),
-    ...groupByDay(items));
+  const items = S.typeFilter === 'all' ? allItems : allItems.filter((t) => t.type === S.typeFilter);
+  if (!items.length) {
+    box.replaceChildren(h('div', { class: 'empty' }, h('div', { class: 'empty-ico' }, uiIcon('ledger', 22)),
+      h('p', { class: 'muted' }, `ไม่มีรายการประเภท${TYPE_LABEL[S.typeFilter] || ''}ในเดือนนี้`)));
+    return true;
+  }
+  const exp = round2(allItems.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
+  const nodes = groupByDay(items);
+  if (S.typeFilter === 'all' || S.typeFilter === 'Expense') nodes.unshift(dayBars(allItems, exp));
+  box.replaceChildren(...nodes);
   return true;
 }
 
@@ -943,8 +1003,8 @@ function dayBars(items, exp) {
   const avg = exp / Math.max(1, S.month === curMonth() ? new Date().getDate() : dim);
   return h('section', { class: 'card daybars' },
     h('div', { class: 'db-head' },
-      h('div', null, h('span', { class: 'eyebrow' }, 'ใช้ไปทั้งเดือน'), h('div', { class: 'm-big num' }, h('small', null, '฿'), tw('lexp:' + S.month, exp))),
-      h('div', { class: 'db-meta num' }, `${items.length} รายการ`, h('br'), `เฉลี่ย ${money(Math.round(avg))}/วัน`)),
+      h('div', null, h('span', { class: 'eyebrow' }, 'ใช้ไปทั้งเดือน'), h('div', { class: 'm-big num' }, h('small', null, '฿'), tw('lexp:' + S.month, exp, 'bal'))),
+      h('div', { class: 'db-meta num' }, `${items.length} รายการ`, h('br'), 'เฉลี่ย ', h('span', { class: 'bal' }, money(Math.round(avg))), '/วัน')),
     h('div', { class: 'db-bars', style: `--n:${dim}` }, days.map((d) => {
       const ymd = `${S.month}-${pad(d)}`;
       const v = per[d];
@@ -963,7 +1023,7 @@ function fillSearch(box, words) {
   let missing = 0;
   for (const m of months) {
     const L = deriveListFor(m);
-    if (L) items = items.concat(L.items.filter((t) => txMatches(t, words)));
+    if (L) items = items.concat(L.items.filter((t) => (S.typeFilter === 'all' || t.type === S.typeFilter) && txMatches(t, words)));
     else missing++;
   }
   items.sort((a, z) => normDT(z.dateTime).localeCompare(normDT(a.dateTime)));
@@ -975,8 +1035,8 @@ function fillSearch(box, words) {
   const summary = h('div', { class: 'card search-sum' },
     h('div', null, h('b', null, `พบ ${items.length} รายการ`), missing ? h('span', { class: 'muted loading-dots' }, ` กำลังโหลดอีก ${missing} เดือน`) : null),
     items.length ? h('div', { class: 'num' },
-      exp ? h('span', null, 'จ่ายรวม ', h('b', { class: 'neg' }, money(exp))) : null,
-      inc ? h('span', null, 'รับรวม ', h('b', { class: 'pos' }, money(inc))) : null) : null);
+      exp ? h('span', null, 'จ่ายรวม ', h('b', { class: 'neg bal' }, money(exp))) : null,
+      inc ? h('span', null, 'รับรวม ', h('b', { class: 'pos bal' }, money(inc))) : null) : null);
   const shown = items.slice(0, 200);
   box.replaceChildren(scope, summary,
     ...(items.length ? groupByDay(shown) : [h('div', { class: 'empty' }, h('div', { class: 'empty-ico' }, uiIcon('search', 22)),
@@ -1018,6 +1078,30 @@ async function loadSearchRange() {
 }
 
 // ------------------------------------------------------------ wallets
+function miniSparkle(el) {
+  if (!el || reduceMotion() || !document.body.animate) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const layer = h('div', { class: 'mini-sparks', 'aria-hidden': 'true' });
+  document.body.append(layer);
+  const N = 6;
+  let left = N;
+  for (let i = 0; i < N; i++) {
+    const ang = ((360 / N) * i - 30 + (Math.random() - 0.5) * 20) * Math.PI / 180;
+    const dist = 26 + Math.random() * 20, sz = 10 + (i % 2) * 5;
+    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist;
+    const st = h('i', { style: `left:${(cx - sz / 2).toFixed(1)}px;top:${(cy - sz / 2).toFixed(1)}px;width:${sz}px;height:${sz}px` });
+    layer.append(st);
+    const a = st.animate([
+      { transform: 'translate3d(0, 0, 0) scale(.5) rotate(0deg)', opacity: 0 },
+      { opacity: 1, offset: 0.22 },
+      { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1) rotate(90deg)`, opacity: 0 }
+    ], { duration: 540 + i * 24, delay: i * 16, easing: 'cubic-bezier(.15, .8, .3, 1)', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => { if (--left === 0) layer.remove(); };
+  }
+}
+
 function renderWallets() {
   const b = S.boot;
   const busy = (btn, fn, keys) => async () => {
@@ -1046,7 +1130,9 @@ function renderWallets() {
     const cntBtn = h('button', { class: 'btn ghost', type: 'button' }, 'เทียบ');
     cntBtn.onclick = busy(cntBtn, async () => {
       if (counted.value === '' || !isFinite(Number(counted.value))) throw new Error('ใส่ยอดจริงเป็นตัวเลข');
-      await api('setCounted', { name: w.name, counted: Number(counted.value) });
+      const val = Number(counted.value);
+      if (Math.abs(val - Number(w.balance || 0)) < 0.005) S.celebrateWallet = w.name;
+      await api('setCounted', { name: w.name, counted: val });
     }, [w.name + ':counted']);
     const newName = dIn(w.name + ':name', { class: 'input', type: 'text', maxlength: '30' }, w.name);
     const renBtn = h('button', { class: 'btn ghost', type: 'button' }, 'เปลี่ยนชื่อ');
@@ -1062,10 +1148,10 @@ function renderWallets() {
     if (w.difference !== null && w.difference !== undefined) {
       diff = Math.abs(w.difference) < 0.005
         ? h('span', { class: 'diff-ok' }, 'ยอดตรง')
-        : h('span', { class: 'diff-bad num' }, `ต่าง ${w.difference > 0 ? '+' : '−'}${money(Math.abs(w.difference))}`);
+        : h('span', { class: 'diff-bad num bal' }, `ต่าง ${w.difference > 0 ? '+' : '−'}${money(Math.abs(w.difference))}`);
     }
     const body = h('div', { class: 'body stack' },
-      h('p', { class: 'hint' }, `ยอดตามระบบ ${money(w.balance)} = ยอดตั้งต้น + รายการตั้งแต่วันเริ่มใช้`),
+      h('p', { class: 'hint' }, 'ยอดตามระบบ ', h('span', { class: 'bal' }, money(w.balance)), ' = ยอดตั้งต้น + รายการตั้งแต่วันเริ่มใช้'),
       h('div', { class: 'row' }, h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'ยอดตั้งต้น (ณ วันเริ่มใช้)'), opening), openBtn),
       h('div', { class: 'row' }, h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'ยอดจริงตอนนี้ (ไว้เทียบ)'), counted), cntBtn),
       w.difference && Math.abs(w.difference) >= 0.005
@@ -1075,7 +1161,7 @@ function renderWallets() {
     const lk = walletLook(w);
     const sum = h('summary', { 'data-flash': '' }, h('span', { class: 'w-ico' }, svgIcon(lk.ico, 18)),
       h('span', { class: 'name' }, w.name, lk.lbl !== w.name ? h('small', null, lk.lbl) : null), diff,
-      tw('ww:' + w.name, Number(w.balance || 0), 'num' + (w.balance < 0 ? ' neg' : '')),
+      tw('ww:' + w.name, Number(w.balance || 0), 'num bal' + (w.balance < 0 ? ' neg' : '')),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, uiIcon('chevR', 17)));
     const det = h('details', { class: 'wallet', style: `--wh:${lk.h}`, open: S.openWallets.has(w.name),
       ontoggle: (e) => {
@@ -1095,6 +1181,14 @@ function renderWallets() {
       setTimeout(() => { det.open = false; det.classList.remove('closing'); if (ch) ch.style.transform = ''; }, 175);
     });
     if (S.flipWallet === w.name) { S.flipWallet = null; afterPaint(() => cardFlip(sum)); }   // แตะบัตรจากหน้าแรกมา
+    if (S.celebrateWallet === w.name && diff && diff.classList.contains('diff-ok')) {
+      S.celebrateWallet = null;
+      afterPaint(() => {
+        buzz([10, 30, 12]);
+        springEl(diff, [{ transform: 'scale(.82)' }, { transform: 'scale(1.14)', offset: 0.45 }, { transform: 'scale(1)' }], 320);
+        miniSparkle(diff);
+      });
+    }
     return det;
   });
 
@@ -1108,7 +1202,7 @@ function renderWallets() {
 
   const allTotal = round2(wallets().reduce((s, w) => s + Number(w.balance || 0), 0));
   const els = [
-    h('header', { class: 'v-head' }, h('div', { class: 'eyebrow' }, `${wallets().length} กระเป๋า · รวม ฿${money(allTotal)}`), h('h1', { class: 'v-title' }, 'กระเป๋า')),
+    h('header', { class: 'v-head' }, h('div', { class: 'eyebrow' }, `${wallets().length} กระเป๋า · รวม `, h('span', { class: 'bal num' }, `฿${money(allTotal)}`)), h('h1', { class: 'v-title' }, 'กระเป๋า')),
     h('section', null, cards),
     h('section', { class: 'card' }, h('h2', null, 'วันเริ่มใช้แอพ'),
       h('p', { class: 'hint' }, 'ยอดคงเหลือนับเฉพาะรายการตั้งแต่วันนี้ ใส่ยอดตั้งต้นของทุกกระเป๋าเป็นยอดจริงตอนเช้าของวันนั้น'),
@@ -1150,11 +1244,21 @@ function walletForCategory(cat, fallback) {
   return map[cat] && walletNames().includes(map[cat]) ? map[cat] : fallback;
 }
 
-let sheetTimer = null, sheetOpenTimer = null, coverTimer = null;
+let sheetTimer = null, sheetOpenTimer = null, coverTimer = null, voidSparkTimer = null;
+function clearVoid() {
+  clearTimeout(voidSparkTimer);
+  const v = $('#bh-void');
+  if (v) { v.getAnimations().forEach((a) => a.cancel()); v.hidden = true; }
+}
+function voidFullScale(cx, cy) {
+  const W = document.documentElement.clientWidth, H = window.innerHeight;
+  const maxR = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+  return (maxR / 49.9) * 1.06;   // แกนดำ 78% ของรัศมี 64px (=49.9px) ขยายคลุมมุมไกลสุดของจอได้สนิท
+}
 // การ์ดจอเบา ๆ ตอนแผ่นจดเปิด (มือถือรุ่นประหยัด + จอ 120Hz):
-//  - ระหว่างเลื่อนขึ้น (sheet-anim) ซ่อนดาวที่ขยับ/ของประจำหน้า
+//  - ระหว่างแอนิเมชัน (sheet-anim) ซ่อนดาวที่ขยับ/ของประจำหน้า
 //  - เปิดเสร็จแล้ว (sheet-covered) ซ่อนท้องฟ้ากับหน้าข้างหลังทั้งหมด (แผ่นจดบังอยู่แล้ว) กดตัวเลขการ์ดจอวาดแค่แผ่นจด
-//  - ปิด: คืนหน้าข้างหลังก่อน รอ 2 เฟรมให้วาดเสร็จ แล้วค่อยเลื่อนแผ่นลง (ไม่งั้นตอนเลื่อนลงจะสะดุด/วาร์ป)
+//  - ปิด: คืนหน้าข้างหลังก่อน รอ 2 เฟรมให้วาดเสร็จ แล้วค่อยถอยแผ่นจด/หดหลุมดำ (ไม่งั้นตอนปิดจะสะดุด/วาร์ป)
 function setCover(open, delay) {
   clearTimeout(coverTimer);
   const b = document.body.classList;
@@ -1162,12 +1266,11 @@ function setCover(open, delay) {
   b.add('sheet-anim');
   coverTimer = setTimeout(() => { b.remove('sheet-anim'); if (sheetOpen()) b.add('sheet-covered'); }, 420 + (delay || 0));
 }
-const GROW_S0 = 0.1;   // ขนาดเริ่ม/จบของแผ่นจดตอนขยายจาก/หดเข้าปุ่ม +
 const sheetOpen = () => !$('#sheet').hidden && !$('#sheet').classList.contains('closing');
 function showSheet(opts) {
   opts = opts || {};
   const s = $('#sheet');
-  clearTimeout(sheetTimer); clearTimeout(sheetOpenTimer);
+  clearTimeout(sheetTimer); clearTimeout(sheetOpenTimer); clearVoid();
   S.closeWait = false;
   s.style.transform = '';
   $('#main').style.transform = ''; $('#main').style.opacity = '';
@@ -1179,21 +1282,35 @@ function showSheet(opts) {
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
   if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
-  setCover(true, opts.grow ? opts.grow.delay : 0);
-  // เปิดจากปุ่ม +: แผ่นจดขยายออกจากปุ่ม (transform/opacity ล้วน การ์ดจอเบา ไม่ตัดขอบเป็นวงกลม)
+  // เปิดจากปุ่มหลุมดำ (Singularity Dive): วงหลุมดำ 128px ขยายกลืนจอด้วย GPU scale() แล้วหน้าจดค่อย ๆ เผยขึ้นมากลางความมืด (ไม่มี clip-path/mask)
   if (opts.grow && !reduceMotion() && s.animate) {
-    const g = opts.grow;
+    const g = opts.grow, v = $('#bh-void');
     S.growFrom = g;
-    s.classList.add('grow');   // ปิด animation เลื่อนขึ้นก่อน แล้ววัดจากตำแหน่งจริง (ไม่ใช้ getBoundingClientRect: ติด transform ของ animation)
-    s.style.transformOrigin = `${(g.cx - s.offsetLeft).toFixed(1)}px ${(g.cy - s.offsetTop).toFixed(1)}px`;
-    s.animate([
-      { transform: `scale(${GROW_S0})`, opacity: 0 },
-      { opacity: 1, offset: 0.3 },
+    s.classList.add('grow');   // ปิด slide-up CSS เดิม ให้ WAAPI คุมจังหวะเผยตัวแทน
+    const voidDelay = g.voidDelay != null ? g.voidDelay : (g.delay || 0);
+    const voidDur = 330, sheetDelay = voidDelay + Math.round(voidDur * 0.56), sheetDur = 260;
+    setCover(true, Math.max(0, sheetDelay + sheetDur - 380));
+    if (v && v.animate) {
+      const fullScale = voidFullScale(g.cx, g.cy);
+      v.style.left = g.cx.toFixed(1) + 'px';
+      v.style.top = g.cy.toFixed(1) + 'px';
+      v.hidden = false;
+      v.animate([
+        { transform: 'scale(.18)', opacity: 0 },
+        { transform: 'scale(.34)', opacity: 1, offset: 0.14 },
+        { transform: `scale(${fullScale.toFixed(2)})`, opacity: 1 }
+      ], { duration: voidDur, delay: voidDelay, easing: 'cubic-bezier(.42, 0, .2, 1)', fill: 'forwards' });
+    }
+    s.style.transformOrigin = '50% 50%';
+    const shA = s.animate([
+      { transform: 'scale(.92)', opacity: 0 },
       { transform: 'none', opacity: 1 }
-    ], { duration: 380, delay: g.delay || 0, fill: 'backwards', easing: 'cubic-bezier(.2, .8, .2, 1)' });   // delay: รอหลุมดำกลืนบาร์ก่อน (สร้างหน้าจดไว้ระหว่างนั้น)
-    if (g.delay) setTimeout(() => starBurst(g.cx, g.cy, 'out'), g.delay); else starBurst(g.cx, g.cy, 'out');
+    ], { duration: sheetDur, delay: sheetDelay, fill: 'backwards', easing: 'cubic-bezier(.16, .84, .3, 1)' });
+    shA.onfinish = () => { if (sheetOpen()) clearVoid(); };
+    voidSparkTimer = setTimeout(() => starBurst(g.cx, g.cy, 'out'), voidDelay + 55);
     return;
   }
+  setCover(true, 0);
   if (!reduceMotion() && !opts.plain) {
     s.classList.add('opening');
     sheetOpenTimer = setTimeout(() => s.classList.remove('opening'), 480);
@@ -1217,23 +1334,40 @@ function closeSheet(opts) {
     $('#main').style.transform = ''; $('#main').style.opacity = '';
     s.style.transform = '';
     s.classList.remove('dragging', 'snap-back', 'opening');
-    if (reduceMotion()) { s.hidden = true; s.classList.remove('grow'); return; }
+    clearVoid();
+    if (reduceMotion()) { s.hidden = true; s.classList.remove('grow'); if (S.swallow) spitTabs(); return; }
     clearTimeout(sheetTimer);
     const shrink = opts.burst && s.classList.contains('grow') && s.animate;
     if (!shrink) s.classList.remove('grow');   // ปิดแบบอื่น (บันทึก/ลากลง) = เลื่อนลงตามปกติ
     s.classList.add('closing');
     let dur = 230;
-    if (shrink) {   // ปิดด้วย X/ย้อนกลับ: หดกลับเข้าปุ่ม + (จางช่วงท้าย ให้ปุ่มจริงรับต่อ)
-      dur = 300;
+    if (shrink) {   // ปิดด้วย X/ย้อนกลับ: หน้าจดจางลงความมืด แล้ววงหลุมดำหดดูดกลับลงแกนปุ่ม
+      const g = S.growFrom, v = $('#bh-void');
+      const fadeDur = 160;
+      dur = 420;
       s.getAnimations().forEach((a) => a.cancel());
-      s.animate([
+      s.style.transformOrigin = '50% 50%';
+      const shOut = s.animate([
         { transform: 'none', opacity: 1 },
-        { opacity: 1, offset: 0.55 },
-        { transform: `scale(${GROW_S0})`, opacity: 0 }
-      ], { duration: dur, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards' });
-      if (S.growFrom) starBurst(S.growFrom.cx, S.growFrom.cy, 'in');   // ดาวถูกดูดกลับเข้าปุ่มพร้อมแผ่นจด
+        { transform: 'scale(.92)', opacity: 0 }
+      ], { duration: fadeDur, easing: 'cubic-bezier(.4, 0, .8, .5)', fill: 'forwards' });
+      shOut.onfinish = () => { s.hidden = true; shOut.cancel(); };
+      if (g && v && v.animate) {
+        const fullScale = voidFullScale(g.cx, g.cy);
+        v.style.left = g.cx.toFixed(1) + 'px';
+        v.style.top = g.cy.toFixed(1) + 'px';
+        v.hidden = false;
+        v.animate([
+          { transform: `scale(${fullScale.toFixed(2)})`, opacity: 1 },
+          { transform: `scale(${fullScale.toFixed(2)})`, opacity: 1, offset: 0.24 },
+          { transform: 'scale(.22)', opacity: 1, offset: 0.90 },
+          { transform: 'scale(.14)', opacity: 0 }
+        ], { duration: dur, easing: 'cubic-bezier(.45, 0, .22, 1)', fill: 'forwards' });
+        voidSparkTimer = setTimeout(() => starBurst(g.cx, g.cy, 'in'), 70);
+      }
     }
     sheetTimer = setTimeout(() => {
+      clearVoid();
       s.hidden = true; s.classList.remove('closing', 'grow');
       s.getAnimations().forEach((a) => a.cancel()); s.style.transformOrigin = '';
       if (S.swallow) spitTabs();   // หลุมดำพ่นบาร์เมนูกลับออกมา
@@ -1241,7 +1375,7 @@ function closeSheet(opts) {
     }, dur);
   };
   if (!covered || reduceMotion()) { go2(); return; }
-  // หน้าข้างหลังเพิ่งกลับมา: แผ่นจดโปร่งนิดเดียว (เบราว์เซอร์จะยอมวาดสิ่งที่อยู่ข้างหลัง) รอ 2 เฟรม แล้วค่อยเลื่อนลง
+  // หน้าข้างหลังเพิ่งกลับมา: แผ่นจดโปร่งนิดเดียว (เบราว์เซอร์จะยอมวาดสิ่งที่อยู่ข้างหลัง) รอ 2 เฟรม แล้วค่อยเริ่มหดหลุมดำ/เลื่อนลง
   S.closeWait = true;
   s.classList.add('uncover');
   requestAnimationFrame(() => requestAnimationFrame(go2));
@@ -1989,6 +2123,9 @@ function renderSheet() {
     h('button', { type: 'button', class: 'save', id: 'entry-save', onclick: submitEntry }, 'บันทึก'));
 
   const btnClose = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ปิด', onclick: () => closeSheet({ burst: true }) }, uiIcon('close', 20));
+  const ctx = f.type === 'Transfer'
+    ? h('span', null, h('b', null, f.wallet || 'เลือกกระเป๋า'), ' → ', h('b', null, f.toWallet || 'ปลายทาง'))
+    : h('span', null, h('b', null, f.wallet || 'เลือกกระเป๋า'), ' · ', f.category ? h('b', null, f.category) : 'ยังไม่เลือกหมวด');
   const sheet = $('#sheet');
   sheet.dataset.type = f.type;
   sheet.classList.remove('typing');
@@ -1996,6 +2133,7 @@ function renderSheet() {
     h('div', { class: 'sheet-grab', 'aria-hidden': 'true' }),
     h('div', { class: 'sheet-head' }, btnClose, seg),
     h('div', { id: 'amount-display', class: 'amount-display num', 'aria-live': 'polite' }),
+    h('div', { class: 'sheet-ctx' }, ctx),
     h('div', { class: 'sheet-scroll' }, body),
     keypad);
   updateAmount(fx.preset ? 'preset' : false);
@@ -2264,34 +2402,100 @@ function starBurst(cx, cy, dir) {
     a.onfinish = a.oncancel = () => { if (--left === 0) layer.remove(); };
   }
 }
-// กด +: ปุ่มหลุมดำหมุน กลืนบาร์เมนูเข้าไป (~0.3 วิ) แล้วแผ่นจดขยายออกจากหลุม + ดาวพุ่ง
-// ปิดด้วย X/ย้อนกลับ: แผ่นจดกับดาวถูกดูดกลับเข้าหลุม แล้วหลุมพ่นบาร์เมนูคืน (spitTabs)
-// ทุกชิ้นเล็ก (ปุ่ม 62px, บาร์ ~320×62px, ดาวไม่กี่ px) ใช้แค่ transform/opacity = การ์ดจอเบา
-const SWALLOW_MS = 300;
+// กด +: หลุมดำดูดบาร์เมนูด้วยแรงไทดัล (spaghettification) ยืดปลายขวาเข้าแนวระนาบจาน -15° ทีละปุ่ม + ละอองดาววนเข้าแกน + แสงจานวาบ
+// ปิดด้วย X/ย้อนกลับ: แผ่นจดกับดาวถูกดูดกลับเข้าหลุม แล้วหลุมพ่นบาร์เมนูคืนพร้อมแรงดีด (spitTabs)
+// ทุกชิ้นใช้แค่ transform/opacity (composite-only) = การ์ดจอ Mali-G57 ลื่น
+const SWALLOW_MS = 380;
+function swallowSparks(tr, cx, cy) {
+  if (reduceMotion() || !document.body.animate) return;
+  const N = 8;
+  const layer = h('div', { class: 'fab-stars', 'aria-hidden': 'true' });
+  document.body.append(layer);
+  let left = N;
+  for (let i = 0; i < N; i++) {
+    // สุ่มจุดตามความยาวบาร์เมนู: ตัวใกล้หลุมดำ (ฝั่งขวา) ถูกกระชากก่อน
+    const t = i / (N - 1);
+    const sx = tr.right - 10 - t * (tr.width - 22) + (Math.random() - 0.5) * 10;
+    const sy = tr.top + 10 + Math.random() * (tr.height - 20);
+    const dx = cx - sx, dy = cy - sy;
+    const size = i % 3 === 0 ? 7 : 4.5 + Math.random() * 2.5;
+    const bend = (i % 2 === 0 ? -1 : 1) * (10 + t * 14);   // โค้งเข้าสู่ระนาบจานก่อนพุ่งลงแกน
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    const sp = h('i', { class: i % 3 === 0 ? 'spark' : 'dot', style: `left:${sx - size / 2}px;top:${sy - size / 2}px;width:${size}px;height:${size}px` });
+    layer.append(sp);
+    const a = sp.animate([
+      { transform: `translate3d(0, 0, 0) rotate(${ang.toFixed(1)}deg) scale(.6)`, opacity: 0 },
+      { transform: `translate3d(${(dx * 0.25).toFixed(1)}px, ${(dy * 0.25 + bend).toFixed(1)}px, 0) rotate(${(ang - 12).toFixed(1)}deg) scale(1.6, .65)`, opacity: 1, offset: 0.34 },
+      { transform: `translate3d(${(dx * 0.78).toFixed(1)}px, ${(dy * 0.78 + bend * 0.35).toFixed(1)}px, 0) rotate(${(ang - 20).toFixed(1)}deg) scale(2.5, .42)`, opacity: .95, offset: 0.78 },
+      { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${(ang - 26).toFixed(1)}deg) scale(.3)`, opacity: 0 }
+    ], { duration: Math.round(SWALLOW_MS * (0.68 + t * 0.28)), delay: Math.round(t * 70), easing: 'cubic-bezier(.55, 0, .92, .38)', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => { if (--left === 0) layer.remove(); };
+  }
+}
 function swallowTabs(cx, cy) {
   const tabs = $('#tabs');
   if (!tabs || tabs.hidden || !tabs.animate) return;
   const tr = tabs.getBoundingClientRect();
-  const dx = cx - (tr.left + tr.width / 2), dy = cy - (tr.top + tr.height / 2);
+  // ยึดจุดหมุนที่ขอบขวาของบาร์ (ฝั่งติดหลุมดำ) เพื่อให้ปลายขวาถูกดึงยืดเข้าสู่แกนก่อนเหมือนถูกแรงโน้มถ่วงฉีกยืด
+  const dx = cx - tr.right, dy = cy - (tr.top + tr.height / 2);
   S.swallowTo = { dx, dy };
+  if (S.swallow) { S.swallow.cancel(); S.swallow = null; }
+  if (S.swallowKids) { S.swallowKids.forEach((a) => a.cancel()); S.swallowKids = null; }
+  tabs.style.transformOrigin = '100% 50%';
   document.body.classList.add('via-fab');   // ไม่ให้ dock เลื่อนลงซ่อนตามปกติ บาร์ถูกกลืนแทน
   S.swallow = tabs.animate([
-    { transform: 'none', opacity: 1 },
-    { transform: `translate3d(${(dx * 0.45).toFixed(1)}px, ${(dy * 0.45).toFixed(1)}px, 0) scale(.55) rotate(-12deg)`, opacity: 1, offset: 0.55 },
-    { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.04) rotate(-80deg)`, opacity: 0 }
-  ], { duration: SWALLOW_MS, easing: 'cubic-bezier(.5, 0, .9, .45)', fill: 'forwards' });   // เร่งขึ้นเรื่อย ๆ เหมือนถูกดูด
+    { transform: 'translate3d(0, 0, 0) scale(1, 1) skewX(0deg) rotate(0deg)', opacity: 1 },
+    { transform: `translate3d(${(dx * 0.34).toFixed(1)}px, ${(dy + 5).toFixed(1)}px, 0) scale(1.10, .80) skewX(-14deg) rotate(-6deg)`, opacity: 1, offset: 0.24 },
+    { transform: `translate3d(${(dx * 0.86).toFixed(1)}px, ${(dy - 3).toFixed(1)}px, 0) scale(.62, .24) skewX(-34deg) rotate(-16deg)`, opacity: .92, offset: 0.62 },
+    { transform: `translate3d(${(dx * 0.99).toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.14, .05) skewX(-46deg) rotate(-22deg)`, opacity: .55, offset: 0.88 },
+    { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.02, .01) skewX(-52deg) rotate(-25deg)`, opacity: 0 }
+  ], { duration: SWALLOW_MS, easing: 'cubic-bezier(.52, .02, .92, .38)', fill: 'forwards' });
+  // ปุ่มด้านในถูกดึงเข้าทีละอันจากขวาไปซ้าย (กระเป๋า → รายการ → ภาพรวม) + เม็ดเลือกแท็บยืดตาม
+  const kids = [];
+  const items = [...tabs.querySelectorAll('.tab')].reverse();
+  items.forEach((el, idx) => {
+    kids.push(el.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'translate3d(26px, -3px, 0) scale(1.26, .68) skewX(-18deg)', opacity: .75, offset: 0.55 },
+      { transform: 'translate3d(52px, -6px, 0) scale(1.45, .35) skewX(-28deg)', opacity: 0 }
+    ], { duration: Math.max(180, SWALLOW_MS - idx * 48), delay: idx * 44, easing: 'cubic-bezier(.55, 0, .9, .4)', fill: 'forwards' }));
+  });
+  const blob = tabs.querySelector('.tab-blob');
+  if (blob) {
+    kids.push(blob.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'translate3d(18px, 0, 0) scale(1.28, .66) skewX(-18deg)', opacity: .85, offset: 0.5 },
+      { transform: 'translate3d(38px, -4px, 0) scale(1.4, .32) skewX(-28deg)', opacity: 0 }
+    ], { duration: SWALLOW_MS - 30, easing: 'cubic-bezier(.55, 0, .9, .4)', fill: 'forwards' }));
+  }
+  S.swallowKids = kids;
+  swallowSparks(tr, cx, cy);
 }
 function spitTabs() {
-  const tabs = $('#tabs'), a = S.swallow, to = S.swallowTo;
+  const tabs = $('#tabs'), a = S.swallow, kids = S.swallowKids, to = S.swallowTo;
   S.swallow = null;
+  S.swallowKids = null;
   document.body.classList.remove('via-fab');
   if (a) a.cancel();
-  if (!tabs || !to || reduceMotion()) return;
-  tabs.animate([
-    { transform: `translate3d(${to.dx.toFixed(1)}px, ${to.dy.toFixed(1)}px, 0) scale(.04) rotate(80deg)`, opacity: 0 },
-    { opacity: 1, offset: 0.35 },
+  if (kids) kids.forEach((k) => k.cancel());
+  if (!tabs || !to || reduceMotion()) { if (tabs) tabs.style.transformOrigin = ''; return; }
+  tabs.style.transformOrigin = '100% 50%';
+  const out = tabs.animate([
+    { transform: `translate3d(${to.dx.toFixed(1)}px, ${to.dy.toFixed(1)}px, 0) scale(.02, .01) skewX(-48deg) rotate(-22deg)`, opacity: 0 },
+    { transform: `translate3d(${(to.dx * 0.42).toFixed(1)}px, ${(to.dy - 3).toFixed(1)}px, 0) scale(.76, .48) skewX(-20deg) rotate(-10deg)`, opacity: 1, offset: 0.30 },
+    { transform: 'translate3d(-6px, 0, 0) scale(1.05, .95) skewX(4deg) rotate(1.5deg)', opacity: 1, offset: 0.72 },
     { transform: 'none', opacity: 1 }
-  ], { duration: 380, easing: 'cubic-bezier(.2, .9, .3, 1.15)' });
+  ], { duration: 420, easing: 'cubic-bezier(.18, .88, .28, 1.06)' });
+  out.onfinish = out.oncancel = () => { tabs.style.transformOrigin = ''; };
+  // ปุ่มด้านในเด้งคืนเรียงจากซ้ายไปขวา
+  [...tabs.querySelectorAll('.tab')].forEach((el, idx) => {
+    el.animate([
+      { transform: 'translate3d(24px, -2px, 0) scale(1.2, .7)', opacity: 0 },
+      { transform: 'none', opacity: 1 }
+    ], { duration: 300, delay: 70 + idx * 36, easing: 'cubic-bezier(.2, .9, .3, 1.1)', fill: 'backwards' });
+  });
+  const glow = $('#btn-add .bh-glow');
+  if (glow && glow.animate) glow.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.36)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 340, easing: 'ease-out' });
   fabPop();
 }
 function openWithBurst() {
@@ -2300,14 +2504,56 @@ function openWithBurst() {
   if (reduceMotion() || !document.body.animate) { openEntry(null); return; }
   bursting = true;
   const r = fab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const bh = fab.querySelector('.bh');   // ตอนดูด: หลุมดำบวมขึ้น จานเอียงแกว่ง วงแสงสว่างขึ้น
-  if (bh) bh.animate([{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.22) rotate(-10deg)', offset: 0.5 }, { transform: 'scale(1) rotate(0deg)' }], { duration: 640, easing: 'cubic-bezier(.3, 0, .2, 1)' });
-  fab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+  // หลุมดำตอบสนองตอนกลืนมวลสาร: หดเกร็งเล็กน้อย → ขยายบวม + ออร่าวาบสว่าง + วงโฟตอน/พลาสมาหมุนกระชากเร็ว
+  const bh = fab.querySelector('.bh');
+  if (bh) bh.animate([
+    { transform: 'scale(1) rotate(0deg)' },
+    { transform: 'scale(.91) rotate(4deg)', offset: 0.16 },
+    { transform: 'scale(1.30) rotate(-9deg)', offset: 0.62 },
+    { transform: 'scale(.96) rotate(2deg)', offset: 0.84 },
+    { transform: 'scale(1) rotate(0deg)' }
+  ], { duration: 720, easing: 'cubic-bezier(.25, .1, .2, 1)' });
+  const glow = fab.querySelector('.bh-glow');
+  if (glow) glow.animate([
+    { transform: 'scale(1)', opacity: 1 },
+    { transform: 'scale(1.54)', opacity: 1, offset: 0.60 },
+    { transform: 'scale(1)', opacity: 1 }
+  ], { duration: 680, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+  const ring = fab.querySelector('.bh-ring');
+  if (ring) ring.animate([
+    { transform: 'rotate(0deg)' },
+    { transform: 'rotate(240deg)' }
+  ], { duration: 640, easing: 'cubic-bezier(.45, .05, .2, 1)' });
+  const lens = fab.querySelector('.bh-lensing');
+  if (lens) lens.animate([
+    { transform: 'rotate(0deg)' },
+    { transform: 'rotate(-160deg)' }
+  ], { duration: 640, easing: 'cubic-bezier(.45, .05, .2, 1)' });
   swallowTabs(cx, cy);
   const t0 = performance.now();
-  // เฟรมถัดไปสร้างหน้าจดระหว่างที่บาร์กำลังถูกกลืน แล้วให้แผ่นจดเริ่มขยายตอนกลืนเสร็จ
-  afterPaint(() => { bursting = false; openEntry(null, { plain: true, grow: { cx, cy, delay: Math.max(0, SWALLOW_MS - (performance.now() - t0)) } }); });
+  // เฟรมถัดไปสร้างหน้าจดระหว่างที่บาร์กำลังถูกกลืน แล้วให้วงหลุมดำเริ่มขยายกลืนจอต่อเนื่องทันที
+  afterPaint(() => { bursting = false; openEntry(null, { plain: true, grow: { cx, cy, voidDelay: Math.max(0, 140 - (performance.now() - t0)) } }); });
 }
+const EYE_ON = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 6.6A9.8 9.8 0 0 1 12 6.5c6 0 9.5 5.5 9.5 5.5a16.5 16.5 0 0 1-3.1 3.7M6.3 7.7A16.5 16.5 0 0 0 2.5 12s3.5 5.5 9.5 5.5a9.4 9.4 0 0 0 4.3-1"/><path d="M3 3l18 18"/></svg>';
+function syncEyeBtn() {
+  document.body.classList.toggle('hide-bal', !!S.hideBal);
+  const b = $('#btn-eye');
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(!!S.hideBal));
+  b.setAttribute('aria-label', S.hideBal ? 'แสดงยอดเงิน' : 'ซ่อนยอดเงิน');
+  b.innerHTML = S.hideBal ? EYE_OFF : EYE_ON;
+}
+if ($('#btn-eye')) {
+  $('#btn-eye').addEventListener('click', () => {
+    buzz(6);
+    S.hideBal = !S.hideBal;
+    LS.set('ttm_hide', S.hideBal);
+    syncEyeBtn();
+    springEl($('#btn-eye'), [{ transform: 'scale(.86)' }, { transform: 'scale(1.08)', offset: 0.5 }, { transform: 'scale(1)' }], 240);
+  });
+}
+syncEyeBtn();
 $('#btn-refresh').addEventListener('click', () => syncNow(false));
 window.addEventListener('online', () => { updateSync(); syncNow(true); });
 window.addEventListener('offline', updateSync);

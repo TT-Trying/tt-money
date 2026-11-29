@@ -10,10 +10,10 @@ pre = os.path.join(root, 'tools', 'demo-prelude.js')
 css=open(root+'/style.css').read()
 js=open(root+'/sky.js').read()+'\n'+open(root+'/app.js').read()
 html=open(root+'/index.html').read()
-# theme contract: guard dark under data-theme
-m=re.search(r'@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}',css,re.S)
-dark=m.group(1)
-css=css.replace(m.group(0),'@media (prefers-color-scheme: dark) {\n  :root:not([data-theme="light"]) {'+dark+'\n  }\n}\n:root[data-theme="dark"] {'+dark+'\n}')
+# theme contract: guard all dark :root blocks (UI + sky) under data-theme
+dark_pat = re.compile(r'@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}', re.S)
+assert dark_pat.search(css)
+css = dark_pat.sub(lambda m: '@media (prefers-color-scheme: dark) {\n  :root:not([data-theme="light"]) {' + m.group(1) + '\n  }\n}\n:root[data-theme="dark"] {' + m.group(1) + '\n}', css)
 css+='''
 /* ---------- demo bar ---------- */
 .demo-bar { background: var(--warn-bg); color: var(--warn-text); font-size: 13.5px;
@@ -31,16 +31,16 @@ js=js.replace("  cfg: LS.get('ttm_cfg', null),","  cfg: { url: 'https://script.g
 js=js.replace("if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});","")
 body=html[html.index('<body>')+6:html.index('<script src="sky.js">')]
 bar='''<div class="demo-bar"><div class="in">
-  <div><b>โหมดสาธิต</b> ข้อมูลปลอมทั้งหมด ไม่ได้ต่อกับ Sheet จริง (ตั้งให้ตอบช้า ~1 วินาทีเหมือนของจริง)</div>
+  <div><b>โหมดสาธิต (v2.6.0)</b> ข้อมูลปลอมทั้งหมด ไม่ได้ต่อกับ Sheet จริง (ตอบช้า ~1 วิเหมือนจริง)</div>
   <ol>
-    <li>กด <b>+ จด</b> แล้วเลือกปุ่ม <b>กาแฟ</b> แล้วกด <b>บันทึก</b> ยอดเงินจะเปลี่ยนทันที</li>
-    <li>ในหน้าจด แตะ <b>วันนี้ · ตอนนี้</b> เพื่อเลือกวันเวลา แตะตัวเลขชั่วโมง/นาทีเพื่อพิมพ์เองได้</li>
-    <li>หน้ารายการ: พิมพ์ <b>grab</b> ในช่องค้นหา แล้วลองกด <b>ย้อนหลัง 12 เดือน</b></li>
-    <li>กดถังขยะข้างรายการ แล้วกด <b>ลบ?</b> อีกครั้งเพื่อยืนยัน (มีปุ่มเลิกทำ)</li>
-    <li>เปิดเน็ตหลุดแล้วลองจด รายการจะขึ้นว่า <b>รอส่ง</b> ปิดแล้วจะส่งให้เอง</li>
-    <li>หน้ารายการปัดซ้าย/ขวาเพื่อเปลี่ยนเดือน ด้านบนดึงลงเพื่อรีเฟรช</li>
+    <li>แตะ <b>ป้ายข้างขึ้น-ข้างแรม</b> บนหัวหน้าแรก หรือปุ่ม <b>ดาวตก</b> ในการ์ดท้องฟ้าคืนนี้</li>
+    <li>แตะไอคอน <b>รูปตา</b> มุมขวาบนเพื่อซ่อน/แสดงยอดเงินทุกหน้า</li>
+    <li>กดปุ่ม <b>หลุมดำ</b> ด้านล่างเพื่อดูดแถบเมนูและจดรายการ (ลองแตะ <b>กาแฟ</b> แล้วกด <b>บันทึก</b>)</li>
+    <li>หน้ารายการ: ลองแตะชิปกรอง <b>รายจ่าย / รายรับ / โอนย้าย</b> หรือพิมพ์ <b>grab</b></li>
+    <li>หน้ากระเป๋า: กางกระเป๋าแล้วลองใส่ยอดจริงเท่ากับยอดในระบบเพื่อดูลูกเล่น <b>ยอดตรง</b></li>
   </ol>
   <div class="acts">
+    <button type="button" id="demo-theme" aria-pressed="false">สลับโหมด สว่าง/มืด</button>
     <button type="button" id="demo-off" aria-pressed="false">จำลองเน็ตหลุด</button>
     <button type="button" id="demo-reset">เริ่มใหม่</button>
     <button type="button" id="demo-hide">ซ่อนคำอธิบาย</button>
@@ -48,6 +48,13 @@ bar='''<div class="demo-bar"><div class="in">
 </div></div>
 '''
 ctrl='''
+(function initDemoTheme() {
+  const btn = document.getElementById('demo-theme');
+  const isDark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  const sync = () => { btn.textContent = isDark() ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'; btn.setAttribute('aria-pressed', String(isDark())); };
+  sync();
+  btn.addEventListener('click', () => { document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; sync(); });
+})();
 document.getElementById('demo-off').addEventListener('click', (e) => {
   window.DEMO.offline = !window.DEMO.offline;
   e.currentTarget.setAttribute('aria-pressed', String(window.DEMO.offline));

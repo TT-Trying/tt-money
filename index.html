@@ -62,12 +62,7 @@
           <circle r="9" fill="url(#pl1)"/><path d="M-19 0a19 5 0 0 0 38 0" stroke="#E9D2A6" stroke-width="2" stroke-opacity=".85"/></g></g>
       </svg>
     </div>
-    <div class="sky-obj o-wallets">
-      <div class="bh-glow"></div>
-      <div class="bh-tilt"><div class="bh-disk"></div></div>
-      <div class="bh-core"></div>
-      <div class="bh-tilt bh-front"><div class="bh-disk"></div></div>
-    </div>
+    <div class="sky-obj o-wallets"><div class="bhole"><i class="bh-glow"></i><i class="bh-disk back"></i><i class="bh-ring"></i><i class="bh-core"></i><i class="bh-disk front"></i></div></div>
   </div>
   <header class="top">
     <h1 class="brand">TT Money</h1>
@@ -105,7 +100,8 @@
     </button>
   </nav>
   <button type="button" id="btn-add" class="fab" aria-label="จดรายการใหม่" hidden>
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    <!-- ปุ่มจด = หลุมดำล้วน ๆ (ไม่มีวงพื้นหลัง): หน้าตาแบบเดียวกับหลุมดำบนท้องฟ้าหน้ากระเป๋า (.bhole) -->
+    <span class="bh bhole" aria-hidden="true"><i class="bh-glow"></i><i class="bh-disk back"></i><i class="bh-ring"></i><i class="bh-core"></i><i class="bh-disk front"></i></span>
     <span class="sr">จด</span>
   </button>
   </div>

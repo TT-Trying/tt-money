@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.6.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1244,7 +1244,11 @@ function walletForCategory(cat, fallback) {
   return map[cat] && walletNames().includes(map[cat]) ? map[cat] : fallback;
 }
 
-let sheetTimer = null, sheetOpenTimer = null, coverTimer = null, voidSparkTimer = null;
+let sheetTimer = null, sheetOpenTimer = null, coverTimer = null, voidSparkTimer = null, ignorePopTimer = null;
+function pushSheetHistory() {
+  if (history.state && history.state.ttmSheet) return;
+  try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ }
+}
 function clearVoid() {
   clearTimeout(voidSparkTimer);
   const v = $('#bh-void');
@@ -1281,7 +1285,7 @@ function showSheet(opts) {
   document.body.style.overflow = 'hidden';
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
-  if (!(history.state && history.state.ttmSheet)) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
+  pushSheetHistory();
   // เปิดจากปุ่มหลุมดำ (Singularity Dive): วงหลุมดำ 128px ขยายกลืนจอด้วย GPU scale() แล้วหน้าจดค่อย ๆ เผยขึ้นมากลางความมืด (ไม่มี clip-path/mask)
   if (opts.grow && !reduceMotion() && s.animate) {
     const g = opts.grow, v = $('#bh-void');
@@ -1322,7 +1326,12 @@ function closeSheet(opts) {
   const s = $('#sheet');
   if (s.hidden || s.classList.contains('closing') || S.closeWait) return;
   // ปุ่มย้อนกลับของมือถือ: ตอนเปิดแผ่นจดเราใส่ประวัติไว้ 1 ขั้น ปิดด้วยวิธีอื่นต้องถอยประวัติคืนด้วย
-  if (!opts.fromPop && history.state && history.state.ttmSheet) { S.ignorePop = true; history.back(); }
+  if (!opts.fromPop && history.state && history.state.ttmSheet) {
+    S.ignorePop = true;
+    clearTimeout(ignorePopTimer);
+    ignorePopTimer = setTimeout(() => { S.ignorePop = false; }, 500);   // กันพลาดกรณี popstate ไม่ยิงจะได้ไม่ค้าง
+    history.back();
+  }
   clearTimeout(sheetOpenTimer);
   const covered = document.body.classList.contains('sheet-covered');
   setCover(false);
@@ -2253,7 +2262,8 @@ $('#sheet').addEventListener('focusout', () => {
   };
   s.addEventListener('touchstart', (e) => {
     y0 = null;
-    if (!sheetOpen() || e.touches.length !== 1 || reduceMotion()) return;
+    // เปิดจากหลุมดำ (.grow): ปิดการลากลง (ใช้ปุ่ม X หรือย้อนกลับมือถือเพื่อให้ดูดกลับเข้าหลุมดำทุกครั้ง) ส่วนแก้รายการเก่ายังลากลงได้
+    if (!sheetOpen() || s.classList.contains('grow') || e.touches.length !== 1 || reduceMotion()) return;
     const handle = e.target.closest('.sheet-grab, .sheet-head, .amount-display');
     if (!handle || e.target.closest('button')) return;
     y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = performance.now();
@@ -2361,9 +2371,10 @@ $('#main').addEventListener('focusout', () => {
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { buzz(5); go(b.dataset.view); }));
 meteorWelcome(new Date());   // ดาวตกต้อนรับตอนเปิดแอพ (คืนฝนดาวตกมี 3 ดวง)
 $('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
-// ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจด (ไม่ออกจากแอพ)
+// ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจดกลับเข้าหลุมดำ (ไม่ออกจากแอพ)
+if (history.state && history.state.ttmSheet) { try { history.replaceState(null, ''); } catch (e) { /* ignore */ } }
 window.addEventListener('popstate', () => {
-  if (S.ignorePop) { S.ignorePop = false; return; }
+  if (S.ignorePop) { clearTimeout(ignorePopTimer); S.ignorePop = false; return; }
   if (sheetOpen()) closeSheet({ burst: true, fromPop: true });
 });
 
@@ -2501,6 +2512,8 @@ function spitTabs() {
 function openWithBurst() {
   if (bursting || sheetOpen()) return;
   const fab = $('#btn-add');
+  // ต้อง pushState ทันทีใน click gesture (ก่อน afterPaint) ไม่งั้น Chrome Android จะข้ามประวัติแล้วเด้งออกจาก PWA ตอนกดย้อนกลับ
+  pushSheetHistory();
   if (reduceMotion() || !document.body.animate) { openEntry(null); return; }
   bursting = true;
   const r = fab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;

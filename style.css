@@ -685,6 +685,9 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   margin: 8px auto 2px; flex: none;
 }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px; touch-action: none; }
+/* เปิดจากหลุมดำ (.sheet.grow): ซ่อนขีดลากลง ปิดด้วย X หรือปุ่มย้อนกลับมือถือเพื่อดูดกลับเข้าหลุมดำ */
+.sheet.grow .sheet-grab { display: none; }
+.sheet.grow .sheet-head { padding-top: 12px; touch-action: auto; }
 .seg {
   position: relative; display: flex; flex: 1;
   background: var(--surface-2); border: 1px solid var(--border-card);

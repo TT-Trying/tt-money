@@ -71,29 +71,11 @@ def twinkle(seed, dark):
         st.append((rnd.uniform(0, S), rnd.uniform(0, S), rnd.uniform(.95, 1.35), 1, '#FFFFFF' if dark else LIGHT))
     return svg(S, S, [glow_defs([s[4] for s in st], .6)] + circles(st, S, S, glow=3.4))
 
-def bh_disk():
-    # จานรอบหลุมดำ: วงแหวนสีไล่รอบวง (ชิ้นพาย 48 ชิ้น) + ความจางตามรัศมีทำใน SVG เอง (ไม่ใช้ CSS mask เพราะจานหมุนตามการเลื่อน)
-    import math
-    stops = ['#FFE0A8', '#FF8A3D', '#B83C9C', '#5B2DC0', '#FF8A3D', '#FFF2D2', '#FF9A4A', '#C4469C', '#FFE0A8']
-    def mix(c1, c2, t):
-        a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]; b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
-        return '#' + ''.join(f'{round(a[i] + (b[i] - a[i]) * t):02X}' for i in range(3))
-    N = 48; body = []
-    for i in range(N):
-        f = i / N * (len(stops) - 1); k = int(f); col = mix(stops[k], stops[k + 1], f - k)
-        a0, a1 = (i / N) * 2 * math.pi - math.pi / 2, ((i + 1.08) / N) * 2 * math.pi - math.pi / 2
-        body.append(f"<path fill='{col}' d='M50 50L{50 + 50 * math.cos(a0):.2f} {50 + 50 * math.sin(a0):.2f}A50 50 0 0 1 {50 + 50 * math.cos(a1):.2f} {50 + 50 * math.sin(a1):.2f}Z'/>")
-    defs = ("<defs><radialGradient id='f'><stop offset='.29' stop-color='#fff' stop-opacity='0'/><stop offset='.33' stop-color='#fff'/>"
-            "<stop offset='.5' stop-color='#fff'/><stop offset='.7' stop-color='#fff' stop-opacity='0'/></radialGradient>"
-            "<mask id='m'><circle cx='50' cy='50' r='50' fill='url(#f)'/></mask></defs>")
-    return svg(100, 100, [defs, "<g mask='url(#m)'>"] + body + ['</g>'])
-
 layers = {'far': far, 'near': near, 'dust': dust}
 lines = ['/* stars:begin (สร้างด้วย tools/make-sky.py ห้ามแก้มือ) */', ':root {']
 for k, fn in layers.items():
     lines.append(f'  --stars-{k}-d: {fn(True)};')
     lines.append(f'  --stars-{k}-l: {fn(False)};')
-lines.append(f'  --bh-disk: {bh_disk()};')
 lines += ['}', '/* stars:end */']
 block = '\n'.join(lines)
 

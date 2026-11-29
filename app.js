@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.6.1';
+const APP_VERSION = '2.6.2';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1245,7 +1245,35 @@ function walletForCategory(cat, fallback) {
 }
 
 let sheetTimer = null, sheetOpenTimer = null, coverTimer = null, voidSparkTimer = null, ignorePopTimer = null;
-function pushSheetHistory() {
+const HAS_CW = typeof window.CloseWatcher === 'function';
+function disarmSheetClose(fromPop) {
+  if (S.closeWatcher) {
+    const w = S.closeWatcher;
+    S.closeWatcher = null;
+    try { w.destroy(); } catch (e) { /* ignore */ }
+  }
+  if (!fromPop && history.state && history.state.ttmSheet) {
+    S.ignorePop = true;
+    clearTimeout(ignorePopTimer);
+    ignorePopTimer = setTimeout(() => { S.ignorePop = false; }, 500);   // กันพลาดกรณี popstate ไม่ยิงจะได้ไม่ค้าง
+    history.back();
+  }
+}
+function armSheetClose() {
+  // Chrome 126+ / Android PWA: ใช้ CloseWatcher แทนการปลอม history.pushState
+  // เพื่อไม่ให้ Chrome เล่นแอนิเมชันปัดย้อนแท็บทับตอนกด/ปัดย้อนกลับมือถือ → หดกลับเข้าหลุมดำตรง ๆ เลย!
+  if (HAS_CW) {
+    if (S.closeWatcher) return;
+    try {
+      const w = new CloseWatcher();
+      w.addEventListener('close', () => {
+        if (S.closeWatcher === w) S.closeWatcher = null;
+        if (sheetOpen()) closeSheet({ burst: true, fromPop: true });
+      });
+      S.closeWatcher = w;
+      return;
+    } catch (e) { /* fallback ไปใช้ history ด้านล่าง */ }
+  }
   if (history.state && history.state.ttmSheet) return;
   try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ }
 }
@@ -1285,7 +1313,7 @@ function showSheet(opts) {
   document.body.style.overflow = 'hidden';
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
-  pushSheetHistory();
+  armSheetClose();
   // เปิดจากปุ่มหลุมดำ (Singularity Dive): วงหลุมดำ 128px ขยายกลืนจอด้วย GPU scale() แล้วหน้าจดค่อย ๆ เผยขึ้นมากลางความมืด (ไม่มี clip-path/mask)
   if (opts.grow && !reduceMotion() && s.animate) {
     const g = opts.grow, v = $('#bh-void');
@@ -1320,18 +1348,12 @@ function showSheet(opts) {
     sheetOpenTimer = setTimeout(() => s.classList.remove('opening'), 480);
   }
 }
-// ปิดแผ่นจด  opts.fromPop: ถูกเรียกจากปุ่มย้อนกลับของมือถือ (history ถอยไปแล้ว)
+// ปิดแผ่นจด  opts.fromPop: ถูกเรียกจากปุ่มย้อนกลับของมือถือ (CloseWatcher หรือ popstate)
 function closeSheet(opts) {
   opts = opts || {};
   const s = $('#sheet');
   if (s.hidden || s.classList.contains('closing') || S.closeWait) return;
-  // ปุ่มย้อนกลับของมือถือ: ตอนเปิดแผ่นจดเราใส่ประวัติไว้ 1 ขั้น ปิดด้วยวิธีอื่นต้องถอยประวัติคืนด้วย
-  if (!opts.fromPop && history.state && history.state.ttmSheet) {
-    S.ignorePop = true;
-    clearTimeout(ignorePopTimer);
-    ignorePopTimer = setTimeout(() => { S.ignorePop = false; }, 500);   // กันพลาดกรณี popstate ไม่ยิงจะได้ไม่ค้าง
-    history.back();
-  }
+  disarmSheetClose(opts.fromPop);
   clearTimeout(sheetOpenTimer);
   const covered = document.body.classList.contains('sheet-covered');
   setCover(false);
@@ -2363,7 +2385,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '.') keyPress('.');
   else if (e.key === 'Backspace') keyPress('del');
   else if (e.key === 'Enter') submitEntry();
-  else if (e.key === 'Escape') closeSheet({ burst: true });
+  else if (e.key === 'Escape' && !S.closeWatcher) closeSheet({ burst: true });
 });
 $('#main').addEventListener('focusout', () => {
   setTimeout(() => { if (S.deferRender && !isEditingMain()) render({ bg: true }); }, 0);
@@ -2512,8 +2534,8 @@ function spitTabs() {
 function openWithBurst() {
   if (bursting || sheetOpen()) return;
   const fab = $('#btn-add');
-  // ต้อง pushState ทันทีใน click gesture (ก่อน afterPaint) ไม่งั้น Chrome Android จะข้ามประวัติแล้วเด้งออกจาก PWA ตอนกดย้อนกลับ
-  pushSheetHistory();
+  // ต้องลงทะเบียน CloseWatcher (หรือ history fallback) ทันทีใน click gesture (ก่อน afterPaint)
+  armSheetClose();
   if (reduceMotion() || !document.body.animate) { openEntry(null); return; }
   bursting = true;
   const r = fab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;

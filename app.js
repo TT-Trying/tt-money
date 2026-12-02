@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.7.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -57,6 +57,7 @@ const S = {
   tabPrev: -1,
   sheetFx: null,
   hideBal: !!LS.get('ttm_hide', false),
+  bhWarp: !!LS.get('ttm_bh_warp', false),
   typeFilter: 'all',
   openWallets: new Set(),  // กระเป๋าที่กางอยู่ (คงไว้หลังรีเฟรช)
   drafts: {}               // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
@@ -539,7 +540,7 @@ function dataSig() {
 }
 function viewSig(cur) {
   const now = new Date();   // คำทัก/วันที่/ระดับน้ำทะเล/แสงแดดเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
-  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) + ':' + now.getHours() : '', cur === 'list' ? S.typeFilter + ':' + now.getHours() : ''].join('|');
+  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) + ':' + now.getHours() : '', cur === 'list' ? S.typeFilter + ':' + now.getHours() : '', cur === 'wallets' ? (S.bhWarp ? 'w1' : 'w0') : ''].join('|');
 }
 function render(opts) {
   opts = opts || {};
@@ -1571,13 +1572,32 @@ function renderWallets() {
       h('span', { class: 'chev', 'aria-hidden': 'true' }, uiIcon('chevR', 15))),
     h('div', { class: 'gd-body stack' }, addName, addType, addBtn));
 
+  const warpSw = h('button', {
+    type: 'button', class: 'g-sw', role: 'switch',
+    'aria-checked': String(!!S.bhWarp), 'aria-label': 'เปิด-ปิดเลนส์บิดพื้นหลังรอบหลุมดำ',
+    onclick: () => {
+      buzz(6);
+      S.bhWarp = !S.bhWarp;
+      LS.set('ttm_bh_warp', S.bhWarp);
+      syncBhWarp();
+      warpSw.setAttribute('aria-checked', String(S.bhWarp));
+      if (S.viewKey) S.viewKey.wallets = viewSig('wallets');
+      toast(S.bhWarp ? 'เปิดเลนส์บิดพื้นหลังแล้ว · ลองเลื่อนจอดูเลย' : 'ปิดเลนส์บิดพื้นหลังแล้ว (โหมดลื่นปกติ)');
+    }
+  });
+  const warpCard = h('div', { class: 'grav-toggle' },
+    h('div', { class: 'gt-info' },
+      h('div', { class: 'gt-head' }, 'บิดพื้นหลังรอบหลุมดำ', h('span', { class: 'gt-tag' }, 'ทดลอง')),
+      h('div', { class: 'gt-sub' }, 'ดึงภาพและตัวเลขข้างหลังให้โค้งตามแรงโน้มถ่วงจริง (อาจหน่วงตอนปัดเร็ว)')),
+    warpSw);
+
   const els = [
     h('header', { class: 'v-head' },
       h('div', { class: 'eyebrow' }, `สนามแรงโน้มถ่วง · ${ws.length} กระเป๋า`),
       h('h1', { class: 'v-title' }, 'กระเป๋า')),
     gravWellCard(ws, allTotal, savings),
     h('section', { class: 'grav-list' }, cards),
-    h('section', { class: 'grav-tools' }, startDrawer, addDrawer),
+    h('section', { class: 'grav-tools' }, startDrawer, addDrawer, warpCard),
     h('section', { class: 'grav-foot' },
       S.installEvt ? h('button', { class: 'btn', type: 'button', onclick: async () => { S.installEvt.prompt(); S.installEvt = null; render(); } }, 'ติดตั้งเป็นแอพบนหน้าจอ') : null,
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { S.view = 'setup'; render(); } }, 'ตั้งค่าการเชื่อมต่อ'),
@@ -3003,6 +3023,62 @@ if ($('#btn-eye')) {
   });
 }
 syncEyeBtn();
+// เลนส์บิดพิกเซลพื้นหลังจริงรอบปุ่มหลุมดำ (Experimental): สร้าง displacement map 132×132 ด้วย canvas ครั้งเดียวเมื่อผู้ใช้เปิดสวิตช์
+// ถ้าปิดอยู่ (ค่าเริ่มต้น) จะไม่สร้าง SVG filter และไม่กินการ์ดจอเพิ่มเลย
+function ensureBhLens() {
+  if ($('#bh-lens-svg')) return;
+  const N = 132, half = (N - 1) / 2;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const ctx = cv.getContext && cv.getContext('2d');
+  if (!ctx) return;
+  const img = ctx.createImageData(N, N);
+  const d = img.data;
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const dx = (x - half) / half, dy = (y - half) / half;
+      const r = Math.hypot(dx, dy);
+      let ux = 0, uy = 0;
+      if (r > 0.001 && r < 1) {
+        const nx = dx / r, ny = dy / r;
+        // ขอบนอก r=1 เป็น 0 สนิท (ไร้รอยต่อ) แรงสุดแถวขอบโฟตอน r≈0.32..0.55 + บิดวนตามการหมุนของหลุมดำ
+        const env = Math.pow(1 - r, 1.65) * sm(0.08, 0.26, r);
+        const rad = -0.92 * env;
+        const swirl = 0.42 * env * (1 - 0.3 * r);
+        ux = Math.max(-0.5, Math.min(0.5, nx * rad - ny * swirl));
+        uy = Math.max(-0.5, Math.min(0.5, ny * rad + nx * swirl));
+      }
+      const i = (y * N + x) * 4;
+      d[i] = Math.max(0, Math.min(255, Math.round(128 + ux * 254)));
+      d[i + 1] = Math.max(0, Math.min(255, Math.round(128 + uy * 254)));
+      d[i + 2] = 128;
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  };
+  const svg = el('svg', { id: 'bh-lens-svg', 'aria-hidden': 'true', style: 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none' });
+  const flt = el('filter', { id: 'bh-lens', x: '0%', y: '0%', width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' });
+  flt.append(
+    el('feImage', { x: '0', y: '0', width: String(N), height: String(N), preserveAspectRatio: 'none', result: 'map', href: cv.toDataURL('image/png') }),
+    el('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: '44', xChannelSelector: 'R', yChannelSelector: 'G' })
+  );
+  const defs = el('defs', {});
+  defs.append(flt);
+  svg.append(defs);
+  document.body.append(svg);
+}
+function syncBhWarp() {
+  if (S.bhWarp) ensureBhLens();
+  document.body.classList.toggle('bh-warp-on', !!S.bhWarp);
+}
+syncBhWarp();
 $('#btn-refresh').addEventListener('click', () => syncNow(false));
 window.addEventListener('online', () => { updateSync(); syncNow(true); });
 window.addEventListener('offline', updateSync);

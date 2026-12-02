@@ -880,6 +880,36 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .gd-v { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .grav-drawer[open] summary .chev { transform: rotate(90deg); }
 .gd-body { padding: 12px 14px 14px; border-top: 1px dashed var(--grav-line); background: var(--grav-body); }
+/* แถวสวิตช์ทดลองในหน้ากระเป๋า (เปิด-ปิดเลนส์บิดพิกเซลรอบหลุมดำเทียบความลื่นได้ทันทีบนเครื่องจริง) */
+.grav-toggle {
+  display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 16px;
+  background: var(--grav-card-bg); border: 1px solid var(--grav-line); box-shadow: var(--shadow-xs);
+}
+.gt-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.gt-head { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text); }
+.gt-tag {
+  font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--grav-gold) 18%, transparent);
+  color: var(--grav-gold); border: 1px solid color-mix(in srgb, var(--grav-gold) 36%, transparent);
+}
+.gt-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.g-sw {
+  position: relative; flex: none; width: 46px; height: 28px; padding: 0; border-radius: 999px;
+  border: 1px solid var(--grav-line); background: var(--ink-soft); cursor: pointer;
+}
+.g-sw::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, .28);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .g-sw::after { transition: transform .22s var(--e-pop); }
+}
+.g-sw[aria-checked="true"] {
+  background: linear-gradient(135deg, #FF9E44, #E86A28);
+  border-color: color-mix(in srgb, #FFE2A8 60%, transparent);
+}
+.g-sw[aria-checked="true"]::after { transform: translate3d(18px, 0, 0); background: #FFFDF7; }
+.g-sw:active { transform: scale(.94); }
 .grav-foot { display: grid; gap: 10px; padding-top: 2px; }
 .grav-foot .btn.ghost { background: var(--grav-card-bg); border-color: var(--grav-line); }
 .grav-foot .hint { text-align: center; }
@@ -959,7 +989,22 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   background: transparent;   /* หลุมดำล้วน ๆ ไม่มีวงพื้นหลังครอบ (พื้นที่กดยังเท่าเดิม) */
   color: #FFF;
 }
-.fab .bhole { font-size: 86px; inset: -12px; }   /* ไม่มีวงพื้นหลังแล้ว: วาดหลุมดำให้เด่นชัดข้างบาร์เมนู */
+/* เลนส์บิดพิกเซลพื้นหลังจริงรอบปุ่มหลุมดำ (โหมดทดลอง: ปิดเป็นค่าเริ่มต้นเพื่อประหยัดการ์ดจอ Mali-G57) */
+.fab .bh-warp {
+  display: none; position: absolute; left: 50%; top: 50%; width: 132px; height: 132px;
+  translate: -50% -50%; border-radius: 50%; pointer-events: none; z-index: 0;
+}
+body.bh-warp-on .fab .bh-warp {
+  display: block;
+  backdrop-filter: url(#bh-lens);
+  -webkit-backdrop-filter: url(#bh-lens);
+}
+body.sheet-anim .fab .bh-warp,
+body.sheet-open .fab .bh-warp { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  body.bh-warp-on .fab .bh-warp { display: none; }
+}
+.fab .bhole { font-size: 86px; inset: -12px; z-index: 1; }   /* ไม่มีวงพื้นหลังแล้ว: วาดหลุมดำให้เด่นชัดข้างบาร์เมนู */
 .fab .sr { position: absolute; }
 /* หลุมดำ Gargantua (แบบ Interstellar) ใช้ทั้งปุ่มจดและท้องฟ้าหน้ากระเป๋า ขนาดตาม font-size (หน่วย em)
    ประกอบด้วย: ออร่าส้ม-ม่วงอวกาศ + พลาสมาดัดโค้งตามแรงโน้มถ่วง (bh-lensing หมุนทวนเข็ม) + จานมวลสาร Doppler (ซ้ายขาวทองจัด ขวาส้มแดง)

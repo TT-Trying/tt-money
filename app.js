@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.7.1';
+const APP_VERSION = '2.7.2';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -662,8 +662,16 @@ function renderHome() {
     }
   }, h('span', { class: 'm-star', 'aria-hidden': 'true' }, '✦'), `${greeting(now)} · ${moonText(now)}`);
 
+  const onHeadClick = (e) => {
+    if (e.target.closest('.moon-chip')) return;
+    const moon = $('.o-home .moon');
+    if (!moon) return;
+    const r = moon.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (dx * dx + dy * dy <= 48 * 48) moonToSun();
+  };
   const els = [
-    h('header', { class: 'v-head' },
+    h('header', { class: 'v-head', onclick: onHeadClick },
       moonBtn,
       h('h1', { class: 'v-title' }, `${TH_DAYS_FULL[now.getDay()]} ${now.getDate()} ${TH_MONTHS[now.getMonth()]}`)),
   ];
@@ -807,49 +815,159 @@ function dailyBudget(ws, avail) {
   return { perDay, left, spent, daysLeft, frac: perDay > 0 ? Math.max(0, Math.min(1, left / perDay)) : 0 };
 }
 
-// การ์ดหลัก: วงแหวนงบวันนี้ + เส้นเย็บสมุดฝากสีทอง + ยอดรวมด้านล่าง
+// การ์ดหลัก: โฟกัสตัวเลขงบวันนี้ + แถบวัดแสงสุริยะแบบเรียบโปร่ง + ดวงอาทิตย์มีชีวิต + ยอดรวมด้านล่าง
 function todayCard(ws, total, savings) {
   const avail = round2(total - savings);
   const d = dailyBudget(ws, avail);
   const state = d.empty || d.left < 0 ? 'over' : d.frac <= 0.2 ? 'near' : 'ok';
-  const R = 52, C = +(2 * Math.PI * R).toFixed(2);
-  const ring = h('div', { class: 'ring', 'aria-hidden': 'true' });
-  ring.innerHTML = `<svg viewBox="0 0 128 128" width="128" height="128"><circle class="ring-dial" cx="64" cy="64" r="41"/><circle class="ring-track" cx="64" cy="64" r="${R}"/>` +
-    `<circle class="ring-fill" cx="64" cy="64" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-ring="today" data-f="${d.empty ? 0 : d.frac}" data-c="${C}"/></svg>`;
-  ring.append(h('div', { class: 'ring-mid' },
-    h('b', { class: 'num' }, d.empty ? '0%' : Math.round(d.frac * 100) + '%'), h('span', null, 'เหลือ')));
+  const pct = d.empty ? 0 : Math.round(d.frac * 100);
   let main;
-  if (d.empty) main = [h('div', { class: 't-lbl' }, 'เงินที่ใช้ได้หมดแล้ว'), h('div', { class: 't-sub' }, 'ลองโอนจากเงินเก็บ หรือรอรายรับเข้า')];
-  else main = [
-    h('div', { class: 't-lbl' }, d.left >= 0 ? 'วันนี้ใช้ได้อีก' : 'วันนี้ใช้เกินงบ'),
-    h('div', { class: 't-amt num bal' }, h('small', null, '฿'), d.left >= 0 ? tw('dleft', d.left, null, true) : tw('dover', Math.abs(d.left))),
-    h('div', { class: 't-sub num' }, 'จ่ายแล้ว ', h('span', { class: 'bal' }, money(d.spent)), ' · งบวันละ ', h('span', { class: 'bal' }, money(d.perDay))),
-    h('div', { class: 't-chip' }, `อีก ${d.daysLeft} วันจะสิ้นเดือน`)];
+  if (d.empty) {
+    main = [
+      h('div', { class: 't-head' }, h('span', { class: 't-lbl' }, 'เงินที่ใช้ได้หมดแล้ว'), h('span', { class: 't-days' }, `อีก ${d.daysLeft} วัน`)),
+      h('div', { class: 't-sub' }, 'ลองโอนจากเงินเก็บ หรือรอรายรับเข้า')
+    ];
+  } else {
+    main = [
+      h('div', { class: 't-head' },
+        h('span', { class: 't-lbl' }, d.left >= 0 ? 'วันนี้ใช้ได้อีก' : 'วันนี้ใช้เกินงบ'),
+        h('span', { class: 't-days' }, `อีก ${d.daysLeft} วันจะสิ้นเดือน`)),
+      h('div', { class: 't-amt num bal' }, h('small', null, '฿'), d.left >= 0 ? tw('dleft', d.left, null, true) : tw('dover', Math.abs(d.left))),
+      h('div', { class: 'h-gauge', 'aria-hidden': 'true' },
+        h('span', { class: 'h-bar' },
+          h('i', { class: 'h-bar-fill', 'data-bar': 'today', 'data-w': String(pct) }))),
+      h('div', { class: 'h-meta num' },
+        h('span', { class: 'h-pct' }, `เหลือ ${pct}%`),
+        h('span', { class: 'h-spent' }, 'จ่ายแล้ว ', h('span', { class: 'bal' }, money(d.spent)), ' / ', h('span', { class: 'bal' }, money(d.perDay))))
+    ];
+  }
   const onHeroClick = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const dx = e.clientX - (r.right - 36), dy = e.clientY - (r.top + 36);
     if (dx * dx + dy * dy <= 54 * 54) solarFlare(e.currentTarget);
   };
+  const o4 = h('i', { class: 'orb o4' }), o3 = h('i', { class: 'orb o3' });
+  const o2 = h('i', { class: 'orb o2' }), o1 = h('i', { class: 'orb o1' });
+  const rays = h('i', { class: 'sun-rays' }), plasma = h('i', { class: 'sun-plasma' }), gran = h('i', { class: 'sun-gran' });
+  orbitRefs = { o1, o2, o3, o4, rays, plasma, gran };
+  applyOrbitAngles();
   return h('section', { class: 'hero ' + state, 'data-flash': '', onclick: onHeroClick },
     h('div', { class: 'hero-orbits', 'aria-hidden': 'true' },
-      h('i', { class: 'orb o4' }), h('i', { class: 'orb o3' }), h('i', { class: 'orb o2' }), h('i', { class: 'orb o1' }),
+      o4, o3, o2, o1,
       h('span', { class: 'hero-sun' },
         h('i', { class: 'sun-aura' }),
-        h('i', { class: 'sun-rays' }),
-        h('i', { class: 'sun-plasma' }),
-        h('span', { class: 'sun-core' }, h('i', { class: 'sun-gran' })))),
-    h('div', { class: 'hero-top' }, ring, h('div', { class: 'hero-txt' }, main)),
+        rays, plasma,
+        h('span', { class: 'sun-core' }, gran))),
+    h('div', { class: 'hero-top' }, main),
     h('div', { class: 'perf', 'aria-hidden': 'true' }),
     h('div', { class: 'hero-foot' },
       h('div', null, h('span', null, 'ยอดรวม'), h('b', { class: 'num bal' }, tw('total', total))),
       h('div', null, h('span', null, 'ใช้ได้'), h('b', { class: 'num bal' }, tw('avail', avail))),
       h('div', null, h('span', null, 'เงินเก็บ'), h('b', { class: 'num bal' }, tw('sav', savings)))));
 }
-// แตะดวงอาทิตย์ในการ์ดหลัก: เปลวสุริยะปะทุ + สะเก็ดลมสุริยะพุ่งกระจาย (GPU transform/opacity ล้วน ลบเองหลังจบ)
-function solarFlare(hero) {
+// ดาว 4 วงโคจร + ดวงอาทิตย์ 3 ชั้น หมุนไปข้างหน้าทิศทางเดียวตลอดทั้งตอนเลื่อนลงและเลื่อนขึ้น (สะสม |ΔscrollY|, นิ่ง = 0 แบต)
+// พร้อมให้รัศมีแสงอาทิตย์บนดวงจันทร์ (.moon-reflex) หายใจสะท้อนรับจังหวะการหมุนของดวงอาทิตย์
+let orbitDist = 0, orbitRefs = null;
+const moonReflexEl = () => $('.o-home .moon-reflex');
+function applyOrbitAngles() {
+  if (!orbitRefs || reduceMotion()) return;
+  const d = orbitDist;
+  orbitRefs.o1.style.rotate = (d * 0.34).toFixed(2) + 'deg';
+  orbitRefs.o2.style.rotate = (d * 0.22).toFixed(2) + 'deg';
+  orbitRefs.o3.style.rotate = (d * 0.14).toFixed(2) + 'deg';
+  orbitRefs.o4.style.rotate = (d * 0.08).toFixed(2) + 'deg';
+  orbitRefs.rays.style.rotate = (d * 0.17).toFixed(2) + 'deg';
+  orbitRefs.plasma.style.rotate = (-d * 0.26).toFixed(2) + 'deg';
+  orbitRefs.gran.style.rotate = (d * 0.21).toFixed(2) + 'deg';
+  const mr = moonReflexEl();
+  if (mr) {
+    const w = 0.5 - 0.5 * Math.cos(d * 0.022);
+    mr.style.opacity = (0.28 + 0.54 * w).toFixed(2);
+    mr.style.scale = (0.94 + 0.18 * w).toFixed(3);
+  }
+}
+// รัศมีสะท้อนแสงที่ดวงจันทร์ (Moon Reflex): ตัวดวงจันทร์พองรับแสง + วงรัศมีทอง-เงินสว่างวาบ
+function moonReflex() {
+  if (reduceMotion()) return;
+  const moon = $('.o-home .moon'), mr = moonReflexEl();
+  if (moon && moon.animate) {
+    moon.animate([
+      { transform: 'scale(1)' },
+      { transform: 'scale(1.14)', offset: 0.32 },
+      { transform: 'scale(.97)', offset: 0.72 },
+      { transform: 'scale(1)' }
+    ], { duration: 640, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
+  if (mr && mr.animate) {
+    mr.animate([
+      { transform: 'scale(1)', opacity: .38 },
+      { transform: 'scale(1.56)', opacity: 1, offset: 0.30 },
+      { transform: 'scale(1)', opacity: .34 }
+    ], { duration: 720, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
+}
+// ลำแสงสะท้อนเชื่อมระหว่างดวงอาทิตย์ในการ์ด ↔ ดวงจันทร์บนท้องฟ้า (GPU transform/opacity ล้วน ลบเองหลังจบ)
+function sunMoonLink(dir) {
+  if (reduceMotion() || !document.body.animate) return;
+  const sunCore = $('#v-home .hero-sun .sun-core'), moon = $('.o-home .moon');
+  if (!sunCore || !moon) return;
+  const sr = sunCore.getBoundingClientRect(), mr = moon.getBoundingClientRect();
+  if (sr.width === 0 || mr.width === 0 || mr.bottom < -30 || sr.top > window.innerHeight) return;
+  const sx = sr.left + sr.width / 2, sy = sr.top + sr.height / 2;
+  const mx = mr.left + mr.width / 2, my = mr.top + mr.height / 2;
+  const up = dir === 'up';
+  const x1 = up ? sx : mx, y1 = up ? sy : my;
+  const x2 = up ? mx : sx, y2 = up ? my : sy;
+  const dx = x2 - x1, dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 24) return;
+  const deg = Math.atan2(dy, dx) * 180 / Math.PI - 90;
+  const beam = h('i', { class: 'sm-beam' + (up ? '' : ' down'), 'aria-hidden': 'true',
+    style: `left:${(x1 - 1.75).toFixed(1)}px;top:${y1.toFixed(1)}px;height:${dist.toFixed(1)}px` });
+  document.body.append(beam);
+  const ba = beam.animate([
+    { transform: `rotate(${deg.toFixed(1)}deg) scaleY(.05)`, opacity: 0 },
+    { transform: `rotate(${deg.toFixed(1)}deg) scaleY(1)`, opacity: 1, offset: 0.24 },
+    { transform: `rotate(${deg.toFixed(1)}deg) scaleY(1)`, opacity: .82, offset: 0.56 },
+    { transform: `rotate(${deg.toFixed(1)}deg) scaleY(1)`, opacity: 0 }
+  ], { duration: 760, easing: 'ease-out' });
+  ba.onfinish = ba.oncancel = () => beam.remove();
+  // ละอองแสง 3 จุดวิ่งส่งสัญญาณจากต้นทางไปปลายทาง
+  for (let i = 0; i < 3; i++) {
+    const m = h('i', { class: 'sm-mote', 'aria-hidden': 'true', style: `left:${x1.toFixed(1)}px;top:${y1.toFixed(1)}px` });
+    document.body.append(m);
+    const ma = m.animate([
+      { transform: 'translate3d(0, 0, 0) scale(.4)', opacity: 0 },
+      { transform: `translate3d(${(dx * 0.45).toFixed(1)}px, ${(dy * 0.45).toFixed(1)}px, 0) scale(1.25)`, opacity: 1, offset: 0.42 },
+      { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(.3)`, opacity: 0 }
+    ], { duration: 540 + i * 55, delay: i * 48, easing: 'ease-out' });
+    ma.onfinish = ma.oncancel = () => m.remove();
+  }
+  setTimeout(() => {
+    const ring = h('i', { class: 'sm-ring', 'aria-hidden': 'true', style: `left:${x2.toFixed(1)}px;top:${y2.toFixed(1)}px` });
+    document.body.append(ring);
+    const ra = ring.animate([
+      { transform: 'scale(.38)', opacity: 0 },
+      { transform: 'scale(.88)', opacity: .95, offset: 0.28 },
+      { transform: 'scale(1.48)', opacity: 0 }
+    ], { duration: 600, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    ra.onfinish = ra.oncancel = () => ring.remove();
+    if (up) moonReflex();
+    else { const hero = $('#v-home .hero'); if (hero) solarFlare(hero, true); }
+  }, 160);
+}
+function moonToSun() {
+  if (reduceMotion()) return;
+  buzz(6);
+  moonReflex();
+  sunMoonLink('down');
+}
+// แตะดวงอาทิตย์ในการ์ดหลัก: เปลวสุริยะปะทุ + สะเก็ดลมสุริยะพุ่งกระจาย + ส่งลำแสงขึ้นไปจุดรัศมีดวงจันทร์
+function solarFlare(hero, fromMoon) {
   if (reduceMotion() || !hero) return;
   const sun = hero.querySelector('.hero-sun');
   if (!sun) return;
+  if (!fromMoon) buzz(6);
   const aura = sun.querySelector('.sun-aura'), rays = sun.querySelector('.sun-rays');
   const plasma = sun.querySelector('.sun-plasma'), core = sun.querySelector('.sun-core');
   if (aura && aura.animate) aura.animate([
@@ -881,6 +999,7 @@ function solarFlare(hero) {
     ], { duration: 640 + k * 35, easing: 'cubic-bezier(.16, 1, .3, 1)' });
     anim.onfinish = anim.oncancel = () => sp.remove();
   }
+  if (!fromMoon) sunMoonLink('up');
 }
 
 // กระเป๋าเป็นบัตรเลื่อนแนวนอน สีตามประเภท
@@ -895,15 +1014,15 @@ function walletRail(ws, total) {
   const cards = ws.map((w) => {
     const lk = walletLook(w);
     const bal = Number(w.balance || 0);
-    const pct = posSum > 0 && bal > 0 ? Math.round((bal / posSum) * 100) : null;
-    return h('button', { type: 'button', class: 'wcard', style: `--wh:${lk.h}`, 'data-flash': '',
+    const pct = posSum > 0 && bal > 0 ? Math.round((bal / posSum) * 100) : 0;
+    return h('button', { type: 'button', class: 'wcard', style: `--wh:${lk.h};--wp:${Math.min(100, Math.max(pct, bal > 0 ? 4 : 0))}%`, 'data-flash': '',
       onclick: () => { S.openWallets.add(w.name); S.flipWallet = w.name; go('wallets'); } },
-      h('span', { class: 'foil', 'aria-hidden': 'true' }),
       h('span', { class: 'wc-head' },
-        h('span', { class: 'wc-top' }, svgIcon(lk.ico, 15), h('span', null, lk.lbl)),
-        pct !== null && pct > 0 ? h('span', { class: 'wc-pct num' }, pct + '%') : null),
+        h('span', { class: 'wc-ico', 'aria-hidden': 'true' }, svgIcon(lk.ico, 14)),
+        pct > 0 ? h('span', { class: 'wc-pct num' }, pct + '%') : null),
       h('span', { class: 'wc-name' }, w.name),
-      tw('w:' + w.name, bal, 'wc-bal num bal' + (bal < 0 ? ' neg' : '')));
+      tw('w:' + w.name, bal, 'wc-bal num bal' + (bal < 0 ? ' neg' : '')),
+      h('span', { class: 'wc-bar', 'aria-hidden': 'true' }, h('i', null)));
   });
   return h('section', null,
     h('div', { class: 'sec-head' }, h('h2', null, 'กระเป๋า'),
@@ -2750,9 +2869,57 @@ $('#sheet').addEventListener('focusout', () => {
   }, { passive: true });
 })();
 
-// เลื่อนลงแล้วซ่อนปุ่มจด / หัวแอพมีเงาเมื่อเลื่อน
+// เลื่อนลงแล้วซ่อนปุ่มจด / หัวแอพมีเงาเมื่อเลื่อน / หมุนดาวรอบดวงอาทิตย์ + หลุมดำไปข้างหน้าทิศทางเดียวตลอด (ทั้งเลื่อนลงและเลื่อนขึ้น)
 (function scrollChrome() {
-  let lastY = 0, ticking = false;
+  let lastY = window.scrollY, lastView = S.view, ticking = false, bhDist = 0;
+  const bh = {
+    ring: $('#btn-add .bh-ring'),
+    lens: $('#btn-add .bh-lensing'),
+    sw: [...document.querySelectorAll('#btn-add .bh-swirl')],
+    infA: $('#btn-add .bh-infall.a'),
+    infB: $('#btn-add .bh-infall.b'),
+    reflex: $('#tabs .dock-reflex'),
+    wRing: $('.o-wallets .bh-ring'),
+    wLens: $('.o-wallets .bh-lensing'),
+    wSw: [...document.querySelectorAll('.o-wallets .bh-swirl')]
+  };
+  const setInfall = (el, p, initB) => {
+    if (!el) return;
+    const rot = (130 * p).toFixed(1);
+    const sc = (1.28 + (0.34 - 1.28) * p).toFixed(3);
+    let op = initB ? 0.52 : 0;
+    if (!initB) {
+      if (p < 0.2) op = (p / 0.2) * 0.82;
+      else if (p <= 0.8) op = 0.82 + (0.68 - 0.82) * ((p - 0.2) / 0.6);
+      else op = 0.68 * (1 - (p - 0.8) / 0.2);
+    }
+    el.style.transform = `rotate(${rot}deg) scale(${sc})`;
+    el.style.opacity = op.toFixed(3);
+  };
+  const applyBhScroll = () => {
+    if (reduceMotion()) return;
+    const d = bhDist;
+    const rDeg = (d * 0.75).toFixed(2) + 'deg';        // 1 รอบ/480px ตามเข็ม
+    const lDeg = (-d * 0.338).toFixed(2) + 'deg';      // 1 รอบ/1066px ทวนเข็ม
+    const swTf = `rotate(${(-d * 0.5625).toFixed(2)}deg)`;   // จานมวลสาร 3D ไหลทางเดียวตลอด
+    if (bh.ring) bh.ring.style.rotate = rDeg;
+    if (bh.lens) bh.lens.style.rotate = lDeg;
+    for (const s of bh.sw) s.style.transform = swTf;
+    const pA = (d % 320) / 320, pB = ((d + 160) % 320) / 320;
+    setInfall(bh.infA, pA, false);
+    setInfall(bh.infB, pB, d === 0);
+    if (bh.reflex) {
+      const w = 0.5 - 0.5 * Math.cos(pA * Math.PI * 2);
+      bh.reflex.style.opacity = (0.44 + 0.50 * w).toFixed(2);
+      bh.reflex.style.scale = `${(0.96 + 0.20 * w).toFixed(3)} 1`;
+    }
+    if (S.view === 'wallets') {
+      if (bh.wRing) bh.wRing.style.rotate = rDeg;
+      if (bh.wLens) bh.wLens.style.rotate = lDeg;
+      for (const s of bh.wSw) s.style.transform = swTf;
+    }
+  };
+  applyBhScroll();
   window.addEventListener('scroll', () => {
     if (ticking) return;
     ticking = true;
@@ -2762,7 +2929,19 @@ $('#sheet').addEventListener('focusout', () => {
       if (y > lastY + 6 && y > 120) dock.classList.add('mini');
       else if (y < lastY - 6 || y < 40) dock.classList.remove('mini');
       $('.top').classList.toggle('scrolled', y > 4);
-      lastY = y; ticking = false;
+      if (S.view === lastView && !sheetOpen() && !reduceMotion()) {
+        const dy = Math.abs(y - lastY);
+        if (dy > 0) {
+          const step = Math.min(dy, 120);
+          bhDist += step;
+          applyBhScroll();
+          if (S.view === 'home' && (y < 680 || lastY < 680)) {
+            orbitDist += step;
+            applyOrbitAngles();
+          }
+        }
+      }
+      lastY = y; lastView = S.view; ticking = false;
     });
   }, { passive: true });
 })();

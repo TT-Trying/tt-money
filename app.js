@@ -2367,33 +2367,47 @@ const ICONS = {
   transfer: { h: 225, d: '<path d="M4.5 8.5h15l-3.5-3.5M19.5 15.5h-15L8 19"/>' },
   saving: { h: 150, d: '<ellipse cx="12" cy="6.5" rx="6.8" ry="2.5"/><path d="M5.2 6.5v5.2c0 1.4 3 2.5 6.8 2.5s6.8-1.1 6.8-2.5V6.5"/><path d="M5.2 11.7V17c0 1.4 3 2.5 6.8 2.5s6.8-1.1 6.8-2.5v-5.3"/>' },
   bank: { h: 218, d: '<path d="M3.5 9.5 12 4.5l8.5 5"/><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 19.5h17"/>' },
+  shirt: { h: 25, d: '<path d="M8.5 4 4 6.5l1.8 4L8 9.6V20h8V9.6l2.2.9L20 6.5 15.5 4a3.5 3.5 0 0 1-7 0z"/>' },
+  beauty: { h: 320, d: '<path d="M10 4l1.6 4.4L16 10l-4.4 1.6L10 16l-1.6-4.4L4 10l4.4-1.6z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>' },
+  cart: { h: 120, d: '<path d="M3.5 4.5h2.2l2 10.5h10.2l1.8-7.5H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>' },
+  wifi: { h: 200, d: '<path d="M4 9.5a11.5 11.5 0 0 1 16 0M6.8 12.6a7.5 7.5 0 0 1 10.4 0M9.6 15.6a3.5 3.5 0 0 1 4.8 0"/><circle cx="12" cy="18.8" r=".9" fill="currentColor" stroke="none"/>' },
+  loan: { h: 30, d: '<circle cx="15" cy="7.5" r="3"/><path d="M3.5 14.5h3l3.2-1.2a2 2 0 0 1 1.6.1l3.2 1.6a1.3 1.3 0 0 1-1 2.4l-3-.8"/><path d="M6.5 14.5V20M6.5 19h5.8a3 3 0 0 0 1.6-.5l5.6-3.8a1.4 1.4 0 0 0-1.6-2.3l-3 1.8"/>' },
+  fee: { h: 50, d: '<path d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>' },
   more: { h: 220, d: '<circle cx="6.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12" r="1.3" fill="currentColor" stroke="none"/>' },
   plus: { h: 220, d: '<path d="M12 5.5v13M5.5 12h13"/>' }
 };
+// ชื่อหมวด/ชื่อปุ่มจดเร็ว → ไอคอน (ข้อแรกที่ตรงชนะ เรียงจากเจาะจงไปกว้าง) รองรับทั้งไทย อังกฤษ และชื่อร้านที่ใช้บ่อย
+// ไม่ตรงข้อไหนเลย = แสดงตัวอักษรตัวแรกแทน  เพิ่มหมวดใหม่ให้เพิ่มคำตรงนี้
 const CAT_ICON_RULES = [
-  [/ชาบู|หมูกระทะ|ปิ้งย่าง|บุฟเฟ่ต์/i, 'food'],
-  [/กาแฟ|coffee|cafe|คาเฟ่|ลาเต้|อเมริกาโน่/i, 'coffee'],
-  [/ชานม|ชาไข่มุก|ชาเย็น|เครื่องดื่ม|น้ำปั่น|drink|^ชา/i, 'drink'],
-  [/อาหาร|ข้าว|กิน|ก๋วยเตี๋ยว|food|ขนม|ของกิน|มื้อ/i, 'food'],
-  [/เดินทาง|grab|bolt|วิน|รถ|bts|mrt|แท็กซี่|taxi|น้ำมัน|ทางด่วน/i, 'car'],
-  [/ห้อง|เช่า|หอพัก|บ้าน|rent/i, 'home'],
-  [/มือถือ|โทรศัพท์|ค่าโทร|ซิม|เน็ต|internet|wifi/i, 'phone'],
-  [/ค่าไฟ|ไฟฟ้า|ค่าน้ำ|ประปา|บิล|bill/i, 'bill'],
-  [/subscri|spotify|netflix|youtube|icloud|สมาชิก|premium/i, 'sub'],
-  [/เกม|game|steam/i, 'game'],
-  [/หูฟัง|gadget|อุปกรณ์|ไอที|\bit\b|คอม|มือถือใหม่/i, 'gadget'],
-  [/ช้อป|shop|ของใช้|เสื้อ|ผ้า|lazada|shopee|ของแต่ง/i, 'shop'],
-  [/เรียน|หนังสือ|ค่าเทอม|การศึกษา|study|ติว/i, 'study'],
-  [/ยา|หมอ|โรงพยาบาล|สุขภาพ|health|คลินิก|ฟิตเนส/i, 'health'],
-  [/ของขวัญ|gift|ทำบุญ|บริจาค|ให้เพื่อน/i, 'gift'],
-  [/เที่ยว|travel|ตั๋ว|หนัง|บันเทิง|คอนเสิร์ต/i, 'fun'],
+  [/ชาบู|หมูกระทะ|ปิ้งย่าง|บุฟเฟ่ต์|buffet/i, 'food'],
+  [/กาแฟ|coffee|cafe|คาเฟ่|ลาเต้|อเมริกาโน่|starbucks|สตาร์บัค|amazon/i, 'coffee'],
+  [/ชานม|ชาไข่มุก|ชาเย็น|เครื่องดื่ม|น้ำปั่น|drink|^ชา|^น้ำ|น้ำเปล่า|น้ำดื่ม|น้ำอัดลม|โค้ก|coke|เบียร์|beer/i, 'drink'],
+  [/lotus|โลตัส|makro|แม็คโคร|แมคโคร|big ?c|บิ๊กซี|tops|ท็อปส์|7-?11|เซเว่น|family ?mart|แฟมิลี่มาร์ท|cj ?more|lawson|ลอว์สัน|ซุปเปอร์|super ?market|grocer|ของสด|ตลาด|betagro|เบทาโกร|villa|วิลล่า|gourmet/i, 'cart'],
+  [/อาหาร|ข้าว|กิน|ก๋วยเตี๋ยว|food|ขนม|ของกิน|มื้อ|ลูกชิ้น|หมู|ไก่|ส้มตำ|meal|snack|restaurant|ร้านอาหาร|delivery|เดลิเวอรี|grab ?food|line ?man|lineman|food ?panda/i, 'food'],
+  [/เดินทาง|transport|travel ?fare|grab|bolt|วิน|รถ|bts|mrt|bus|train|แท็กซี่|taxi|น้ำมัน|fuel|gas|petrol|ทางด่วน|toll|จอดรถ|parking|ค่าตั๋วรถ/i, 'car'],
+  [/ห้อง|เช่า|หอพัก|บ้าน|rent|condo|คอนโด/i, 'home'],
+  [/3bb|fiber|ไฟเบอร์|เน็ตบ้าน|internet|wifi|ไวไฟ|เราเตอร์|router|broadband/i, 'wifi'],
+  [/มือถือ|โทรศัพท์|ค่าโทร|ซิม|sim|เน็ต|ais|dtac|true ?move|ทรูมูฟ|mobile|phone/i, 'phone'],
+  [/ค่าไฟ|ไฟฟ้า|ค่าน้ำ|ประปา|บิล|bill|utilit|electric|water/i, 'bill'],
+  [/subscri|spotify|netflix|youtube|icloud|สมาชิก|premium|disney|chatgpt|claude/i, 'sub'],
+  [/เกม|game|steam|playstation|nintendo|ps5|valorant|rov/i, 'game'],
+  [/หูฟัง|gadget|อุปกรณ์|ไอที|\bit\b|คอม|มือถือใหม่|electronic|อิเล็กทรอนิกส์/i, 'gadget'],
+  [/เสื้อผ้า|เสื้อ|กางเกง|กระโปรง|รองเท้า|clothing|clothes|fashion|shoes|uniqlo|ยูนิโคล่/i, 'shirt'],
+  [/beauty|ความงาม|เครื่องสำอาง|cosmetic|สกินแคร์|skin ?care|makeup|เมคอัพ|ตัดผม|ทำผม|ร้านผม|ทำเล็บ|nail|สปา|spa|salon|ซาลอน|watsons|วัตสัน|eve ?and ?boy|อีฟแอนด์บอย/i, 'beauty'],
+  [/ช้อป|shop|ของใช้|ผ้า|lazada|shopee|ของแต่ง|mall|มอลล์|ห้าง|central|เซ็นทรัล|emporium|siam|สยาม|robinson|โรบินสัน|ikea|อิเกีย/i, 'shop'],
+  [/เรียน|หนังสือ|ค่าเทอม|การศึกษา|study|ติว|education|school|course|tuition|university|มหาลัย/i, 'study'],
+  [/ยา|หมอ|โรงพยาบาล|สุขภาพ|health|คลินิก|ฟิตเนส|fitness|gym|ยิม|hospital|clinic|pharmacy|ฟันทำ|ทำฟัน|dental/i, 'health'],
+  [/ของขวัญ|gift|ทำบุญ|บริจาค|ให้เพื่อน|donat|charity/i, 'gift'],
+  [/เที่ยว|travel|trip|ตั๋ว|หนัง|บันเทิง|คอนเสิร์ต|entertain|movie|cinema|concert|ticket|major|sf ?cinema/i, 'fun'],
   [/แมว|หมา|สัตว์|pet/i, 'pet'],
-  [/เงินเดือน|salary|ที่บ้าน|ค่าขนม|พ่อ|แม่/i, 'salary'],
-  [/เสริม|ฟรีแลนซ์|freelance|ขาย|งาน|โบนัส/i, 'work'],
-  [/คืน|refund|ดอกเบี้ย|ปันผล|cashback/i, 'refund'],
+  [/ผ่อน|หนี้|ยืม|กู้|loan|debt|credit|บัตรเครดิต|installment|งวด/i, 'loan'],
+  [/ค่าธรรมเนียม|ธรรมเนียม|fee|ภาษี|tax|ค่าปรับ|ประกัน|insurance/i, 'fee'],
+  [/เงินเดือน|salary|ที่บ้าน|ค่าขนม|พ่อ|แม่|income|pocket/i, 'salary'],
+  [/เสริม|ฟรีแลนซ์|freelance|ขาย|งาน|โบนัส|bonus|side ?job|sell/i, 'work'],
+  [/คืน|refund|ดอกเบี้ย|ปันผล|cashback|interest|dividend/i, 'refund'],
   [/โอน|transfer/i, 'transfer'],
-  [/ออม|เก็บ|saving|ลงทุน/i, 'saving'],
-  [/^อื่น/i, 'more']
+  [/ออม|เก็บ|saving|ลงทุน|invest/i, 'saving'],
+  [/^อื่น|other|misc/i, 'more']
 ];
 function catIconKey(name) {
   for (const [re, key] of CAT_ICON_RULES) if (re.test(name || '')) return key;
@@ -2564,7 +2578,7 @@ function renderSheet() {
   const presets = (S.boot.presets || []).filter((p) => p.type === f.type);
   if (!f.editId && presets.length) {
     body.push(section('จดเร็ว', h('div', { class: 'chips scroll', role: 'group', 'aria-label': 'จดเร็ว' }, presets.map((p) => {
-      const pk = catIconKey(p.category);
+      const pk = catIconKey(p.label) || catIconKey(p.category);   // ดูชื่อปุ่มก่อน (เช่น "น้ำ" ในหมวดอาหาร = แก้วน้ำ)
       return h('button', {
         type: 'button', class: 'stamp', 'data-preset': p.label, onclick: () => {
           buzz(6);

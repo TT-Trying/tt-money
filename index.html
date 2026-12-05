@@ -25,6 +25,7 @@
     <div class="sky-obj o-home">
       <div class="o-const"></div>   <!-- กลุ่มดาวประจำเดือน: sky.js ใส่ให้ -->
       <!-- ดวงจันทร์ตามข้างขึ้นข้างแรมจริง: app.js (updateMoon) เปลี่ยนรูปส่วนสว่าง #moon-lit-d และมุมเอียง #moon-tilt -->
+      <i class="moon-reflex" aria-hidden="true"></i>
       <svg class="moon" viewBox="0 0 80 80" width="76" height="76">
         <defs>
           <radialGradient id="moon-glow"><stop offset=".3" style="stop-color:var(--moon-glow)"/><stop offset="1" style="stop-color:var(--moon-glow);stop-opacity:0"/></radialGradient>
@@ -62,11 +63,14 @@
           <circle r="9" fill="url(#pl1)"/><path d="M-19 0a19 5 0 0 0 38 0" stroke="#E9D2A6" stroke-width="2" stroke-opacity=".85"/></g></g>
       </svg>
     </div>
-    <div class="sky-obj o-wallets"><div class="bhole"><i class="bh-glow"></i><i class="bh-disk back"></i><i class="bh-ring"></i><i class="bh-core"></i><i class="bh-disk front"></i></div></div>
+    <div class="sky-obj o-wallets"><div class="bhole"><i class="bh-glow"></i><i class="bh-lensing"></i><i class="bh-disk back"><b class="bh-swirl"></b></i><i class="bh-ring"></i><i class="bh-core"></i><i class="bh-disk front"><b class="bh-swirl"></b></i></div></div>
   </div>
   <header class="top">
     <h1 class="brand">TT Money</h1>
     <span id="sync" class="sync" role="status" aria-live="polite"></span>
+    <button id="btn-eye" class="icon-btn" type="button" aria-label="ซ่อนยอดเงิน" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+    </button>
     <button id="btn-refresh" class="icon-btn" type="button" aria-label="รีเฟรช">
       <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
     </button>
@@ -85,27 +89,48 @@
 
   <div class="dock">
   <nav class="tabs" id="tabs" aria-label="เมนูหลัก" hidden>
+    <span class="dock-tide" aria-hidden="true">
+      <svg class="dt-w1" viewBox="0 0 540 44" preserveAspectRatio="none"><path d="M0 15Q45 5 90 15T180 15T270 15T360 15T450 15T540 15V44H0Z"/></svg>
+      <svg class="dt-w2" viewBox="0 0 540 44" preserveAspectRatio="none"><path class="dt-body" d="M0 20Q45 12 90 20T180 20T270 20T360 20T450 20T540 20V44H0Z"/><path class="dt-crest" d="M0 20Q45 12 90 20T180 20T270 20T360 20T450 20T540 20"/></svg>
+    </span>
+    <span class="dock-reflex" aria-hidden="true"></span>
     <span class="tab-ink" aria-hidden="true"><span class="tab-blob"></span></span>
     <button type="button" data-view="home" class="tab">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5 12 3.5l8.5 7V19a1.5 1.5 0 0 1-1.5 1.5h-4.5v-6h-5v6H5A1.5 1.5 0 0 1 3.5 19z"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path class="ic-fill" d="M5 10.2 12 4.5l7 5.7v8.4a1.9 1.9 0 0 1-1.9 1.9H6.9A1.9 1.9 0 0 1 5 18.6z"/>
+        <path d="M3.5 11 12 4l8.5 7M5.2 9.8V18.5a2 2 0 0 0 2 2h9.6a2 2 0 0 0 2-2V9.8"/>
+        <path class="ic-star" d="M12 10.7l.8 1.95 1.95.8-1.95.8L12 16.2l-.8-1.95-1.95-.8 1.95-.8z" fill="currentColor" stroke="none"/>
+      </svg>
       <span>ภาพรวม</span>
     </button>
     <button type="button" data-view="list" class="tab">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r=".8" fill="currentColor" stroke="none"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path class="ic-fill" d="M5.5 4.8A1.8 1.8 0 0 1 7.3 3h9.4a1.8 1.8 0 0 1 1.8 1.8v15.4l-2.1-1.3-2.2 1.3-2.2-1.3-2.2 1.3-2.2-1.3-2.1 1.3z"/>
+        <path d="M5.5 4.8A1.8 1.8 0 0 1 7.3 3h9.4a1.8 1.8 0 0 1 1.8 1.8v15.4l-2.1-1.3-2.2 1.3-2.2-1.3-2.2 1.3-2.2-1.3-2.1 1.3z"/>
+        <path d="M9 8.5h6M9 12.2h6M9 15.8h3.5"/>
+      </svg>
       <span>รายการ</span>
     </button>
     <button type="button" data-view="wallets" class="tab">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="13.5" rx="3"/><path d="M6 6.5V6a2.5 2.5 0 0 1 2.5-2.5H17M15.5 13.5h2.5"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect class="ic-fill" x="3" y="6.8" width="18" height="13.2" rx="3.2"/>
+        <path d="M5.5 6.8V5.6A2.1 2.1 0 0 1 7.6 3.5h8.6a1.8 1.8 0 0 1 1.8 1.8v1.5"/>
+        <rect x="3" y="6.8" width="18" height="13.2" rx="3.2"/>
+        <path d="M15.2 11.4H21v4h-5.8a2 2 0 1 1 0-4z"/>
+        <circle cx="15.4" cy="13.4" r=".95" fill="currentColor" stroke="none"/>
+      </svg>
       <span>กระเป๋า</span>
     </button>
   </nav>
   <button type="button" id="btn-add" class="fab" aria-label="จดรายการใหม่" hidden>
-    <!-- ปุ่มจด = หลุมดำล้วน ๆ (ไม่มีวงพื้นหลัง): หน้าตาแบบเดียวกับหลุมดำบนท้องฟ้าหน้ากระเป๋า (.bhole) -->
-    <span class="bh bhole" aria-hidden="true"><i class="bh-glow"></i><i class="bh-disk back"></i><i class="bh-ring"></i><i class="bh-core"></i><i class="bh-disk front"></i></span>
+    <!-- ปุ่มจด = หลุมดำ Gargantua ล้วน ๆ: เลนส์บิดพิกเซล (ทดลอง) + กระแสแสงดาวดูดวนตอนเลื่อนจอ + วงคลื่นแรงโน้มถ่วง reflex + จานมวลสาร 3D -->
+    <i class="bh-warp" aria-hidden="true"></i>
+    <span class="bh bhole" aria-hidden="true"><i class="bh-glow"></i><i class="bh-infall a"></i><i class="bh-infall b"></i><i class="bh-wave"></i><i class="bh-lensing"></i><i class="bh-disk back"><b class="bh-swirl"></b></i><i class="bh-ring"></i><i class="bh-core"></i><i class="bh-disk front"><b class="bh-swirl"></b></i></span>
     <span class="sr">จด</span>
   </button>
   </div>
 
+  <div id="bh-void" class="bh-void" hidden aria-hidden="true"></div>
   <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="จดรายการ" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 

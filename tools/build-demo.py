@@ -8,7 +8,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'demo.html')
 pre = os.path.join(root, 'tools', 'demo-prelude.js')
 css=open(root+'/style.css').read()
-js=open(root+'/sky.js').read()+'\n'+open(root+'/app.js').read()
+js=open(root+'/sky.js').read()+'\n'+open(root+'/days.js').read()+'\n'+open(root+'/app.js').read()
 html=open(root+'/index.html').read()
 # theme contract: guard all dark :root blocks (UI + sky) under data-theme
 dark_pat = re.compile(r'@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}', re.S)

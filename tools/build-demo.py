@@ -42,6 +42,7 @@ bar='''<div class="demo-bar"><div class="in">
   <div class="acts">
     <button type="button" id="demo-theme" aria-pressed="false">สลับโหมด สว่าง/มืด</button>
     <button type="button" id="demo-off" aria-pressed="false">จำลองเน็ตหลุด</button>
+    <button type="button" id="demo-season">ธีมแผ่นจด: ตามวันจริง</button>
     <button type="button" id="demo-reset">เริ่มใหม่</button>
     <button type="button" id="demo-hide">ซ่อนคำอธิบาย</button>
   </div>
@@ -62,6 +63,13 @@ document.getElementById('demo-off').addEventListener('click', (e) => {
   if (!window.DEMO.offline) syncNow(false);
 });
 document.getElementById('demo-reset').addEventListener('click', () => location.reload());
+(function initDemoSeason() {   // ลองธีมเทศกาลของแผ่นจดโดยไม่ต้องรอถึงวันจริง (days.js seasonNow อ่าน DEMO.season)
+  const list = [['', 'ตามวันจริง'], ['halloween', 'ฮาโลวีน'], ['christmas', 'คริสต์มาส'], ['newyear', 'ปีใหม่'], ['valentine', 'วาเลนไทน์'], ['cny', 'ตรุษจีน'],
+    ['songkran', 'สงกรานต์'], ['loykrathong', 'ลอยกระทง'], ['hot', 'หน้าร้อน'], ['rainy', 'หน้าฝน'], ['cool', 'หน้าหนาว'], ['none', 'ไม่มีธีม']];
+  let i = 0;
+  const btn = document.getElementById('demo-season');
+  btn.addEventListener('click', () => { i = (i + 1) % list.length; window.DEMO.season = list[i][0]; btn.textContent = 'ธีมแผ่นจด: ' + list[i][1]; });
+})();
 document.getElementById('demo-hide').addEventListener('click', () => document.querySelector('.demo-bar').remove());
 '''
 page=f'''<!doctype html>

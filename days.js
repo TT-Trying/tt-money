@@ -274,3 +274,101 @@ function dayFly(now) {
 }
 // ต้อนรับตอนเปิดแอพ: รอให้หน้าวาดเสร็จและดาวตกผ่านไปก่อน
 function dayFlyWelcome() { setTimeout(() => dayFly(new Date()), 2600); }
+
+// ================= ธีมเทศกาล/ฤดูของแผ่นจด =================
+// ตั้ง #sheet[data-season] (CSS ใส่สีเน้น + ของประดับนิ่ง ๆ ผ่าน ::before/::after ซึ่งไม่ถูกลบตอน renderSheet วาดใหม่)
+// แล้วตอนเปิดแผ่นจด ของประจำเทศกาลร่วงลงมา "ครั้งเดียว" (seasonFall) จบแล้วลบทิ้ง ไม่มี animation วน
+// fest = เทศกาล (เปลี่ยนสีปุ่มบันทึกด้วย), ฤดู = ประดับเบา ๆ อย่างเดียว
+// up = ลอยขึ้นแทนร่วงลง (โคมลอย)  rate = ความเร็วตก (1 = ปกติ, ฝนตกเร็วกว่า)
+const SZ_THEMES = {
+  halloween: { fest: 1, fall: ['🎃', '👻', '🦇', '🍬', '🎃', '🦇'], deco: ['🕸️ 🎃', '👻 🦇'], n: 12 },
+  christmas: { fest: 1, fall: ['❄️', '❄️', '❄️', '🎁', '⭐', '❄️'], deco: ['🎄 🔔', '🎁 ⭐'], n: 16 },
+  newyear: { fest: 1, fall: ['🎉', '✨', '🎊', '⭐', '✨'], deco: ['🎆 🥂', '🎉 ✨'], n: 14 },
+  valentine: { fest: 1, fall: ['💕', '💗', '🌹', '💌', '💗'], deco: ['💌 🌹', '💕 💗'], n: 12 },
+  cny: { fest: 1, fall: ['🧧', '🍊', '✨', '🧧', '🏮'], deco: ['🏮 🧧', '🍊 🏮'], n: 12 },
+  songkran: { fest: 1, fall: ['💧', '💦', '🌼', '💧', '💦'], deco: ['💦 🌼', '🔫 💧'], n: 14, rate: 1.25 },
+  loykrathong: { fest: 1, fall: ['🏮', '✨', '🏮', '✨'], deco: ['🌕 🕯️', '🌸 ✨'], n: 10, up: 1 },
+  hot: { fall: ['☀️', '🍉', '🥭', '🌴'], deco: ['', '☀️'], n: 6, up: 1 },
+  rainy: { fall: ['💧', '💧', '💧', '☂️'], deco: ['', '🌧️'], n: 10, rate: 1.5 },
+  cool: { fall: ['🍃', '🍂', '🍃', '🍂'], deco: ['', '🍃'], n: 7 }
+};
+// ตรุษจีนเลื่อนทุกปีตามจันทรคติจีน จึงใช้ตารางวันจริง (เดือนเริ่มที่ 1)
+const SZ_CNY = { 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23], 2032: [2, 11], 2033: [1, 31], 2034: [2, 19], 2035: [2, 8] };
+// ลอยกระทง = คืนเพ็ญเดือน 12 ใช้คืนพระจันทร์เต็มดวงของเดือนพฤศจิกายน (คำนวณจาก moonPhase ใน sky.js คลาดได้ ±1 วัน จึงเปิดธีมช่วงก่อน-หลังหลายวัน)
+const szFullMoonNov = {};
+function szLoyDay(y) {
+  if (szFullMoonNov[y] == null) {
+    let best = 1, bestLit = -1;
+    for (let d = 1; d <= 30; d++) { const l = moonPhase(new Date(y, 10, d, 21)).lit; if (l > bestLit) { bestLit = l; best = d; } }
+    szFullMoonNov[y] = best;
+  }
+  return new Date(y, 10, szFullMoonNov[y]);
+}
+const szDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const szIn = (now, from, to) => { const t = szDay(now); return t >= from && t <= to; };
+const szAdd = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+function seasonNow(now) {
+  if (window.DEMO && window.DEMO.season) return window.DEMO.season === 'none' ? null : window.DEMO.season;   // ปุ่มลองธีมใน demo.html
+  now = now || new Date();
+  const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate(), md = m * 100 + d;
+  if (md >= 1230 || md <= 103) return 'newyear';
+  if (md >= 1218) return 'christmas';
+  if (md >= 1024 && md <= 1031) return 'halloween';
+  const cny = SZ_CNY[y];
+  if (cny) { const c = new Date(y, cny[0] - 1, cny[1]); if (szIn(now, szAdd(c, -2), szAdd(c, 3))) return 'cny'; }
+  if (md >= 210 && md <= 214) return 'valentine';
+  if (md >= 411 && md <= 416) return 'songkran';
+  if (m === 11) { const l = szLoyDay(y); if (szIn(now, szAdd(l, -3), szAdd(l, 1))) return 'loykrathong'; }
+  // ฤดูของไทย (กรมอุตุฯ): ร้อน กลาง ก.พ.-กลาง พ.ค., ฝน กลาง พ.ค.-กลาง ต.ค., หนาว กลาง ต.ค.-กลาง ก.พ.
+  if (md >= 215 && md <= 514) return 'hot';
+  if (md >= 515 && md <= 1014) return 'rainy';
+  return 'cool';
+}
+// ใส่ธีมให้แผ่นจด (เรียกทุกครั้งที่เปิด จะได้เปลี่ยนตามวันจริง)
+function seasonApply(sheet) {
+  const k = seasonNow(), th = k && SZ_THEMES[k];
+  if (!th) { delete sheet.dataset.season; delete sheet.dataset.fest; return null; }
+  sheet.dataset.season = k;
+  if (th.fest) sheet.dataset.fest = '1'; else delete sheet.dataset.fest;
+  sheet.dataset.decoL = th.deco[0]; sheet.dataset.decoR = th.deco[1];
+  return th;
+}
+function szLayer() {
+  let L = document.querySelector('.season-fx');
+  if (!L) { L = document.createElement('div'); L.className = 'season-fx'; L.setAttribute('aria-hidden', 'true'); document.body.appendChild(L); }
+  return L;
+}
+// ของร่วงครั้งเดียวตอนเปิดแผ่นจด: ปล่อยเหลื่อมกันไม่เกิน ~0.5 วิ แกว่งซ้ายขวาเป็นคลื่น แล้วจางหายก่อนถึงแป้นตัวเลข
+function seasonFall(delay) {
+  if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !document.body.animate) return;
+  const k = seasonNow(), th = k && SZ_THEMES[k];
+  if (!th) return;
+  const L = szLayer();
+  L.replaceChildren();
+  const W = innerWidth, H = innerHeight, rate = th.rate || 1;
+  const floor = H * 0.5;   // ประมาณขอบบนของแป้นตัวเลข: จางหายตรงนี้ ไม่บังปุ่ม
+  for (let i = 0; i < th.n; i++) {
+    const el = document.createElement('i');
+    el.className = 'sz';
+    el.textContent = th.fall[i % th.fall.length];
+    L.appendChild(el);
+    // กระจายตำแหน่งเริ่มให้ทั่วจอ (แบ่งช่อง + สุ่มในช่อง) ไม่กองรวมกัน
+    const x0 = W * ((i + 0.15 + Math.random() * 0.7) / th.n), sway = 10 + Math.random() * 22;
+    const spin = (Math.random() - 0.5) * (k === 'rainy' || k === 'songkran' ? 20 : 220);
+    const sc = 0.7 + Math.random() * 0.55, y0 = th.up ? floor + 40 : -30, y1 = th.up ? 40 : floor + Math.random() * 60;
+    const frames = [], N = 10;
+    for (let s = 0; s <= N; s++) {
+      const t = s / N, p = th.up ? 1 - Math.pow(1 - t, 1.6) : t * t * (3 - 2 * t) * 0.35 + t * 0.65;   // ตกแบบมีน้ำหนัก: ออกตัวนุ่มแล้วเร็วขึ้น
+      const x = x0 + Math.sin(t * Math.PI * 2 + i) * sway, y = y0 + (y1 - y0) * p;
+      frames.push({
+        transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(spin * t).toFixed(1)}deg) scale(${sc.toFixed(2)})`,
+        opacity: t < 0.1 ? (t / 0.1).toFixed(2) : t > 0.75 ? ((1 - t) / 0.25).toFixed(2) : 1
+      });
+    }
+    const dur = (1700 + Math.random() * 700) / rate;
+    const a = el.animate(frames, { duration: dur, delay: (delay || 0) + Math.random() * 480, easing: 'linear', fill: 'backwards' });
+    a.onfinish = a.oncancel = () => el.remove();
+  }
+}
+// ปิดแผ่นจด: ของที่ยังร่วงอยู่หายทันที (ไม่ค้างลอยทับหน้าแรก)
+function seasonClear() { const L = document.querySelector('.season-fx'); if (L) L.getAnimations({ subtree: true }).forEach((a) => a.cancel()); }

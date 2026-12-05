@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.10.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -1831,6 +1831,7 @@ function showSheet(opts) {
   s.style.transformOrigin = ''; s.style.opacity = '';
   s.getAnimations().forEach((a) => a.cancel());
   s.hidden = false;
+  seasonApply(s);   // ธีมเทศกาล/ฤดู (days.js): สีเน้น + ของประดับนิ่ง
   document.body.style.overflow = 'hidden';
   document.body.classList.add('sheet-open');
   if (!$('#toast').hidden) hideToast();   // แจ้งเตือนเก่าจะไปบังช่องตัวเลข
@@ -1876,6 +1877,7 @@ function closeSheet(opts) {
   if (s.hidden || s.classList.contains('closing') || S.closeWait) return;
   disarmSheetClose(opts.fromPop);
   clearTimeout(sheetOpenTimer);
+  seasonClear();
   const covered = document.body.classList.contains('sheet-covered');
   setCover(false);
   const go2 = () => {
@@ -1956,6 +1958,9 @@ function openEntry(tx, opts) {
   S.sheetMode = 'entry';
   showSheet(opts);
   renderSheet();
+  // ของประจำเทศกาลร่วงครั้งเดียว หลังแผ่นจดเปิดเสร็จ (ไม่แย่งจังหวะกับ animation เปิด)
+  const g = opts && opts.grow;
+  seasonFall(reduceMotion() ? 0 : g ? (g.voidDelay != null ? g.voidDelay : (g.delay || 0)) + 460 : 300);
 }
 
 function categoriesFor(type) {

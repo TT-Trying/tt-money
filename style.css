@@ -15,6 +15,7 @@
   --text: #13161C;
   --muted: #676D78;
   --line: #D9DCD4;
+  --snow: #DCE7F4;   /* หิมะบนแป้นตัวเลข (ธีมคริสต์มาส) โหมดสว่างต้องเข้มนิดให้เห็นบนพื้นขาว */
   --rule: #E7E9E3;
   --border-card: rgba(18, 22, 30, .07);
   --red: #C0352E;
@@ -122,6 +123,7 @@
     --text: #EDEFF4;
     --muted: #8D95A5;
     --line: #262C38;
+    --snow: #EEF4FF;
     --rule: #1E232E;
     --border-card: rgba(255, 255, 255, .065);
     --red: #FF7B72;
@@ -1142,6 +1144,51 @@ body.sheet-open .fab .bh-warp { display: none; }
 }
 .sheet[data-type="Expense"] { --accent: var(--red); --seg-bg: var(--seg-exp); }
 .sheet[data-type="Income"] { --accent: var(--green); --seg-bg: var(--seg-inc); }
+/* ---------- ธีมเทศกาล/ฤดู (days.js seasonApply ตั้ง data-season) ----------
+   ทุกอย่างนิ่ง วาดครั้งเดียว: แสงสีที่มุมบน + ของประดับสองข้างช่องตัวเลข (::before/::after ไม่ถูกลบตอนแผ่นจดวาดใหม่)
+   เทศกาล (data-fest) เปลี่ยนสีปุ่มบันทึก + ขอบแป้นด้วย  สีแดง/เขียวของรายจ่าย/รายรับไม่ยุ่ง */
+.sheet[data-season] {
+  --sz-glow: 11%;
+  background:
+    radial-gradient(60% 170px at 0% 0%, color-mix(in srgb, var(--sz-a) var(--sz-glow), transparent), transparent 75%),
+    radial-gradient(60% 170px at 100% 0%, color-mix(in srgb, var(--sz-b) var(--sz-glow), transparent), transparent 75%),
+    radial-gradient(90% 180px at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%), var(--bg);
+}
+.sheet[data-season].uncover { background: color-mix(in srgb, var(--bg) 99.5%, transparent); }   /* ต้องโปร่งนิดเดียวตอนปิด (ดู closeSheet) */
+.sheet[data-fest] { --sz-glow: 19%; }
+.sheet[data-season]::before, .sheet[data-season]::after {
+  position: absolute; top: 74px; z-index: 1; width: 1.25em; pointer-events: none;
+  font-size: 21px; line-height: 1.35; text-align: center; opacity: .92;
+}
+.sheet[data-season]::before { content: attr(data-deco-l); left: 14px; rotate: -10deg; }
+.sheet[data-season]::after { content: attr(data-deco-r); right: 14px; rotate: 10deg; }
+.sheet.grow[data-season]::before, .sheet.grow[data-season]::after { top: 70px; }
+.sheet[data-fest] .keypad { border-top-color: color-mix(in srgb, var(--sz-a) 45%, transparent); }
+.sheet[data-fest] .keypad .save {
+  background: radial-gradient(130% 90% at 30% 10%, var(--sz-cta-a), var(--sz-cta-b));
+  border-color: var(--sz-cta-line); color: #fff;
+}
+.sheet[data-fest] .sheet-grab { background: color-mix(in srgb, var(--sz-a) 60%, var(--line)); }
+/* หิมะเกาะขอบบนแป้นตัวเลข */
+.sheet[data-season="christmas"] .keypad {
+  background:
+    radial-gradient(circle at 9px 0, var(--snow) 7px, transparent 7.5px) 0 0 / 18px 9px repeat-x,
+    radial-gradient(circle at 4px 0, var(--snow) 4px, transparent 4.5px) 11px 0 / 23px 7px repeat-x,
+    var(--surface);
+}
+.sheet[data-season="halloween"] { --sz-a: #F97316; --sz-b: #8B5CF6; --sz-cta-a: #F97316; --sz-cta-b: #9A3412; --sz-cta-line: #FDBA74; }
+.sheet[data-season="christmas"] { --sz-a: #DC2626; --sz-b: #16A34A; --sz-cta-a: #E11D48; --sz-cta-b: #881337; --sz-cta-line: #FCD34D; }
+.sheet[data-season="newyear"] { --sz-a: #EAB308; --sz-b: #F59E0B; --sz-cta-a: #CA8A04; --sz-cta-b: #713F12; --sz-cta-line: #FDE68A; }
+.sheet[data-season="valentine"] { --sz-a: #EC4899; --sz-b: #F43F5E; --sz-cta-a: #EC4899; --sz-cta-b: #831843; --sz-cta-line: #F9A8D4; }
+.sheet[data-season="cny"] { --sz-a: #DC2626; --sz-b: #F59E0B; --sz-cta-a: #DC2626; --sz-cta-b: #7F1D1D; --sz-cta-line: #FCD34D; }
+.sheet[data-season="songkran"] { --sz-a: #0EA5E9; --sz-b: #FACC15; --sz-cta-a: #0EA5E9; --sz-cta-b: #0C4A6E; --sz-cta-line: #7DD3FC; }
+.sheet[data-season="loykrathong"] { --sz-a: #F59E0B; --sz-b: #6366F1; --sz-cta-a: #6366F1; --sz-cta-b: #1E1B4B; --sz-cta-line: #FCD34D; }
+.sheet[data-season="hot"] { --sz-a: #F59E0B; --sz-b: #EF4444; }
+.sheet[data-season="rainy"] { --sz-a: #3B82F6; --sz-b: #64748B; }
+.sheet[data-season="cool"] { --sz-a: #14B8A6; --sz-b: #22C55E; }
+/* ของร่วงตอนเปิดแผ่นจด (seasonFall) อยู่เหนือแผ่นจด ใต้ animation ตอนบันทึก */
+.season-fx { position: fixed; inset: 0; z-index: 21; pointer-events: none; overflow: hidden; }
+.season-fx .sz { position: absolute; left: 0; top: 0; margin: -12px 0 0 -12px; font-size: 24px; line-height: 1; font-style: normal; opacity: 0; }
 .sheet-grab {
   width: 40px; height: 5px; border-radius: 999px; background: var(--line);
   margin: 8px auto 2px; flex: none;

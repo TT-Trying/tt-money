@@ -13,11 +13,12 @@ const WL_FIRST = 5;   // แถวแรกของกระเป๋าใน�
 const WL_COUNT = 10;  // จำนวนช่อง (แถว 5-14)
 const TX_NCOLS = 13;  // ID, DateTime, Type, Category, SubCategory, Amount, MyShare, Wallet, ToWallet, Note, RentForMonth, Source, Deleted
 const WRITE_ACTIONS = ['addTransactions', 'updateTransaction', 'deleteTransaction', 'restoreTransaction',
-  'addWallet', 'renameWallet', 'setWalletOpening', 'setCounted', 'setStartDate'];
+  'addWallet', 'renameWallet', 'setWalletOpening', 'setCounted', 'setStartDate', 'savePresets'];
 const CACHE_TTL = 600;          // จำผลการอ่านไว้ 10 นาที (ล้างทันทีเมื่อมีการเขียน หรือแก้ใน Sheet)
 const MAX_NOTE = 200;           // ความยาวสูงสุดของโน้ต
 const MAX_LABEL = 50;           // ความยาวสูงสุดของหมวด/หมวดย่อย
 const MAX_MONTHS = 24;          // ขอรายการได้สูงสุดกี่เดือนต่อครั้ง
+const MAX_PRESETS = 40;         // ปุ่มจดเร็วได้สูงสุดกี่ปุ่ม
 const BACKUP_FOLDER = 'TT Money Backups';
 const BACKUP_KEEP = 8;          // เก็บไฟล์สำรองล่าสุดกี่ชุด (สัปดาห์ละชุด = 2 เดือน)
 
@@ -250,7 +251,8 @@ const ACTIONS = {
   renameWallet: renameWallet_,
   setWalletOpening: setWalletOpening_,
   setCounted: setCounted_,
-  setStartDate: setStartDate_
+  setStartDate: setStartDate_,
+  savePresets: savePresets_
 };
 
 // ------------------------------------------------------------------ helpers
@@ -596,4 +598,38 @@ function setStartDate_(a) {
   const d = parseDateTime_(a.date);
   sh_(SHEETS.WL).getRange('B2').setValue(new Date(d.getFullYear(), d.getMonth(), d.getDate()));
   return { startDate: Utilities.formatDate(d, tz_(), 'yyyy-MM-dd') };
+}
+
+// ------------------------------------------------------------------ ปุ่มจดเร็ว (แท็บ Presets)
+// แอพส่งรายการปุ่มจดเร็วมาทั้งชุดตามลำดับที่ต้องการ (เพิ่ม/แก้/ลบ/เรียงใหม่ ใช้คำสั่งนี้คำสั่งเดียว)
+// เขียนทับแถว 2 เป็นต้นไปของแท็บ Presets (คอลัมน์ A-F: Label, Type, Category, SubCategory, Amount, Wallet)
+function savePresets_(a) {
+  const list = a && Array.isArray(a.presets) ? a.presets : null;
+  if (!list) throw new Error('presets ต้องเป็นรายการ');
+  if (list.length > MAX_PRESETS) throw new Error('ปุ่มจดเร็วได้สูงสุด ' + MAX_PRESETS + ' ปุ่ม');
+  const TYPES = ['Expense', 'Income', 'Transfer'];
+  const rows = list.map(function (p, i) {
+    const label = safeText_(p && p.label, MAX_LABEL);
+    const type = str_(p && p.type);
+    const category = safeText_(p && p.category, MAX_LABEL);
+    if (!label) throw new Error('ปุ่มที่ ' + (i + 1) + ' ยังไม่มีชื่อ');
+    if (TYPES.indexOf(type) < 0) throw new Error('ปุ่มที่ ' + (i + 1) + ' ประเภทไม่ถูกต้อง');
+    if (!category) throw new Error('ปุ่มที่ ' + (i + 1) + ' ยังไม่ได้เลือกหมวด');
+    let amount = '';
+    if (p.amount !== null && p.amount !== undefined && p.amount !== '') {
+      amount = Number(p.amount);
+      if (!isFinite(amount) || amount <= 0 || amount >= 1e9) throw new Error('ปุ่มที่ ' + (i + 1) + ' จำนวนเงินไม่ถูกต้อง');
+      amount = round2_(amount);
+    }
+    return [label, type, category, safeText_(p.subCategory, MAX_LABEL), amount, safeText_(p.wallet, MAX_LABEL)];
+  });
+  const sh = sh_(SHEETS.PS);
+  const last = sh.getLastRow();
+  if (last >= 2) sh.getRange(2, 1, last - 1, 6).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, 6).setValues(rows);
+  return {
+    presets: rows.map(function (r) {
+      return { label: str_(r[0]), type: r[1], category: str_(r[2]), subCategory: str_(r[3]), amount: r[4] === '' ? null : r[4], wallet: str_(r[5]) };
+    })
+  };
 }

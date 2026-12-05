@@ -68,6 +68,7 @@
 | `addTransactions` | เพิ่ม 1-20 รายการ กันส่งซ้ำด้วย `clientId` (6 ชั่วโมง) |
 | `updateTransaction` / `deleteTransaction` / `restoreTransaction` | แก้ / ลบ (soft delete) / กู้คืน |
 | `addWallet` / `renameWallet` / `setWalletOpening` / `setCounted` / `setStartDate` | จัดการกระเป๋าและวันเริ่มใช้ |
+| `savePresets` | บันทึกปุ่มจดเร็วทั้งชุดตามลำดับ (`presets: [{ label, type, category, subCategory, amount, wallet }]` สูงสุด 40) เขียนทับแท็บ `Presets` |
 
 คำสั่งที่เขียนข้อมูลทุกตัวต้องได้ `LockService` ก่อน จึงไม่เขียนทับกันเมื่อมีหลายคำขอพร้อมกัน
 ฝั่ง server จำกัดโน้ตไม่เกิน 200 ตัวอักษร หมวด/หมวดย่อยไม่เกิน 50 และรับเฉพาะชื่อคำสั่งที่ประกาศไว้ใน `ACTIONS`

@@ -17,6 +17,12 @@ window.DEMO = { offline: false, latency: 1000 };
   const month = `${now.getFullYear()}-${p(now.getMonth() + 1)}`;
   const db = {
     startDate: `${month}-01`, n: 100,
+    presets: [
+      { type: 'Expense', label: 'กาแฟ', category: 'กาแฟ', subCategory: '', amount: 55, wallet: '' },
+      { type: 'Expense', label: 'ข้าวเที่ยง', category: 'อาหาร', subCategory: '', amount: 60, wallet: '' },
+      { type: 'Expense', label: 'น้ำ', category: 'อาหาร', subCategory: '', amount: 10, wallet: '' },
+      { type: 'Expense', label: 'วิน', category: 'เดินทาง', subCategory: '', amount: 20, wallet: '' }
+    ],
     wallets: [
       { name: 'เงินสด', type: 'Cash', opening: 1500, counted: null },
       { name: 'KBank', type: 'Bank', opening: 18200, counted: null },
@@ -74,11 +80,7 @@ window.DEMO = { offline: false, latency: 1000 };
       categories: ['อาหาร', 'กาแฟ', 'เดินทาง', 'Subscriptions', 'ของใช้', 'เกม', 'ชานม', 'ค่าห้องรายเดือน', 'หูฟัง', 'ค่าเทอม', 'ค่าโทรศัพท์', 'ชาบู', 'ยา', 'ของขวัญ', 'แมว', 'ปาร์ตี้', 'อื่น ๆ'].map((c) => ({ type: 'Expense', category: c }))
         .concat([{ type: 'Income', category: 'เงินเดือน' }, { type: 'Income', category: 'รายได้เสริม' }]),
       subCategories: [],
-      presets: [
-        { type: 'Expense', label: 'กาแฟ', category: 'กาแฟ', amount: 55 },
-        { type: 'Expense', label: 'ข้าวเที่ยง', category: 'อาหาร', amount: 60 },
-        { type: 'Expense', label: 'วิน', category: 'เดินทาง', amount: 20 }
-      ]
+      presets: JSON.parse(JSON.stringify(db.presets))
     };
   }
   function handle(action, a) {
@@ -92,6 +94,10 @@ window.DEMO = { offline: false, latency: 1000 };
       case 'deleteTransaction': { const i = db.tx.findIndex((x) => x.id === a.id); if (i >= 0) { db.deleted = db.deleted || {}; db.deleted[a.id] = db.tx[i]; db.tx.splice(i, 1); } return {}; }
       case 'restoreTransaction': { if (db.deleted && db.deleted[a.id]) db.tx.push(db.deleted[a.id]); return {}; }
       case 'setStartDate': db.startDate = a.date; return {};
+      case 'savePresets':
+        if (window.DEMO.oldBackend) return { __unknown: true };
+        db.presets = a.presets.map((p) => ({ label: p.label, type: p.type, category: p.category, subCategory: p.subCategory || '', amount: p.amount ? Number(p.amount) : null, wallet: p.wallet || '' }));
+        return { presets: db.presets };
       case 'setWalletOpening': { const w = db.wallets.find((x) => x.name === a.name); if (w) w.opening = a.opening; return {}; }
       case 'setCounted': { const w = db.wallets.find((x) => x.name === a.name); if (w) w.counted = a.counted; return {}; }
       case 'addWallet': db.wallets.push({ name: a.name, type: a.type, opening: a.opening || 0, counted: null }); return {};
@@ -111,6 +117,7 @@ window.DEMO = { offline: false, latency: 1000 };
     const body = JSON.parse(opts.body);
     (window.DEMO.calls = window.DEMO.calls || []).push(body.action + (body.args && body.args.months ? ':months' : ''));
     const data = handle(body.action, body.args);
+    if (data && data.__unknown) return new Response(JSON.stringify({ ok: false, error: 'unknown action' }), { status: 200, headers: { 'Content-Type': 'application/json' } });   // จำลอง backend เก่า
     return new Response(JSON.stringify({ ok: true, data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
 })();

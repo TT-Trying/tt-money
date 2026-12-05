@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.5.3';
+const APP_VERSION = '2.6.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -183,6 +183,7 @@ function txIntoList(d, month, t, sign) {
 function derive() {
   if (S.server) {
     const b = clone(S.server);
+    if (S.presetsLocal) b.presets = clone(S.presetsLocal);   // ปุ่มจดเร็วที่เพิ่งแก้ (รอ server ยืนยัน)
     for (const op of liveOps(S.serverEpoch)) eachTx(op, (t, s) => txIntoBoot(b, t, s));
     S.boot = b;
   } else S.boot = null;
@@ -249,6 +250,7 @@ function refresh(silent) {
       try {
         const boot = await api('bootstrap');
         if (!S.server || JSON.stringify(boot) !== JSON.stringify(S.server)) S.server = boot;   // เหมือนเดิม = ใช้ object เดิม (หน้าไม่ต้องสร้างใหม่)
+        if (S.presetsLocal && !S.presetsSaving && samePresets(boot.presets, S.presetsLocal)) S.presetsLocal = null;   // server มีปุ่มจดเร็วชุดใหม่แล้ว
         S.serverEpoch = ep; S.lastRefresh = Date.now();
         LS.set('ttm_boot', boot);
         pruneOps();
@@ -500,7 +502,7 @@ const oid = (o) => (o && typeof o === 'object' ? (OID.get(o) || (OID.set(o, ++oi
 function dataSig() {
   const L = S.month && S.lists[S.month];
   const ops = S.ops.map((o) => o.kind + (o.confirmed || 0) + (o.items || [o.after || o.tx]).map((t) => (t && t.pending ? 'p' : '') + (t && t.queued ? 'q' : '')).join('')).join(',');
-  return [oid(S.server), S.serverEpoch, S.month, L ? oid(L.data) + ':' + L.epoch : '-', S.listErr[S.month] || '', ops].join('|');
+  return [oid(S.server), oid(S.presetsLocal), S.serverEpoch, S.month, L ? oid(L.data) + ':' + L.epoch : '-', S.listErr[S.month] || '', ops].join('|');
 }
 function viewSig(cur) {
   const now = new Date();   // คำทัก/วันที่บนหน้าแรกเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
@@ -624,6 +626,7 @@ function renderHome() {
     h('div', null, h('button', { class: 'btn', type: 'button', onclick: () => syncNow(false) }, 'ส่งตอนนี้'))));
 
   els.push(todayCard(ws, total, savings));
+  els.push(quickRow());
   els.push(walletRail(ws, total, savings));
   els.push(monthCard(b.summary));
   els.push(h('section', { class: 'card' },
@@ -1265,7 +1268,9 @@ function openEntry(tx, opts) {
       rentForMonth: curMonth(), customCat: false, timeNow: true, whenOpen: false
     };
   }
+  if (opts && opts.preset) applyPreset(S.form, opts.preset);   // กดปุ่มจดเร็วจากหน้าภาพรวม: กรอกให้ แก้ได้ก่อนบันทึก
   S.segPrev = null;
+  S.sheetMode = 'entry';
   showSheet(opts);
   renderSheet();
 }
@@ -1661,7 +1666,10 @@ const UI_ICONS = {
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3.5v3M16 3.5v3M3.5 9.5h17"/>',
   backspace: '<path d="M20 6H9.2a2 2 0 0 0-1.5.7L3.5 12l4.2 5.3a2 2 0 0 0 1.5.7H20a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 20 6z"/><path d="m15.5 9.5-5 5m0-5 5 5"/>',
-  ledger: '<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5"/>'
+  ledger: '<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  edit: '<path d="M4.5 19.5h4l10-10a2.8 2.8 0 0 0-4-4l-10 10z"/><path d="m13.5 6.5 4 4"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2"/><path d="M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12"/>'
 };
 function uiIcon(name, size) {
   const s = size || 18;
@@ -1900,24 +1908,25 @@ function renderSheet() {
     h('p', { class: 'err', id: 'entry-err', role: 'alert', hidden: true })));
   if (f.whenOpen) body.push(whenPanel(f, set));
 
-  // ปุ่มจดเร็ว
-  const presets = (S.boot.presets || []).filter((p) => p.type === f.type);
-  if (!f.editId && presets.length) {
-    body.push(section('จดเร็ว', h('div', { class: 'chips scroll', role: 'group', 'aria-label': 'จดเร็ว' }, presets.map((p) => {
-      const pk = catIconKey(p.label) || catIconKey(p.category);   // ดูชื่อปุ่มก่อน (เช่น "น้ำ" ในหมวดอาหาร = แก้วน้ำ)
-      return h('button', {
-        type: 'button', class: 'stamp', 'data-preset': p.label, onclick: () => {
-          buzz(6);
-          const nextW = p.wallet && walletNames().includes(p.wallet) ? p.wallet : (f.walletTouched ? f.wallet : walletForCategory(p.category, f.wallet));
-          set({
-            category: p.category, subCategory: p.subCategory || '', note: p.label, customCat: false,
-            amount: p.amount ? String(p.amount) : f.amount, wallet: nextW
-          }, true, { preset: p.label, cat: p.category, wallet: nextW !== f.wallet ? nextW : null });
-        }
-      },
-        pk ? h('span', { class: 'st-ic', 'aria-hidden': 'true' }, svgIcon(pk, 15)) : null,
-        h('span', { class: 'st-txt' }, h('b', null, p.label), h('span', { class: 'num' }, p.amount ? '฿' + money(p.amount) : p.category)));
-    }))));
+  // ปุ่มจดเร็ว (เรียงตามที่ตั้งไว้ในหน้าจัดการ) + ลิงก์ไปจัดการ
+  const presets = presetList().filter((p) => p.type === f.type);
+  if (!f.editId && (presets.length || f.type !== 'Transfer')) {
+    const manage = h('button', { type: 'button', class: 'sec-link', onclick: () => { buzz(5); openPresetManager(); } }, 'จัดการ');
+    body.push(h('div', { class: 'sec' }, h('div', { class: 'sec-row' }, h('span', { class: 'lbl' }, 'จดเร็ว'), manage),
+      presets.length ? h('div', { class: 'chips scroll', role: 'group', 'aria-label': 'จดเร็ว' }, presets.map((p) => {
+        const pk = presetIcon(p);
+        return h('button', {
+          type: 'button', class: 'stamp', 'data-preset': p.label, onclick: () => {
+            buzz(6);
+            const before = f.wallet;
+            const patch = {};
+            applyPreset(patch, p, f);
+            set(patch, true, { preset: p.label, cat: p.category, wallet: patch.wallet !== before ? patch.wallet : null });
+          }
+        },
+          pk ? h('span', { class: 'st-ic', 'aria-hidden': 'true' }, svgIcon(pk, 15)) : null,
+          h('span', { class: 'st-txt' }, h('b', null, p.label), h('span', { class: 'num' }, p.amount ? '฿' + money(p.amount) : p.category)));
+      })) : h('p', { class: 'hint' }, 'ยังไม่มีปุ่มจดเร็ว จดรายการแล้วกด "เก็บเป็นปุ่มจดเร็ว" ใต้ช่องโน้ตได้เลย')));
   }
 
   if (f.type === 'Transfer') {
@@ -1956,8 +1965,14 @@ function renderSheet() {
     body.push(h('div', { class: 'field' }, h('label', { for: 'rent-month', class: 'lbl' }, 'เป็นค่าห้องของเดือน'),
       h('input', { class: 'input', id: 'rent-month', type: 'month', value: f.rentForMonth, onchange: (e) => { f.rentForMonth = e.target.value; } })));
   }
-  body.push(h('div', { class: 'field' }, h('label', { for: 'note', class: 'lbl' }, 'โน้ต (ไม่ใส่ก็ได้)'),
-    h('input', { class: 'input', id: 'note', type: 'text', maxlength: '120', enterkeyhint: 'done', placeholder: 'เช่น ข้าวมันไก่ หน้ามอ', value: f.note, oninput: (e) => { f.note = e.target.value; } })));
+  // โน้ต: แนะนำจากโน้ตที่เคยจดในหมวดเดียวกัน (ของแอพเอง แทนประวัติของเบราว์เซอร์ จึงปิด autocomplete)
+  const sugBox = h('div', { class: 'note-sugs chips scroll', role: 'group', 'aria-label': 'โน้ตที่เคยจด' });
+  const noteIn = h('input', { class: 'input', id: 'note', type: 'text', maxlength: '120', enterkeyhint: 'done', autocomplete: 'off',
+    placeholder: 'เช่น ข้าวมันไก่ หน้ามอ', value: f.note, oninput: (e) => { f.note = e.target.value; fillNoteSugs(sugBox, f, noteIn); } });
+  fillNoteSugs(sugBox, f, noteIn);
+  const canKeep = !f.editId && f.type !== 'Transfer' && f.category.trim();
+  body.push(h('div', { class: 'field' }, h('label', { for: 'note', class: 'lbl' }, 'โน้ต (ไม่ใส่ก็ได้)'), noteIn, sugBox,
+    canKeep ? h('button', { type: 'button', class: 'keep-preset', onclick: () => keepAsPreset(f) }, uiIcon('plus', 14), 'เก็บเป็นปุ่มจดเร็ว') : null));
 
   // ตัวเลือกเสริม: เป็นปุ่มเปิด/ปิด แทนลิงก์ยาว ๆ
   if (f.type !== 'Transfer') {
@@ -2224,6 +2239,7 @@ $('#sheet').addEventListener('focusout', () => {
 // ------------------------------------------------------------ boot
 document.addEventListener('keydown', (e) => {
   if (!sheetOpen()) return;
+  if (S.sheetMode === 'presets') { if (e.key === 'Escape') closeSheet({ burst: true }); return; }
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (/^[0-9]$/.test(e.key)) keyPress(e.key);
   else if (e.key === '.') keyPress('.');
@@ -2246,6 +2262,258 @@ window.addEventListener('popstate', () => {
 // กด + : ลายกิโยเช่มีศูนย์กลางที่ปุ่ม + ขยายออก และหน้าจดค่อย ๆ เผยออกมาภายในวงพร้อมกัน
 // หน้าจดเผยผ่านช่องวงกลม (clip-path) ส่วนลายขยายตามขอบวงด้วยสูตรเดียวกัน ขอบลายจึงวิ่งไปพร้อมขอบที่เผย
 let bursting = false;
+// ============================================================ ปุ่มจดเร็ว
+// เก็บในแท็บ Presets ของ Sheet (ลำดับแถว = ลำดับปุ่ม) แก้ทั้งชุดผ่าน api('savePresets')
+// แก้แล้วเห็นทันที (S.presetsLocal ซ้อนบนข้อมูล server จนกว่า bootstrap รอบถัดไปจะมีชุดเดียวกัน)
+const normPreset = (p) => ({ label: String(p.label || '').trim(), type: p.type || 'Expense', category: String(p.category || '').trim(),
+  subCategory: String(p.subCategory || '').trim(), amount: Number(p.amount) > 0 ? Math.round(Number(p.amount) * 100) / 100 : null, wallet: String(p.wallet || '').trim() });
+const samePresets = (a, b) => JSON.stringify((a || []).map(normPreset)) === JSON.stringify((b || []).map(normPreset));
+const presetList = () => (S.boot && S.boot.presets) || [];
+const presetIcon = (p) => catIconKey(p.label) || catIconKey(p.category);   // ดูชื่อปุ่มก่อน ("น้ำ" ในหมวดอาหาร = แก้ว)
+// กรอกแผ่นจดจากปุ่มจดเร็ว (target = S.form หรือ patch, f = ฟอร์มเดิมไว้เลือกกระเป๋า)
+function applyPreset(target, p, f) {
+  f = f || target;
+  const wallet = p.wallet && walletNames().includes(p.wallet) ? p.wallet : (f.walletTouched ? f.wallet : walletForCategory(p.category, f.wallet || defaultWallet()));
+  Object.assign(target, { type: p.type, category: p.category, subCategory: p.subCategory || '', note: p.label, customCat: false,
+    amount: p.amount ? String(p.amount) : (f.amount || ''), wallet });
+}
+async function savePresetList(list, okMsg) {
+  const prev = S.presetsLocal;
+  const next = list.map(normPreset);
+  S.presetsLocal = next; S.presetsSaving = true;
+  render({ bg: true });
+  if (S.sheetMode === 'presets') renderPresetManager();
+  try {
+    const r = await api('savePresets', { presets: next });
+    if (r && Array.isArray(r.presets) && S.presetsLocal === next) S.presetsLocal = r.presets.map(normPreset);
+    if (okMsg && S.sheetMode !== 'presets') toast(okMsg);   // ในหน้าจัดการเห็นรายการเปลี่ยนอยู่แล้ว (แจ้งเตือนจะไปบังแถวบน)
+    return true;
+  } catch (e) {
+    S.presetsLocal = prev;
+    toast(/unknown action/.test(e.message) ? 'ต้องอัปเดต backend (Code.gs) ก่อน ถึงจะแก้ปุ่มจดเร็วได้' : 'บันทึกปุ่มจดเร็วไม่ได้: ' + e.message);
+    render({ bg: true });
+    if (S.sheetMode === 'presets') renderPresetManager();
+    return false;
+  } finally { S.presetsSaving = false; }
+}
+// ในแผ่นจด: เก็บรายการที่กำลังจดเป็นปุ่มจดเร็ว (ชื่อซ้ำ + ประเภทเดียวกัน = แทนที่ปุ่มเดิม)
+function keepAsPreset(f) {
+  const p = normPreset({ label: f.note.trim() || f.category, type: f.type, category: f.category, subCategory: f.subCategory, amount: f.amount, wallet: '' });
+  if (presetList().length >= 40 && !presetList().some((x) => x.label === p.label && x.type === p.type)) { toast('ปุ่มจดเร็วได้สูงสุด 40 ปุ่ม'); return; }
+  buzz(8);
+  const list = presetList().filter((x) => !(x.label === p.label && x.type === p.type)).concat([p]);
+  savePresetList(list, `เพิ่ม "${p.label}" เป็นปุ่มจดเร็วแล้ว`);
+}
+// โน้ตที่เคยจด: จากรายการล่าสุด + เดือนที่โหลดไว้แล้ว นับว่าจดบ่อยแค่ไหน (หมวดเดียวกันมาก่อน) จำยอดล่าสุดไว้ด้วย
+function noteSuggestions(f) {
+  const seen = new Map();
+  const add = (t) => {
+    if (!t || t.type !== f.type || !t.note) return;
+    const n = String(t.note).trim();
+    if (!n || /^เติมเงินเพื่อจ่าย/.test(n)) return;
+    const k = n.toLowerCase();
+    const e = seen.get(k) || { note: n, n: 0, same: 0, amount: Number(t.amount) || 0, at: t.dateTime || '' };
+    e.n++; if (t.category === f.category) e.same++;
+    if ((t.dateTime || '') >= e.at) { e.at = t.dateTime || ''; e.amount = Number(t.amount) || e.amount; }
+    seen.set(k, e);
+  };
+  ((S.boot && S.boot.recent) || []).forEach(add);
+  Object.values(S.lists || {}).forEach((L) => ((L && L.data && L.data.items) || []).forEach(add));
+  const q = (f.note || '').trim().toLowerCase();
+  return [...seen.values()]
+    .filter((e) => (!f.category || e.same > 0 || q) && (!q || (e.note.toLowerCase().includes(q) && e.note.toLowerCase() !== q)))   // ยังไม่พิมพ์ = เฉพาะหมวดนี้, พิมพ์แล้ว = ค้นทุกหมวด (หมวดนี้ขึ้นก่อน)
+    .sort((a, b) => (b.same - a.same) || (b.n - a.n) || (b.at > a.at ? 1 : -1))
+    .slice(0, 6);
+}
+function fillNoteSugs(box, f, input) {
+  const list = noteSuggestions(f);
+  box.hidden = !list.length;
+  box.replaceChildren(...list.map((e) => h('button', { type: 'button', class: 'chip note-sug', onclick: () => {
+    buzz(5);
+    f.note = e.note; input.value = e.note;
+    if (!f.amount && e.amount > 0) { f.amount = String(e.amount); updateAmount('preset'); }   // ยังไม่ได้ใส่ยอด: ใช้ยอดครั้งล่าสุด
+    fillNoteSugs(box, f, input);
+  } }, e.note, e.amount > 0 ? h('span', { class: 'num' }, '฿' + money(e.amount)) : null)));
+}
+// แถวจดเร็วบนหน้าภาพรวม: กดแล้วแผ่นจดขยายออกจากปุ่มนั้น กรอกให้แล้ว แก้ยอดได้ก่อนบันทึก
+function quickRow() {
+  const list = presetList().filter((p) => p.type !== 'Transfer');
+  const chips = list.map((p) => {
+    const pk = presetIcon(p);
+    const b = h('button', { type: 'button', class: 'stamp qk' + (p.type === 'Income' ? ' inc' : ''), onclick: () => {
+      buzz(6);
+      const r = b.getBoundingClientRect();
+      openEntry(null, { preset: p, plain: true, grow: { cx: r.left + r.width / 2, cy: r.top + r.height / 2 } });
+    } },
+      pk ? h('span', { class: 'st-ic', 'aria-hidden': 'true' }, svgIcon(pk, 15)) : null,
+      h('span', { class: 'st-txt' }, h('b', null, p.label), h('span', { class: 'num' }, p.amount ? (p.type === 'Income' ? '+฿' : '฿') + money(p.amount) : p.category)));
+    return b;
+  });
+  chips.push(h('button', { type: 'button', class: 'stamp qk add', onclick: () => { buzz(5); openPresetManager(list.length ? null : 'new'); } },
+    h('span', { class: 'st-ic', 'aria-hidden': 'true' }, uiIcon('plus', 15)), h('span', { class: 'st-txt' }, h('b', null, list.length ? 'แก้ไข' : 'เพิ่มปุ่มจดเร็ว'))));
+  return h('section', { class: 'quick' },
+    h('div', { class: 'sec-head' }, h('h2', null, 'จดเร็ว'), list.length ? h('span', { class: 'quick-hint' }, 'แตะเพื่อจด แก้ยอดได้ก่อนบันทึก') : null),
+    h('div', { class: 'chips scroll', role: 'group', 'aria-label': 'จดเร็ว' }, chips));
+}
+
+// ---------- หน้าจัดการปุ่มจดเร็ว (ใช้แผ่นเดียวกับแผ่นจด) ----------
+const PM_TYPES = [['Expense', 'รายจ่าย'], ['Income', 'รายรับ']];
+function openPresetManager(start) {
+  if (!S.boot) return;
+  S.pm = { edit: start === 'new' ? -1 : null, form: start === 'new' ? blankPresetForm() : null, confirmDel: null };
+  S.sheetMode = 'presets';
+  const s = $('#sheet');
+  if (sheetOpen()) { renderPresetManager(); s.querySelector('.sheet-scroll').scrollTop = 0; return; }   // จากแผ่นจด: เปลี่ยนเนื้อหาในแผ่นเดิม
+  showSheet();
+  renderPresetManager();
+}
+const blankPresetForm = () => ({ label: '', type: 'Expense', category: '', amount: '', wallet: '' });
+function renderPresetManager() {
+  const s = $('#sheet');
+  const pm = S.pm;
+  const list = presetList();
+  const y = s.querySelector('.sheet-scroll') ? s.querySelector('.sheet-scroll').scrollTop : 0;
+  const head = h('div', { class: 'sheet-head pm-head' },
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ปิด', onclick: () => closeSheet({ burst: true }) }, uiIcon('close', 20)),
+    h('h2', { class: 'pm-title' }, 'ปุ่มจดเร็ว'),
+    h('span', { class: 'pm-count num' }, `${list.length}/40`));
+  const body = [];
+  if (pm.form) body.push(presetForm(pm, list));
+  body.push(h('p', { class: 'hint pm-hint' }, list.length > 1 ? 'ลากที่ ⋮⋮ เพื่อเรียงลำดับ ปุ่มแรก ๆ จะขึ้นก่อนในหน้าภาพรวมและหน้าจด' : 'ปุ่มจดเร็วจะขึ้นในหน้าภาพรวมและหน้าจด แตะแล้วกรอกให้ แก้ยอดได้ก่อนบันทึก'));
+  const ul = h('ul', { class: 'pm-list', 'aria-label': 'ปุ่มจดเร็ว' }, list.map((p, i) => presetRow(p, i, list)));
+  body.push(ul);
+  if (!pm.form && list.length < 40) body.push(h('button', { type: 'button', class: 'btn ghost pm-add', onclick: () => { buzz(5); pm.edit = -1; pm.form = blankPresetForm(); renderPresetManager(); focusPresetLabel(); } }, uiIcon('plus', 16), 'เพิ่มปุ่มจดเร็ว'));
+  s.dataset.type = 'Expense';
+  s.classList.remove('typing');
+  s.replaceChildren(h('div', { class: 'sheet-grab', 'aria-hidden': 'true' }), head, h('div', { class: 'sheet-scroll pm-scroll' }, body));
+  s.querySelector('.sheet-scroll').scrollTop = y;
+}
+const focusPresetLabel = () => setTimeout(() => { const el = $('#pm-label'); if (el) el.focus(); }, 30);
+function presetRow(p, i, list) {
+  const pm = S.pm;
+  const pk = presetIcon(p);
+  const wl = p.wallet ? ' · ' + p.wallet : '';
+  const meta = (p.amount ? (p.type === 'Income' ? '+฿' : '฿') + money(p.amount) + ' · ' : '') + p.category + wl;
+  const del = h('button', { type: 'button', class: 'pm-del' + (pm.confirmDel === i ? ' confirm' : ''), 'aria-label': 'ลบปุ่ม ' + p.label, onclick: () => {
+    buzz(6);
+    if (pm.confirmDel !== i) { pm.confirmDel = i; renderPresetManager(); return; }
+    pm.confirmDel = null;
+    const row = del.closest('.pm-row');
+    const done = () => savePresetList(list.filter((_, j) => j !== i), `ลบ "${p.label}" แล้ว`);
+    if (row && row.animate && !reduceMotion()) row.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(-24px, 0, 0)' }], { duration: 180, easing: 'cubic-bezier(.3, 0, 1, 1)', fill: 'forwards' }).onfinish = done;
+    else done();
+  } }, pm.confirmDel === i ? 'ลบ?' : uiIcon('trash', 18));
+  const handle = h('button', { type: 'button', class: 'pm-handle', 'aria-label': `ย้าย ${p.label} (ปุ่มลูกศรขึ้น/ลง)` }, h('span', { 'aria-hidden': 'true' }, '⋮⋮'));
+  handle.addEventListener('pointerdown', (e) => pmDragStart(e, handle, i));
+  handle.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!d || i + d < 0 || i + d >= list.length) return;
+    e.preventDefault();
+    const next = list.slice(); const [m] = next.splice(i, 1); next.splice(i + d, 0, m);
+    savePresetList(next).then(() => { const hs = document.querySelectorAll('.pm-handle'); if (hs[i + d]) hs[i + d].focus(); });
+  });
+  return h('li', { class: 'pm-row' + (p.type === 'Income' ? ' inc' : ''), 'data-i': i },
+    handle,
+    h('span', { class: 'pm-ic', 'aria-hidden': 'true' }, pk ? svgIcon(pk, 17) : catInitial(p.category)),
+    h('div', { class: 'pm-txt' }, h('b', null, p.label), h('span', { class: 'num' }, meta)),
+    h('button', { type: 'button', class: 'pm-edit', 'aria-label': 'แก้ปุ่ม ' + p.label, onclick: () => {
+      buzz(5); pm.edit = i; pm.confirmDel = null;
+      pm.form = { label: p.label, type: p.type, category: p.category, amount: p.amount ? String(p.amount) : '', wallet: p.wallet || '', subCategory: p.subCategory || '' };
+      renderPresetManager(); focusPresetLabel();
+    } }, uiIcon('edit', 17)),
+    del);
+}
+function presetForm(pm, list) {
+  const f = pm.form;
+  const field = (label, el) => h('label', { class: 'pm-field' }, h('span', { class: 'lbl' }, label), el);
+  const cats = [...new Set([f.category, ...categoriesFor(f.type)].filter(Boolean))];
+  const typeSeg = h('div', { class: 'pm-seg', role: 'group', 'aria-label': 'ประเภท' }, PM_TYPES.map(([t, th]) => h('button', {
+    type: 'button', 'aria-pressed': String(f.type === t), onclick: () => { f.type = t; if (!categoriesFor(t).includes(f.category)) f.category = ''; renderPresetManager(); }
+  }, th)));
+  const err = h('p', { class: 'err pm-err', role: 'alert', hidden: true });
+  const save = () => {
+    const p = normPreset({ ...f });
+    const bad = !p.label ? 'ใส่ชื่อปุ่มก่อน' : !p.category ? 'เลือกหมวดก่อน' : (f.amount && !(Number(f.amount) > 0)) ? 'จำนวนเงินไม่ถูกต้อง' : '';
+    if (bad) { err.textContent = bad; err.hidden = false; return; }
+    const next = list.slice();
+    if (pm.edit >= 0) next[pm.edit] = p; else next.push(p);
+    pm.form = null; pm.edit = null;
+    buzz(8);
+    savePresetList(next, `บันทึก "${p.label}" แล้ว`);
+  };
+  return h('div', { class: 'pm-form card' },
+    h('h3', null, pm.edit >= 0 ? 'แก้ปุ่มจดเร็ว' : 'ปุ่มจดเร็วใหม่'),
+    field('ชื่อปุ่ม (จะใส่เป็นโน้ตให้ด้วย)', h('input', { class: 'input', id: 'pm-label', type: 'text', maxlength: '40', autocomplete: 'off', placeholder: 'เช่น ข้าวมันไก่, วิน', value: f.label, oninput: (e) => { f.label = e.target.value; } })),
+    typeSeg,
+    field('หมวด', h('select', { class: 'input', onchange: (e) => { f.category = e.target.value; } },
+      h('option', { value: '' }, '— เลือกหมวด —'), cats.map((c) => h('option', { value: c, selected: c === f.category ? '' : null }, c)))),
+    h('div', { class: 'pm-two' },
+      field('จำนวนเงิน (ไม่ใส่ก็ได้)', h('input', { class: 'input num', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'เช่น 45', value: f.amount, oninput: (e) => { f.amount = e.target.value.replace(/[^0-9.]/g, ''); } })),
+      field('กระเป๋า', h('select', { class: 'input', onchange: (e) => { f.wallet = e.target.value; } },
+        h('option', { value: '' }, 'ตามหมวด/ล่าสุด'), walletNames().map((n) => h('option', { value: n, selected: n === f.wallet ? '' : null }, n))))),
+    err,
+    h('div', { class: 'pm-actions' },
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => { pm.form = null; pm.edit = null; renderPresetManager(); } }, 'ยกเลิก'),
+      h('button', { type: 'button', class: 'btn', onclick: save }, 'บันทึกปุ่ม')));
+}
+// ลากเรียงลำดับ: แถวที่ลากลอยขึ้น (ขยาย 3% + เงา) ตามนิ้วตรง ๆ  แถวอื่นเลื่อนหลบ (CSS transition 180ms)  ปล่อยแล้ววางลงช่องใหม่
+// อ่านตำแหน่งทุกแถวครั้งเดียวตอนเริ่ม ระหว่างลากเปลี่ยนแค่ transform (ไม่มี layout)
+function pmDragStart(e, handle, from) {
+  if (e.button > 0) return;
+  const ul = handle.closest('.pm-list'), row = handle.closest('.pm-row'), scroller = ul.closest('.sheet-scroll');
+  const rows = [...ul.children];
+  if (rows.length < 2) return;
+  e.preventDefault();
+  handle.setPointerCapture(e.pointerId);
+  const tops = rows.map((r) => r.offsetTop), hgt = rows.map((r) => r.offsetHeight);
+  const gap = rows.length > 1 ? tops[1] - tops[0] - hgt[0] : 8;
+  const step = hgt[from] + gap;
+  const y0 = e.clientY, s0 = scroller.scrollTop;
+  let to = from, dy = 0, raf = 0, lastY = y0;
+  row.classList.add('lift'); ul.classList.add('dragging');
+  buzz(10);
+  const paint = () => {
+    raf = 0;
+    dy = lastY - y0 + (scroller.scrollTop - s0);
+    row.style.transform = `translate3d(0, ${dy}px, 0) scale(1.03)`;
+    const center = tops[from] + hgt[from] / 2 + dy;
+    let t = 0, best = Infinity;   // ช่องที่ใกล้ตำแหน่งแถวที่ลากที่สุด
+    for (let i = 0; i < rows.length; i++) { const dd = Math.abs(center - (tops[i] + hgt[i] / 2)); if (dd < best) { best = dd; t = i; } }
+    if (t !== to) { to = t; buzz(4); }
+    rows.forEach((r, i) => {
+      if (i === from) return;
+      const shift = from < to && i > from && i <= to ? -step : from > to && i >= to && i < from ? step : 0;
+      r.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : '';
+    });
+    // ใกล้ขอบบน/ล่างของแผ่น: เลื่อนตาม
+    const sr = scroller.getBoundingClientRect();
+    if (lastY < sr.top + 48) { scroller.scrollTop -= 8; raf = raf || requestAnimationFrame(paint); }
+    else if (lastY > sr.bottom - 48) { scroller.scrollTop += 8; raf = raf || requestAnimationFrame(paint); }
+  };
+  const move = (ev) => { lastY = ev.clientY; if (!raf) raf = requestAnimationFrame(paint); };
+  const end = () => {
+    handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end);
+    cancelAnimationFrame(raf);
+    const target = tops[to] - tops[from] + (to > from ? hgt[to] - hgt[from] : 0);
+    const finish = () => {
+      ul.classList.remove('dragging');
+      rows.forEach((r) => { r.style.transform = ''; });
+      row.classList.remove('lift');
+      if (to !== from) {
+        const next = presetList().slice(); const [m] = next.splice(from, 1); next.splice(to, 0, m);
+        savePresetList(next);
+      }
+    };
+    if (reduceMotion() || !row.animate) { finish(); return; }
+    // วางลง: เลื่อนเข้าช่อง + เด้งนิดเดียว (กระดาษ 3%)
+    row.animate([{ transform: row.style.transform || 'none' }, { transform: `translate3d(0, ${target}px, 0) scale(.99)`, offset: 0.7 }, { transform: `translate3d(0, ${target}px, 0) scale(1)` }],
+      { duration: 220, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' }).onfinish = finish;
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+
 // ปุ่ม + รับกลับตอนปิดแผ่นจด
 function fabPop() {
   const fab = $('#btn-add');

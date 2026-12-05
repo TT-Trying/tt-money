@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.9.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -665,7 +665,7 @@ function renderHome() {
   }, h('span', { class: 'm-star', 'aria-hidden': 'true' }, '✦'), `${greeting(now)} · ${moonText(now)}`);
 
   const onHeadClick = (e) => {
-    if (e.target.closest('.moon-chip')) return;
+    if (e.target.closest('.moon-chip, .day-tag')) return;
     const moon = $('.o-home .moon');
     if (!moon) return;
     const r = moon.getBoundingClientRect();
@@ -675,7 +675,8 @@ function renderHome() {
   const els = [
     h('header', { class: 'v-head', onclick: onHeadClick },
       moonBtn,
-      h('h1', { class: 'v-title' }, `${TH_DAYS_FULL[now.getDay()]} ${now.getDate()} ${TH_MONTHS[now.getMonth()]}`)),
+      h('h1', { class: 'v-title' }, `${TH_DAYS_FULL[now.getDay()]} ${now.getDate()} ${TH_MONTHS[now.getMonth()]}`),
+      dayTag(now)),
   ];
   if (notStarted) els.push(h('div', { class: 'notice' },
     'ยังไม่ได้ใส่ยอดตั้งต้นของกระเป๋า ยอดคงเหลือจะยังไม่ตรงกับเงินจริง',
@@ -691,6 +692,15 @@ function renderHome() {
   els.push(recentSection(b.recent));
   els.push(skyCard(now));
   $('#v-home').replaceChildren(...els);
+}
+
+// ป้าย "วันนี้วันอะไร" (ข้อมูลใน days.js): แตะแล้วตัวประจำวันบินผ่านอีกรอบ + บอกเกร็ดของวันนี้
+function dayTag(now) {
+  const d = todayDay(now);
+  return h('button', {
+    type: 'button', class: 'day-tag' + (d.special ? ' special' : ''), 'aria-label': `วันนี้: ${d.name} แตะเพื่อดูเกร็ดของวันนี้`,
+    onclick: () => { buzz(6); dayFly(new Date()); toast(d.note); }
+  }, h('span', { class: 'dt-emo', 'aria-hidden': 'true' }, d.emoji), d.name);
 }
 
 // ---------- การ์ด "ท้องฟ้าคืนนี้" (ข้อมูลจาก sky.js คำนวณในเครื่อง) ----------
@@ -2991,6 +3001,7 @@ $('#main').addEventListener('focusout', () => {
 });
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { buzz(5); go(b.dataset.view); }));
 meteorWelcome(new Date());   // ดาวตกต้อนรับตอนเปิดแอพ (คืนฝนดาวตกมี 3 ดวง)
+dayFlyWelcome();             // ตัวประจำวันบินผ่าน (days.js)
 $('#btn-add').addEventListener('pointerdown', () => bhReflex('tap'));
 $('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
 // ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจดกลับเข้าหลุมดำ (ไม่ออกจากแอพ)

@@ -278,6 +278,16 @@ main { max-width: 560px; margin: 0 auto; padding: 0 16px 120px; overflow-x: clip
 }
 .moon-chip .m-star { color: var(--gold); font-size: 11px; line-height: 1; }
 .moon-chip:active, .moon-chip.is-pressed { background: var(--ink-soft); color: var(--text); transform: scale(.96); }
+/* ป้ายวันนี้วันอะไร (days.js) ใต้วันที่: วันสำคัญมีขอบสีทอง วันธรรมดาเป็นสีประจำวัน */
+.day-tag {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  margin: 8px 0 0 -2px; padding: 5px 12px 5px 8px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); text-align: left;
+}
+.day-tag.special { color: var(--text); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+.day-tag .dt-emo { font-size: 16px; line-height: 1; }
+.day-tag:active { transform: scale(.96); }
 .v-title {
   display: block; margin: 0; font-size: 30px; line-height: 1.15; font-weight: 700;
   letter-spacing: -0.025em; color: var(--text);
@@ -1570,7 +1580,7 @@ body.sheet-open .fab .bh-warp { display: none; }
   @keyframes pop-in { from { opacity: 0; transform: scale(.7); } }
   .wcard { transition: transform var(--d1) var(--e-pop); }
 
-  .icon-btn, .btn, .tx, .chip, .tf-chip, .cat-pill, .stamp, .when-pill, .day-chip, .step, .keypad button, .search-x, .tx-del, .fab, .db i, .moon-chip, .sky-wish {
+  .icon-btn, .btn, .tx, .chip, .tf-chip, .cat-pill, .stamp, .when-pill, .day-chip, .step, .keypad button, .search-x, .tx-del, .fab, .db i, .moon-chip, .day-tag, .sky-wish {
     transition: transform .18s var(--ease-spring), background-color .16s ease, border-color .16s ease, color .16s ease, opacity .16s ease;
   }
   .fab svg { transition: transform .28s var(--ease-spring); }
@@ -1762,6 +1772,13 @@ body.sheet-open .fab .bh-warp { display: none; }
   content: ""; position: absolute; inset: 0; opacity: .8;
   background: var(--img-dust) 0 50% / 180px 360px repeat-x;
 }
+/* ตัวประจำวันบินผ่าน (days.js dayFly) เล่นครั้งเดียวแล้วลบทิ้ง อยู่เหนือการ์ดแต่ใต้แผ่นจด/แถบเมนู */
+.day-fx { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+body.sheet-anim .day-fx, body.sheet-covered .day-fx { visibility: hidden; }
+.day-fx .df { position: absolute; left: 0; top: 0; margin: -15px 0 0 -15px; font-size: 30px; line-height: 1; font-style: normal; opacity: 0; }
+.day-fx .df-sm { font-size: 22px; margin: -11px 0 0 -11px; }
+.day-fx .df-spark { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0 40%, rgba(255, 214, 120, .9) 70%, transparent); }
 /* ดาวตก: สร้างทีละดวงจาก JS (meteor()) เล่นครั้งเดียวแล้วลบทิ้ง */
 .meteor {
   position: absolute; width: 130px; height: 1.6px; border-radius: 2px; pointer-events: none; opacity: 0;

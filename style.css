@@ -1221,6 +1221,63 @@ body.sheet-open .fab .bh-warp { display: none; }
 .stamp span.num { font-size: 12px; color: var(--muted); font-weight: 500; }
 .stamp:active, .stamp.is-pressed { background: var(--soft); transform: scale(.95); }
 
+/* ---------- ปุ่มจดเร็ว: แถวบนหน้าภาพรวม + หน้าจัดการ + โน้ตที่เคยจด ---------- */
+.sec-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sec-link { border: 0; background: none; padding: 2px 4px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.quick .sec-head { margin-bottom: 8px; }
+.quick-hint { font-size: 12px; color: var(--muted); }
+.quick .chips.scroll { margin: 0 -16px; padding: 2px 16px 4px; }
+.stamp.qk { background: var(--surface-2); border-style: solid; border-color: var(--border-card); box-shadow: var(--shadow-xs); min-height: 48px; }
+.stamp.qk.inc .st-ic { background: var(--green-soft); color: var(--green); }
+.stamp.qk.inc span.num { color: var(--green); }
+.stamp.qk.add { border-style: dashed; border-color: color-mix(in srgb, var(--ink) 38%, var(--line)); box-shadow: none; background: transparent; }
+.note-sugs { margin-top: 8px; }
+.note-sugs[hidden] { display: none !important; }
+.chip.note-sug { display: inline-flex; align-items: center; gap: 6px; }
+.chip.note-sug .num { font-size: 12px; color: var(--muted); }
+.keep-preset {
+  margin-top: 8px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 38%, var(--line)); background: none; color: var(--ink); font-size: 13px; font-weight: 600;
+}
+.pm-head { align-items: center; }
+.pm-title { margin: 0; font-size: 18px; font-weight: 700; flex: 1; }
+.pm-count { font-size: 13px; color: var(--muted); padding-right: 6px; }
+.pm-hint { margin: 2px 2px 10px; }
+.pm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pm-row {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 8px 8px 4px;
+  border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border-card);
+}
+.pm-row::after {   /* เงาตอนยกขึ้น: แยกเป็นชั้นของตัวเองแล้วจางเข้า (ไม่ animate box-shadow) */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: 0 14px 30px rgba(10, 16, 30, .28), 0 3px 8px rgba(10, 16, 30, .12);
+}
+.pm-row.lift { z-index: 2; }
+.pm-row.lift::after { opacity: 1; }
+.pm-handle {
+  flex: none; width: 34px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 15px; letter-spacing: -3px;
+  touch-action: none; cursor: grab; display: grid; place-items: center; border-radius: 10px;
+}
+.pm-row.lift .pm-handle { color: var(--ink); cursor: grabbing; }
+.pm-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--ink-soft); color: var(--ink); font-weight: 700; font-size: 14px; }
+.pm-row.inc .pm-ic { background: var(--green-soft); color: var(--green); }
+.pm-txt { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.pm-txt b { font-weight: 600; font-size: 15px; }
+.pm-txt .num { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-row.inc .pm-txt .num { color: var(--green); }
+.pm-edit, .pm-del { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: var(--muted); display: grid; place-items: center; }
+.pm-del.confirm { width: auto; padding: 0 12px; background: var(--red-soft, rgba(192, 53, 46, .12)); color: var(--red); font-weight: 700; font-size: 14px; }
+.pm-add { width: 100%; margin-top: 12px; display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
+.pm-form { padding: 14px; margin-bottom: 14px; display: grid; gap: 10px; }
+.pm-form h3 { margin: 0; font-size: 15px; }
+.pm-field { display: grid; gap: 5px; }
+.pm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pm-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pm-seg button { height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; }
+.pm-seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.pm-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.pm-err { margin: 0; }
+
 /* เลือกหมวดโฉมใหม่: ป้ายหมวดกะทัดรัด อ่านเต็มคำ ไม่ตัดชื่อ ไม่กินพื้นที่หน้าจอ */
 .cat-flow {
   display: flex; flex-wrap: wrap; gap: 7px;
@@ -1465,6 +1522,9 @@ body.sheet-open .fab .bh-warp { display: none; }
   /* การ์ดจอเบา ๆ ตอนแผ่นจดเปิด (setCover ใน app.js):
      sheet-anim = ระหว่างเลื่อนขึ้น ซ่อนดาวที่ขยับ/ของประจำหน้า, sheet-covered = เปิดเสร็จ ซ่อนท้องฟ้า+หน้าข้างหลัง (แผ่นจดบังอยู่แล้ว กดตัวเลขลื่น)
      ตอนปิดต้องเอา sheet-covered ออกแล้วรอ 2 เฟรมก่อนเลื่อนลง (closeSheet ทำให้) ไม่งั้นหน้าข้างหลังยังวาดไม่เสร็จ แผ่นจดเลื่อนลงจะสะดุด */
+  .pm-list.dragging .pm-row:not(.lift) { transition: transform .18s cubic-bezier(.2, 0, 0, 1); }   /* แถวอื่นเลื่อนหลบตอนลาก */
+  .pm-row::after { transition: opacity .16s ease; }
+  .pm-row.lift { transition: none; }
   body.sheet-anim .sky .sky-near, body.sheet-anim .sky .sky-tws, body.sheet-anim .sky .sky-obj { opacity: 0; transition: none; }
   body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; transition: none; }
   body.sheet-open.sheet-covered .fab .bh-infall { opacity: 0 !important; }

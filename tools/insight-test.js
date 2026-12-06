@@ -98,6 +98,14 @@ ok('คาดการณ์: หักบิลที่ยังไม่จ�
   assert.strictEqual(fc.incomeSum, 15000);
   assert.ok(Math.abs(fc.end - (20000 - 2159 + 15000 - fc.disc)) < 0.01);
 });
+ok('กด "ไม่ใช่บิล": ไม่หักในคาดการณ์ ไปนับเป็นใช้จ่ายทั่วไปแทน และเอาคืนได้', () => {
+  const sp = rec.find((r) => r.cat === 'Subscriptions');
+  const f2 = I.insForecast(rows, today, 20000, [sp.key]);
+  assert.ok(!f2.rec.some((r) => r.key === sp.key));
+  assert.deepStrictEqual(f2.hidden, [{ key: sp.key, name: sp.name }]);
+  assert.strictEqual(f2.billsSum, 2000);
+  assert.ok(f2.disc > fc.disc);   // Spotify กลายเป็นค่าใช้จ่ายทั่วไป
+});
 ok('เรียนรู้ว่าเสาร์อาทิตย์ใช้เยอะกว่าวันธรรมดา', () => {
   const w = fc.weekday;
   assert.ok(w[6] > 1.5 * w[3] && w[0] > 1.5 * w[2], w.map((v) => v.toFixed(2)).join(' '));

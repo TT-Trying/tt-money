@@ -218,16 +218,20 @@ function insTune(x, start, endDay) {
 // สิ้นเดือนเหลือ ≈ เงินใช้ได้ตอนนี้ − บิลที่ยังไม่จ่าย + รายรับประจำที่ยังไม่เข้า − ใช้จ่ายทั่วไปที่น่าจะเกิดอีก
 // (รายรับที่ไม่ประจำไม่เดา: คาดแบบระวังตัวไว้ก่อน)
 const INS_MIN_DAYS = 7;
-function insForecast(rows, today, avail) {
+// notBill = key ของรายการที่เจ้าของบอกว่า "ไม่ใช่บิล" ไม่นับเป็นรายการประจำ (กลับไปนับเป็นใช้จ่ายทั่วไป)
+function insForecast(rows, today, avail, notBill) {
   const tN = insDayNum(today);
-  const rec = insRecurring(rows, today);
+  const nb = new Set(notBill || []);
+  const all = insRecurring(rows, today);
+  const rec = all.filter((r) => !nb.has(r.key));
+  const hidden = all.filter((r) => nb.has(r.key)).map((r) => ({ key: r.key, name: r.name }));
   const trusted = rec.filter((r) => r.conf >= INS_TRUST && !r.paid);
   const bills = trusted.filter((r) => r.sign < 0 && r.daysUntil >= -10);    // เลยกำหนดมานานแล้ว = เดือนนี้อาจไม่จ่าย
   const incomes = trusted.filter((r) => r.sign > 0 && r.daysUntil >= -3);
   const sum = (a) => Math.round(a.reduce((s, r) => s + r.amount, 0) * 100) / 100;
   const recKeys = new Set(rec.map((r) => r.key));
   const billPaidToday = rows.filter((r) => r.day === tN && r.type === 'Expense' && recKeys.has(r.key)).reduce((s, r) => s - r.delta, 0);
-  const base = { rec, bills, incomes, billsSum: sum(bills), incomeSum: sum(incomes), billPaidToday };
+  const base = { rec, hidden, bills, incomes, billsSum: sum(bills), incomeSum: sum(incomes), billPaidToday };
 
   const past = rows.filter((r) => r.day <= tN);
   if (!past.length) return { ...base, learning: true, days: 0 };

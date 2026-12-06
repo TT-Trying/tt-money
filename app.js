@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.11.1';
+const APP_VERSION = '2.12.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -61,6 +61,7 @@ const S = {
   typeFilter: 'all',
   openWallets: new Set(),  // กระเป๋าที่กางอยู่ (คงไว้หลังรีเฟรช)
   drafts: {},              // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
+  notBill: LS.get('ttm_notbill', []),   // key รายการที่เจ้าของกด "ไม่ใช่บิล" (เก็บในเครื่องนี้)
   hist: LS.get('ttm_hist', null)   // ประวัติ 12 เดือนย้อนหลัง (แบบย่อ) ให้ insight.js เรียนรู้ { cur, at, months: { 'YYYY-MM': [แถวย่อ] } }
 };
 for (const [m, data] of Object.entries(LS.get('ttm_lists', {}))) S.lists[m] = { data, epoch: 0 };
@@ -267,7 +268,7 @@ function refresh(silent) {
     render({ bg: true });
     if (S.view === 'list' && S.month) loadList(S.month, true);
     else if (!S.lists[curMonth()] || S.lists[curMonth()].dirty) loadList(curMonth(), true);   // เตรียมไว้ สลับแท็บแล้วขึ้นทันที
-    setTimeout(ensureHistory, 3000);   // หลัง animation ตอนเปิดแอพจบ (โหลดเสร็จแล้วหน้าแรกต้องวาดใหม่ 1 ครั้ง)
+    setTimeout(() => { ensureHistory(); warmGuess(); }, 3000);   // หลัง animation ตอนเปิดแอพจบ (โหลดเสร็จแล้วหน้าแรกต้องวาดใหม่ 1 ครั้ง)
   })();
   return refreshP;
 }
@@ -1182,21 +1183,22 @@ async function ensureHistory() {
     S.hist = { cur: cm, at: Date.now(), months: Object.fromEntries(months.map((m) => [m, got[m].filter((t) => !t.deleted).map(histPack)])) };
     LS.set('ttm_hist', S.hist);
     if (S.view === 'home') render({ bg: true });
+    warmGuess();
   } catch (e) { /* ลองใหม่ตอนซิงค์รอบหน้า */ } finally { histLoading = false; }
 }
 // ลายเซ็นของข้อมูลที่การ์ดคาดการณ์ใช้ (ใส่ใน viewSig ของหน้าภาพรวม ไม่งั้นโหลดประวัติเสร็จแล้วหน้าไม่อัปเดต)
 function homeDataSig() {
   const L = S.lists[curMonth()];
-  return oid(S.hist) + '/' + (L ? oid(L.data) + ':' + L.epoch : '-') + '/' + ymdOf(new Date());
+  return oid(S.hist) + '/' + (L ? oid(L.data) + ':' + L.epoch : '-') + '/' + ymdOf(new Date()) + '/' + S.notBill.join(',');
 }
-let insMemo = { key: '', val: null };
-function insightData(avail) {
-  if (!S.boot) return null;
-  const cm = curMonth(), today = ymdOf(new Date());
-  const ws = wallets();
-  const key = [dataSig(), homeDataSig(), avail, ws.map((w) => w.name + ':' + w.type).join(','),
+// รายการทั้งหมดที่ใช้เรียน (เดือนนี้ + 12 เดือนก่อน) คืน array เดิมถ้าข้อมูลไม่เปลี่ยน (insight + ผู้ช่วยตอนจดใช้ร่วมกัน)
+let histMemo = { key: '', items: [] };
+function historyItems() {
+  if (!S.boot) return [];
+  const cm = curMonth();
+  const key = [dataSig(), homeDataSig(),
     Array.from({ length: HIST_MONTHS }, (_, i) => { const L = S.lists[shiftMonth(cm, -(i + 1))]; return L ? oid(L.data) : 0; }).join('.')].join('|');
-  if (insMemo.key === key) return insMemo.val;
+  if (histMemo.key === key) return histMemo.items;
   const items = [];
   const cur = deriveListFor(cm);
   if (cur) items.push(...cur.items);
@@ -1206,10 +1208,21 @@ function insightData(avail) {
     if (S.lists[m]) items.push(...deriveListFor(m).items);
     else if (S.hist && S.hist.months && S.hist.months[m]) items.push(...S.hist.months[m].map(histUnpack));
   }
+  histMemo = { key, items };
+  return items;
+}
+let insMemo = { key: '', val: null };
+function insightData(avail) {
+  if (!S.boot) return null;
+  const today = ymdOf(new Date());
+  const ws = wallets();
+  const items = historyItems();
+  const key = [oid(items), today, avail, ws.map((w) => w.name + ':' + w.type).join(','), S.notBill.join(',')].join('|');
+  if (insMemo.key === key) return insMemo.val;
   let val = null;
   try {
     const rows = insRows(items, ws.filter((w) => w.type === 'Savings').map((w) => w.name));
-    val = insForecast(rows, today, avail);
+    val = insForecast(rows, today, avail, S.notBill);
   } catch (e) { console.error(e); }
   insMemo = { key, val };
   return val;
@@ -1239,14 +1252,24 @@ function billRow(r) {
     h('span', { class: 'fb-r' },
       h('span', { class: 'fb-a num bal ' + (r.sign > 0 ? 'pos' : '') }, (r.sign > 0 ? '+' : '') + money(r.paid ? r.paid.amount : r.amount)),
       h('span', { class: 'fb-st ' + stCls }, st))];
+  // ไม่ใช่บิล: แอพเดาผิด กดแล้วไม่นับเป็นรายการประจำ (กลับไปนับเป็นใช้จ่ายทั่วไป) มีเอาคืนใน toast และท้ายการ์ด
+  const nb = h('button', { type: 'button', class: 'fb-x', 'aria-label': `${r.name} ไม่ใช่รายการประจำ`, title: 'ไม่ใช่รายการประจำ',
+    onclick: () => { buzz(6); setNotBill(r.key, true); toast(`ไม่นับ ${r.name} เป็นรายการประจำแล้ว`, { label: 'เอาคืน', fn: () => setNotBill(r.key, false) }); } }, uiIcon('close', 14));
   // แตะบิลที่ยังไม่จ่าย = เปิดแผ่นจดที่กรอกให้แล้ว (โอนย้ายกรอกแบบนี้ไม่ได้ เลยเป็นแถวเฉย ๆ)
   if (!r.paid && r.type !== 'Transfer') {
-    return h('li', null, h('button', { type: 'button', class: 'fb-row', onclick: () => {
+    return h('li', { class: 'fb-li' }, h('button', { type: 'button', class: 'fb-row', onclick: () => {
       buzz(6);
       openEntry(null, { preset: { type: r.type, category: r.cat, label: r.note, amount: r.amount, wallet: r.wallet }, plain: true });
-    } }, kids));
+    } }, kids), nb);
   }
-  return h('li', null, h('div', { class: 'fb-row' + (r.paid ? ' is-done' : '') }, kids));
+  return h('li', { class: 'fb-li' }, h('div', { class: 'fb-row' + (r.paid ? ' is-done' : '') }, kids), nb);
+}
+function setNotBill(key, on) {
+  const s = new Set(S.notBill);
+  if (on) s.add(key); else s.delete(key);
+  S.notBill = [...s];
+  LS.set('ttm_notbill', S.notBill);
+  render({ bg: true });
 }
 // การ์ด "คาดการณ์สิ้นเดือน": ตัวเลขหลัก + ที่มาของตัวเลข + วันไหนมักใช้เยอะ + รายการประจำ
 function forecastCard(avail) {
@@ -1286,6 +1309,11 @@ function forecastCard(avail) {
   if (f.rec.length) {
     els.push(h('h3', { class: 'fc-h3' }, 'รายการประจำที่เจอ'),
       h('ul', { class: 'fc-bills' }, f.rec.map(billRow)));
+  }
+  if (f.hidden && f.hidden.length) {
+    els.push(h('div', { class: 'fc-hidden' }, h('span', null, 'ไม่นับเป็นรายการประจำ:'),
+      f.hidden.map((x) => h('button', { type: 'button', class: 'chip', 'aria-label': `นับ ${x.name} เป็นรายการประจำอีกครั้ง`,
+        onclick: () => { buzz(6); setNotBill(x.key, false); } }, x.name, ' ↺'))));
   }
   els.push(h('p', { class: 'fc-foot' }, f.learning
     ? 'ยิ่งจดนาน ยิ่งเดาแม่น'
@@ -1401,10 +1429,15 @@ function delButton(t, li) {
 // ------------------------------------------------------------ list (+ ค้นหา)
 const SEARCH_MONTHS = 12;
 const share = (t) => Number(t.myShare !== undefined && t.myShare !== '' ? t.myShare : t.amount) || 0;
+// ค้นหา: ตัดวรรณยุกต์/เว้นวรรคก่อนเทียบ (guess.js) แล้วยอมให้สะกดผิดได้นิดหน่อย  0 = ตรง, 1 = ใกล้เคียง, -1 = ไม่ตรง
+const TX_HAY = new WeakMap();
 function txMatches(t, words) {
-  const hay = [t.note, t.category, t.subCategory, t.wallet, t.toWallet, TYPE_LABEL[t.type], String(t.amount), money(t.amount)]
-    .filter(Boolean).join(' ').toLowerCase();
-  return words.every((w) => hay.includes(w));
+  let hay = TX_HAY.get(t);
+  if (hay === undefined) {
+    hay = gsNorm([t.note, t.category, t.subCategory, t.wallet, t.toWallet, TYPE_LABEL[t.type], String(t.amount), money(t.amount)].filter(Boolean).join(' '));
+    TX_HAY.set(t, hay);
+  }
+  return gsMatch(words, hay);
 }
 function groupByDay(items) {
   const groups = [];
@@ -1482,7 +1515,7 @@ function fillListResults() {
   const box = $('#list-results');
   if (!box) return true;
   const q = (S.q || '').trim().toLowerCase();
-  if (q) return fillSearch(box, q.split(/\s+/));
+  if (q) return fillSearch(box, gsWords(q));
   S.list = deriveListFor(S.month);
   if (!S.list) {
     if (S.listErr[S.month]) {
@@ -1542,13 +1575,20 @@ function dayBars(items, exp) {
 function fillSearch(box, words) {
   const scopeAll = S.searchScope === 'all';
   const months = scopeAll ? Array.from({ length: SEARCH_MONTHS }, (_, i) => shiftMonth(curMonth(), -i)) : [S.month];
-  let items = [];
+  let exact = [], near = [];
   let missing = 0;
   for (const m of months) {
     const L = deriveListFor(m);
-    if (L) items = items.concat(L.items.filter((t) => (S.typeFilter === 'all' || t.type === S.typeFilter) && txMatches(t, words)));
-    else missing++;
+    if (!L) { missing++; continue; }
+    for (const t of L.items) {
+      if (S.typeFilter !== 'all' && t.type !== S.typeFilter) continue;
+      const r = txMatches(t, words);
+      if (r === 0) exact.push(t); else if (r === 1) near.push(t);
+    }
   }
+  // เจอตรง ๆ = โชว์เฉพาะที่ตรง (มีปุ่มรวมที่สะกดใกล้เคียง)  ไม่เจอตรง ๆ = โชว์ที่สะกดใกล้เคียงเลย
+  const useNear = !exact.length || S.searchNear;
+  let items = useNear ? exact.concat(near) : exact;
   items.sort((a, z) => normDT(z.dateTime).localeCompare(normDT(a.dateTime)));
   const scope = h('div', { class: 'chips' },
     h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!scopeAll), onclick: () => { S.searchScope = 'month'; fillListResults(); } }, 'เฉพาะ ' + monthLabel(S.month)),
@@ -1556,7 +1596,10 @@ function fillSearch(box, words) {
   const exp = round2(items.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
   const inc = round2(items.filter((t) => t.type === 'Income').reduce((s, t) => s + Number(t.amount || 0), 0));
   const summary = h('div', { class: 'dream-sum search-sum' },
-    h('div', null, h('b', null, `พบ ${items.length} รายการ`), missing ? h('span', { class: 'muted loading-dots' }, ` กำลังโหลดอีก ${missing} เดือน`) : null),
+    h('div', null, h('b', null, !exact.length && near.length ? `ไม่เจอตรง ๆ · ที่สะกดใกล้เคียง ${near.length} รายการ` : `พบ ${items.length} รายการ`),
+      missing ? h('span', { class: 'muted loading-dots' }, ` กำลังโหลดอีก ${missing} เดือน`) : null,
+      exact.length && near.length ? h('button', { type: 'button', class: 'chip near-chip', 'aria-pressed': String(!!S.searchNear),
+        onclick: () => { S.searchNear = !S.searchNear; fillListResults(); } }, `รวมที่สะกดใกล้เคียง (${near.length})`) : null),
     items.length ? h('div', { class: 'num' },
       exp ? h('span', null, 'จ่ายรวม ', h('b', { class: 'neg bal' }, money(exp))) : null,
       inc ? h('span', null, 'รับรวม ', h('b', { class: 'pos bal' }, money(inc))) : null) : null);
@@ -1564,7 +1607,7 @@ function fillSearch(box, words) {
   box.replaceChildren(scope, summary,
     ...(items.length ? groupByDay(shown) : [h('div', { class: 'empty' }, h('div', { class: 'empty-ico' }, uiIcon('search', 22)),
       h('p', { class: 'muted' }, scopeAll ? 'ไม่เจอรายการที่ตรงกัน' : 'ไม่เจอในเดือนนี้ ลองกด "ย้อนหลัง 12 เดือน"'))]),
-    items.length > shown.length ? h('p', { class: 'muted' }, `แสดง 200 รายการล่าสุด พิมพ์คำค้นให้เจาะจงขึ้นเพื่อดูที่เหลือ`) : null);
+    items.length > shown.length ? h('p', { class: 'muted' }, `แสดง 200 รายการล่าสุด พิมพ์คำค้นให้เจาะจงขึ้นเพื่อดูที่เหลือ`) :'');   // replaceChildren ไม่ข้าม null (จะขึ้นคำว่า null)
   return true;
 }
 
@@ -2099,7 +2142,8 @@ function openEntry(tx, opts) {
       rentForMonth: curMonth(), customCat: false, timeNow: true, whenOpen: false
     };
   }
-  if (opts && opts.preset) applyPreset(S.form, opts.preset);   // กดปุ่มจดเร็วจากหน้าภาพรวม: กรอกให้ แก้ได้ก่อนบันทึก
+  if (opts && opts.preset) { applyPreset(S.form, opts.preset); S.form.catBy = S.form.noteBy = 'preset'; }   // กดปุ่มจดเร็วจากหน้าภาพรวม: กรอกให้ แก้ได้ก่อนบันทึก
+  else if (!tx) autoGuess(S.form);   // จดใหม่: แอพเดาจากเวลา/วัน/นิสัยที่ผ่านมา แล้วกรอกให้เลย
   S.segPrev = null;
   S.sheetMode = 'entry';
   showSheet(opts);
@@ -2334,8 +2378,20 @@ function saveFx(type) {
 async function submitEntry() {
   const f = S.form;
   if (!f || !sheetOpen() || S.fxBusy) return;
+  const fromGuess = !f.amount && f.amountGuess > 0 && !f.editId;
+  if (fromGuess) f.amount = String(f.amountGuess);   // ไม่ได้พิมพ์ยอด = ใช้ยอดที่เดาไว้
   const problem = validate(f);
-  if (problem) { showEntryError(problem); return; }
+  if (problem) { if (fromGuess) f.amount = ''; showEntryError(problem); return; }
+  // ยอดต่างจากปกติของหมวดนี้มาก (น่าจะพิมพ์ศูนย์เกิน/ขาด): ถามก่อนครั้งหนึ่ง กดบันทึกซ้ำ = ยืนยัน
+  const amtSig = f.type + '|' + f.category + '|' + f.amount;
+  if (f.type !== 'Transfer' && f.amtOk !== amtSig && !(f.editId && Number(f.amount) === Number(f.orig.amount))) {
+    const chk = gsAmountCheck(guessModel(), f.type, f.category, Number(f.amount));
+    if (chk) {
+      f.amtOk = amtSig;
+      showEntryError(`ปกติ${f.category} ~฿${money(chk.typical)} ${chk.zeros ? (chk.high ? 'ศูนย์เกินหรือเปล่า?' : 'ศูนย์ขาดหรือเปล่า?') : 'ยอดนี้ต่างจากปกติมาก'} ถูกแล้วกดบันทึกอีกครั้ง`);
+      return;
+    }
+  }
   if (f.wallet && f.type !== 'Transfer' && f.category) { const m = LS.get('ttm_catWallet', {}); m[f.category.trim()] = f.wallet; LS.set('ttm_catWallet', m); }
   if (f.timeNow) f.dateTime = f.dateTime.slice(0, 11) + nowHM();   // 'ตอนนี้' = เวลาตอนกดบันทึก
   const saved = { ...f };
@@ -2470,6 +2526,10 @@ function updateAmount(mode, woke) {
       ], { duration: 240, delay: i * 24, easing: 'cubic-bezier(.28, 1.28, .52, 1)', fill: 'backwards' });
     });
     springEl(curSym, [{ transform: 'scale(.82)' }, { transform: 'scale(1.1)', offset: 0.5 }, { transform: 'scale(1)' }], 240);
+  } else if (!a && S.form.amountGuess > 0) {
+    // ยอดที่เดาไว้: ตัวจาง ๆ กดบันทึกเลย = ใช้ยอดนี้, กดตัวเลข = พิมพ์ทับ
+    amtEl = h('span', { class: 'amt guess' }, '~' + money(S.form.amountGuess));
+    d.replaceChildren(curSym, amtEl);
   } else {
     amtEl = h('span', { class: 'amt' }, shown);
     d.replaceChildren(curSym, amtEl);
@@ -2482,7 +2542,8 @@ function updateAmount(mode, woke) {
   }
   const save = $('#entry-save');
   if (save) {
-    save.replaceChildren(...[h('span', null, 'บันทึก'), Number(a) > 0 ? h('small', { class: 'num' }, '฿' + shown) : null].filter(Boolean));
+    const g = !a && S.form.amountGuess > 0 ? money(S.form.amountGuess) : null;
+    save.replaceChildren(...[h('span', null, 'บันทึก'), Number(a) > 0 ? h('small', { class: 'num' }, '฿' + shown) : g ? h('small', { class: 'num' }, '฿' + g) : null].filter(Boolean));
     if (woke || mode === 'preset') {
       springEl(save, [{ transform: 'scale(.95)' }, { transform: 'scale(1.03)', offset: 0.5 }, { transform: 'scale(1)' }], 250);
     }
@@ -2632,7 +2693,8 @@ function whenPanel(f, set) {
     const ymd = ymdOf(x);
     const i = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - new Date(x.getFullYear(), x.getMonth(), x.getDate())) / 864e5);
     return h('button', { type: 'button', class: 'day-chip', 'aria-pressed': String(ymd === d),
-      onclick: () => set({ dateTime: ymd + 'T' + (f.timeNow && i !== 0 ? '12:00' : f.dateTime.slice(11, 16)), timeNow: f.timeNow && i === 0 }, true, { day: ymd }) },
+      // จดย้อนหลัง: ตั้งเวลาเป็นเวลาที่มักจ่ายรายการนี้ (เรียนจากที่เคยจด) ไม่รู้ค่อยใช้เที่ยง
+      onclick: () => set({ dateTime: ymd + 'T' + (f.timeNow && i !== 0 ? (usualTime(f) || '12:00') : f.dateTime.slice(11, 16)), timeNow: f.timeNow && i === 0, snapUsual: f.timeNow && i !== 0 }, true, { day: ymd }) },
       h('span', { class: 'dw' }, i === 0 ? 'วันนี้' : i === 1 ? 'เมื่อวาน' : TH_DAYS[x.getDay()]),
       h('b', { class: 'num' }, x.getDate()),
       h('span', { class: 'dm' }, TH_MONTHS[x.getMonth()]));
@@ -2648,8 +2710,11 @@ function whenPanel(f, set) {
   other.addEventListener('click', () => { try { other.showPicker(); } catch (e) { /* บาง browser เปิดเอง */ } });
 
   const isToday = d === ymdOf(today);
+  const usual = usualTime(f);
   const slots = h('div', { class: 'chips' },
     isToday ? h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!f.timeNow), onclick: () => set({ dateTime: d + 'T' + nowHM(), timeNow: true }) }, 'ตอนนี้') : null,
+    usual && !TIME_SLOTS.some((x) => x[1] === usual) ? h('button', { type: 'button', class: 'chip usual', 'aria-pressed': String(!f.timeNow && t === usual),
+      onclick: () => set({ dateTime: d + 'T' + usual, timeNow: false }) }, `ปกติ ${usual}`) : null,
     TIME_SLOTS.map(([lbl, hm]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!f.timeNow && t === hm),
       onclick: () => set({ dateTime: d + 'T' + hm, timeNow: false }) }, `${lbl} ${hm.slice(0, 2)}`)));
   const step = (mins, label) => h('button', { type: 'button', class: 'step', 'aria-label': label,
@@ -2690,12 +2755,149 @@ function whenPanel(f, set) {
     h('button', { type: 'button', class: 'btn when-done', onclick: () => set({ whenOpen: false }) }, 'เสร็จ'));
 }
 
+// ------------------------------------------------------------ ผู้ช่วยตอนจด (algorithm อยู่ใน guess.js)
+// f.catBy / f.noteBy = ใครเป็นคนใส่: 'guess' (แอพเดา) | 'note' (เดาหมวดจากโน้ต) | 'preset' | 'sug' (แตะโน้ตที่เคยจด) | 'user'
+// ของที่แอพใส่เอง แอพเปลี่ยนให้ได้ ของที่เธอเลือกเอง แอพไม่แตะ
+let gsMemo = { items: null, M: null };
+// สร้างโมเดลรอไว้ตอนเครื่องว่าง: เปิดแผ่นจดแล้วเดาได้ทันที ไม่ไปแย่งจังหวะ animation ตอนเปิด
+const warmGuess = () => (window.requestIdleCallback || ((fn) => setTimeout(fn, 200)))(() => { if (!sheetOpen()) guessModel(); });
+function guessModel() {
+  if (!S.boot) return null;
+  const items = historyItems();
+  if (gsMemo.items === items) return gsMemo.M;
+  let M = null;
+  try { M = gsBuild(items); } catch (e) { console.error(e); }
+  gsMemo = { items, M };
+  return M;
+}
+function formCtx(f) {
+  const dt = f.timeNow ? nowLocal() : f.dateTime;
+  const day = insDayNum(dt.slice(0, 10));
+  return { day, minute: +dt.slice(11, 13) * 60 + +dt.slice(14, 16), dow: (day + 4) % 7 };
+}
+const GUESS_FILL = 0.6;   // มั่นใจ ≥60% ถึงกรอกให้ (เจ้าของอยากให้เดาน้อยแต่ชัวร์) ต่ำกว่านี้โชว์แค่ชิปให้แตะ
+function applyGuess(f, g) {
+  f.category = g.category; f.note = g.note; f.customCat = false; f.subCategory = '';
+  if (!f.walletTouched) f.wallet = g.wallet && walletNames().includes(g.wallet) ? g.wallet : walletForCategory(g.category, f.wallet);
+  f.amountGuess = g.amount > 0 ? g.amount : null;
+  f.guessKey = g.key; f.catBy = 'guess'; f.noteBy = 'guess';
+}
+function clearGuess(f) {
+  if (f.catBy === 'guess') { f.category = ''; f.catBy = null; }
+  if (f.noteBy === 'guess') { f.note = ''; f.noteBy = null; }
+  f.amountGuess = null; f.guessKey = null;
+}
+// เดาใหม่ได้เมื่อยังไม่ได้เลือกเอง (เปิดแผ่นจด, เปลี่ยนชนิด, เปลี่ยนวันเวลา)
+function autoGuess(f) {
+  if (f.editId || f.type === 'Transfer') { f.guesses = []; return; }
+  const free = (b) => !b || b === 'guess';
+  const M = guessModel();
+  f.guesses = gsPredict(M, f.type, formCtx(f), 3);
+  f.guessAcc = M && M.tried >= 10 ? { hits: M.hits1, tried: M.tried } : null;
+  if (!free(f.catBy) || !free(f.noteBy)) return;
+  const top = f.guesses[0];
+  if (top && top.prob >= GUESS_FILL) applyGuess(f, top);
+  else clearGuess(f);
+}
+// หลัง set() ในแผ่นจด: ตามแก้ของที่แอพเดาไว้
+function guessReact(f, patch) {
+  delete f.snapUsual;
+  if (f.editId) return;
+  if ('type' in patch) {
+    if (f.noteBy === 'guess') { f.note = ''; f.noteBy = null; }
+    f.catBy = null; f.amountGuess = null; f.guessKey = null;
+    autoGuess(f);
+  } else if ('dateTime' in patch && f.catBy !== 'preset') {
+    autoGuess(f);   // จดย้อนหลัง/เปลี่ยนเวลา: เดาใหม่ตามเวลานั้น (ถ้ายังไม่ได้เลือกเอง)
+    if (f.catBy === 'user') guessInCat(f);
+    // กดวันย้อนหลัง: เดาโน้ตได้แล้ว เวลาปกติอาจแม่นขึ้น (ทั้งหมวด 08:35 → อเมริกาโน่ 08:25)
+    if (patch.snapUsual) { const u = usualTime(f); if (u) f.dateTime = f.dateTime.slice(0, 11) + u; }
+  } else if (patch.catBy === 'user') {
+    guessInCat(f);
+  }
+}
+// เลือกหมวดเองแล้ว: ถ้าโน้ตยังว่าง/เป็นของที่เดา เติมรายการที่น่าจะเป็นที่สุดของหมวดนั้นตอนนี้ (แตะกาแฟ → อเมริกาโน่ ~55)
+function guessInCat(f) {
+  const M = guessModel();
+  if (f.noteBy === 'guess') { f.note = ''; f.noteBy = null; }
+  f.guessKey = null; f.amountGuess = null;
+  if (!f.note) {
+    const g = gsPredict(M, f.type, Object.assign(formCtx(f), { cat: (f.category || '').trim() }), 1)[0];
+    if (g) {
+      f.note = g.note; f.noteBy = 'guess'; f.guessKey = g.key;
+      if (!f.amount && g.amount > 0) f.amountGuess = g.amount;
+      if (!f.walletTouched && g.wallet && walletNames().includes(g.wallet)) f.wallet = g.wallet;
+      return;
+    }
+  }
+  const info = gsLabelInfo(M, f.type, f.category, f.note);
+  f.amountGuess = !f.amount && info && info.n >= 2 ? info.amount : null;
+}
+// พิมพ์โน้ต → เดาหมวด (ถ้าหมวดยังเป็นของที่แอพเลือก) + ยอดครั้งก่อน ๆ ของโน้ตนี้ แล้วอัปเดตแค่ส่วนที่เกี่ยว ไม่วาดแผ่นจดใหม่
+function noteToCategory(f) {
+  if (f.editId || f.type === 'Transfer') return;
+  const M = guessModel();
+  if (f.catBy !== 'user' && f.catBy !== 'preset' && f.note.trim()) {
+    const c = gsCatFromNote(M, f.type, f.note);
+    if (c && (c.exact || c.prob >= 0.6) && c.category !== f.category) {
+      f.category = c.category; f.catBy = 'note'; f.customCat = false; f.subCategory = '';
+      if (!f.walletTouched) {
+        const info = gsLabelInfo(M, f.type, f.category, f.note);
+        f.wallet = info && info.wallet && walletNames().includes(info.wallet) ? info.wallet : walletForCategory(f.category, f.wallet);
+      }
+    }
+  }
+  const info = gsLabelInfo(M, f.type, f.category, f.note);
+  if (!f.amount) { f.amountGuess = info && info.n >= 2 ? info.amount : null; updateAmount(false); }
+  syncSheetCat(f);
+}
+function noteCatText(f) { return `หมวด ${f.category} · เดาจากโน้ต`; }
+function syncSheetCat(f) {
+  const sheet = $('#sheet');
+  if (!sheet) return;
+  sheet.querySelectorAll('.cat-flow .cat-pill[data-cat]').forEach((b) => b.setAttribute('aria-pressed', String(!f.customCat && b.dataset.cat === f.category)));
+  sheet.querySelectorAll('[data-wgroup="main"] .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wallet === f.wallet)));
+  const c = sheet.querySelector('.sheet-ctx');
+  if (c) c.replaceChildren(sheetCtx(f));
+  const nc = $('#note-cat');
+  if (nc) { nc.hidden = f.catBy !== 'note'; nc.textContent = f.catBy === 'note' ? noteCatText(f) : ''; }
+}
+function sheetCtx(f) {
+  return f.type === 'Transfer'
+    ? h('span', null, h('b', null, f.wallet || 'เลือกกระเป๋า'), ' → ', h('b', null, f.toWallet || 'ปลายทาง'))
+    : h('span', null, h('b', null, f.wallet || 'เลือกกระเป๋า'), ' · ', f.category ? h('b', null, f.category) : 'ยังไม่เลือกหมวด',
+      f.catBy === 'guess' ? h('i', { class: 'ctx-guess' }, ' · แอพเดาให้') : null);
+}
+// เวลาที่มักจ่ายรายการที่เลือกอยู่ (ใช้ตอนจดย้อนหลัง)
+const usualTime = (f) => (f.type === 'Transfer' ? null : gsUsualTime(guessModel(), f.type, f.category, f.note));
+function guessRow(f, set) {
+  const chips = f.guesses.map((g) => {
+    const k = catIconKey(g.note) || catIconKey(g.category);
+    return h('button', { type: 'button', class: 'stamp guess', 'aria-pressed': String(f.guessKey === g.key), onclick: () => {
+      buzz(6);
+      const patch = {};
+      applyGuess(patch, g);
+      patch.walletTouched = f.walletTouched;
+      if (f.walletTouched) delete patch.wallet;
+      set(patch, true, { cat: g.category });
+    } },
+      k ? h('span', { class: 'st-ic', 'aria-hidden': 'true' }, svgIcon(k, 15)) : null,
+      h('span', { class: 'st-txt' }, h('b', null, g.note || g.category), h('span', { class: 'num' }, g.amount > 0 ? '~฿' + money(g.amount) : g.category)));
+  });
+  if (f.catBy === 'guess') chips.push(h('button', { type: 'button', class: 'stamp guess no', onclick: () => { buzz(5); clearGuess(f); set({}); } },
+    h('span', { class: 'st-txt' }, h('b', null, 'ไม่ใช่'), h('span', null, 'ล้างที่เดา'))));
+  const acc = f.guessAcc ? `เดาถูก ${Math.round(f.guessAcc.hits / f.guessAcc.tried * 100)}% จาก ${f.guessAcc.tried} ครั้งล่าสุด` : 'ยิ่งจดเยอะ ยิ่งเดาแม่น';
+  return h('div', { class: 'sec' }, h('div', { class: 'sec-row' }, h('span', { class: 'lbl' }, 'แอพเดาให้'), h('span', { class: 'guess-acc' }, acc)),
+    h('div', { class: 'chips scroll', role: 'group', 'aria-label': 'แอพเดาให้' }, chips));
+}
+
 function renderSheet() {
   const f = S.form;
   const fx = S.sheetFx || {};
   S.sheetFx = null;
   const set = (patch, rerender = true, anim) => {
     Object.assign(f, patch);
+    guessReact(f, patch);
     if (rerender) {
       S.sheetFx = anim || null;
       const y = $('.sheet-scroll') ? $('.sheet-scroll').scrollTop : 0;
@@ -2743,6 +2945,9 @@ function renderSheet() {
     h('p', { class: 'err', id: 'entry-err', role: 'alert', hidden: true })));
   if (f.whenOpen) body.push(whenPanel(f, set));
 
+  // แอพเดาให้: 3 ตัวเลือกที่น่าจะเป็นที่สุดตอนนี้ (ตัวแรกกรอกให้แล้ว) แตะเพื่อเปลี่ยน หรือ "ไม่ใช่" เพื่อล้าง
+  if (!f.editId && f.type !== 'Transfer' && f.guesses && f.guesses.length) body.push(guessRow(f, set));
+
   // ปุ่มจดเร็ว (เรียงตามที่ตั้งไว้ในหน้าจัดการ) + ลิงก์ไปจัดการ
   const presets = presetList().filter((p) => p.type === f.type);
   if (!f.editId && (presets.length || f.type !== 'Transfer')) {
@@ -2756,6 +2961,7 @@ function renderSheet() {
             const before = f.wallet;
             const patch = {};
             applyPreset(patch, p, f);
+            Object.assign(patch, { catBy: 'preset', noteBy: 'preset', amountGuess: null, guessKey: null });
             set(patch, true, { preset: p.label, cat: p.category, wallet: patch.wallet !== before ? patch.wallet : null });
           }
         },
@@ -2784,12 +2990,12 @@ function renderSheet() {
         buzz(5);
         const nextW = f.walletTouched || f.editId ? f.wallet : walletForCategory(c, f.wallet);
         set({
-          category: c, subCategory: f.category === c ? f.subCategory : '', customCat: false, wallet: nextW
+          category: c, subCategory: f.category === c ? f.subCategory : '', customCat: false, wallet: nextW, catBy: 'user'
         }, true, { cat: c, wallet: nextW !== f.wallet ? nextW : null });
       }, null, c)),
       all.length > cats.length ? pill(`ดูเพิ่ม (${all.length - cats.length})`, catPillIcon('', 'more'), null, () => set({ showAllCats: true }, true, { moreCats: TOP }), 'ghost') : null,
       f.showAllCats && all.length > TOP ? pill('ย่อลง', h('span', { class: 'ci-s' }, uiIcon('chevL', 14)), null, () => set({ showAllCats: false }), 'ghost') : null,
-      pill('หมวดใหม่', catPillIcon('', 'plus'), !!f.customCat, () => set({ customCat: true, category: '' }, true, { panel: '#custom-cat-in' }), 'ghost'));
+      pill('หมวดใหม่', catPillIcon('', 'plus'), !!f.customCat, () => set({ customCat: true, category: '', catBy: 'user' }, true, { panel: '#custom-cat-in' }), 'ghost'));
     body.push(section('หมวด', flow,
       f.customCat ? h('input', { class: 'input', id: 'custom-cat-in', type: 'text', placeholder: 'พิมพ์ชื่อหมวดใหม่', value: f.category, oninput: (e) => { f.category = e.target.value; } }) : null));
     body.push(section(f.type === 'Income' ? 'เข้ากระเป๋า' : 'จ่ายจากกระเป๋า',
@@ -2803,10 +3009,18 @@ function renderSheet() {
   // โน้ต: แนะนำจากโน้ตที่เคยจดในหมวดเดียวกัน (ของแอพเอง แทนประวัติของเบราว์เซอร์ จึงปิด autocomplete)
   const sugBox = h('div', { class: 'note-sugs chips scroll', role: 'group', 'aria-label': 'โน้ตที่เคยจด' });
   const noteIn = h('input', { class: 'input', id: 'note', type: 'text', maxlength: '120', enterkeyhint: 'done', autocomplete: 'off',
-    placeholder: 'เช่น ข้าวมันไก่ หน้ามอ', value: f.note, oninput: (e) => { f.note = e.target.value; fillNoteSugs(sugBox, f, noteIn); } });
+    placeholder: 'เช่น ข้าวมันไก่ หน้ามอ', value: f.note, oninput: (e) => {
+      f.note = e.target.value; f.noteBy = 'user'; f.guessKey = null;
+      noteToCategory(f);   // เดาหมวดจากโน้ต (ไม่วาดแผ่นจดใหม่ คีย์บอร์ดจะได้ไม่หุบ)
+      fillNoteSugs(sugBox, f, noteIn);
+    } });
   fillNoteSugs(sugBox, f, noteIn);
+  // โน้ตที่แอพเดาไว้: แตะแล้วพิมพ์ทับได้เลย (ไม่ต่อท้าย)
+  noteIn.addEventListener('focus', () => { if (f.noteBy === 'guess') try { noteIn.select(); } catch (e) { /* ignore */ } });
+  noteIn.addEventListener('beforeinput', (e) => { if (f.noteBy === 'guess' && /^insert/.test(e.inputType)) noteIn.value = ''; });
   const canKeep = !f.editId && f.type !== 'Transfer' && f.category.trim();
-  body.push(h('div', { class: 'field' }, h('label', { for: 'note', class: 'lbl' }, 'โน้ต (ไม่ใส่ก็ได้)'), noteIn, sugBox,
+  body.push(h('div', { class: 'field' }, h('label', { for: 'note', class: 'lbl' }, 'โน้ต (ไม่ใส่ก็ได้)'), noteIn,
+    h('p', { class: 'note-cat', id: 'note-cat', hidden: f.catBy !== 'note' }, f.catBy === 'note' ? noteCatText(f) : ''), sugBox,
     canKeep ? h('button', { type: 'button', class: 'keep-preset', onclick: () => keepAsPreset(f) }, uiIcon('plus', 14), 'เก็บเป็นปุ่มจดเร็ว') : null));
 
   // ตัวเลือกเสริม: เป็นปุ่มเปิด/ปิด แทนลิงก์ยาว ๆ
@@ -2853,9 +3067,7 @@ function renderSheet() {
     h('button', { type: 'button', class: 'save', id: 'entry-save', onclick: submitEntry }, 'บันทึก'));
 
   const btnClose = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ปิด', onclick: () => closeSheet({ burst: true }) }, uiIcon('close', 20));
-  const ctx = f.type === 'Transfer'
-    ? h('span', null, h('b', null, f.wallet || 'เลือกกระเป๋า'), ' → ', h('b', null, f.toWallet || 'ปลายทาง'))
-    : h('span', null, h('b', null, f.wallet || 'เลือกกระเป๋า'), ' · ', f.category ? h('b', null, f.category) : 'ยังไม่เลือกหมวด');
+  const ctx = sheetCtx(f);
   const sheet = $('#sheet');
   sheet.dataset.type = f.type;
   sheet.classList.remove('typing');
@@ -3265,10 +3477,13 @@ function noteSuggestions(f) {
   };
   ((S.boot && S.boot.recent) || []).forEach(add);
   Object.values(S.lists || {}).forEach((L) => ((L && L.data && L.data.items) || []).forEach(add));
-  const q = (f.note || '').trim().toLowerCase();
+  const q = gsWords(f.note);
+  const qn = q.join('');
+  for (const e of seen.values()) e.m = q.length ? gsMatch(q, gsNorm(e.note)) : 0;
   return [...seen.values()]
-    .filter((e) => (!f.category || e.same > 0 || q) && (!q || (e.note.toLowerCase().includes(q) && e.note.toLowerCase() !== q)))   // ยังไม่พิมพ์ = เฉพาะหมวดนี้, พิมพ์แล้ว = ค้นทุกหมวด (หมวดนี้ขึ้นก่อน)
-    .sort((a, b) => (b.same - a.same) || (b.n - a.n) || (b.at > a.at ? 1 : -1))
+    // ยังไม่พิมพ์ = เฉพาะหมวดนี้, พิมพ์แล้ว = ค้นทุกหมวด สะกดผิดนิดหน่อยก็เจอ (ตรงเป๊ะขึ้นก่อน แล้วหมวดนี้)
+    .filter((e) => (!f.category || e.same > 0 || q.length) && (!q.length || (e.m >= 0 && gsNorm(e.note) !== qn)))
+    .sort((a, b) => (a.m - b.m) || (b.same - a.same) || (b.n - a.n) || (b.at > a.at ? 1 : -1))
     .slice(0, 6);
 }
 function fillNoteSugs(box, f, input) {
@@ -3276,8 +3491,9 @@ function fillNoteSugs(box, f, input) {
   box.hidden = !list.length;
   box.replaceChildren(...list.map((e) => h('button', { type: 'button', class: 'chip note-sug', onclick: () => {
     buzz(5);
-    f.note = e.note; input.value = e.note;
-    if (!f.amount && e.amount > 0) { f.amount = String(e.amount); updateAmount('preset'); }   // ยังไม่ได้ใส่ยอด: ใช้ยอดครั้งล่าสุด
+    f.note = e.note; input.value = e.note; f.noteBy = 'sug'; f.guessKey = null;
+    noteToCategory(f);
+    if (!f.amount && e.amount > 0) { f.amount = String(e.amount); f.amountGuess = null; updateAmount('preset'); }   // ยังไม่ได้ใส่ยอด: ใช้ยอดครั้งล่าสุด
     fillNoteSugs(box, f, input);
   } }, e.note, e.amount > 0 ? h('span', { class: 'num' }, '฿' + money(e.amount)) : null)));
 }

@@ -652,6 +652,14 @@ button.fb-row:active { transform: scale(.985); }
 .fb-st.soon { color: var(--grav-gold); }
 .fb-st.late { color: var(--red); }
 .fb-st.done { color: var(--green); }
+.fb-li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; }
+.fb-x {
+  display: grid; place-items: center; width: 34px; height: 44px; padding: 0; border: 0; border-radius: 12px;
+  background: none; color: var(--muted);
+}
+.fb-x:active { background: var(--soft); }
+.fc-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.fc-hidden .chip { padding: 5px 10px; font-size: 12px; }
 .fc-foot { margin: 0; font-size: 11.5px; color: var(--muted); }
 
 /* ---------- รายการ ---------- */
@@ -1331,6 +1339,18 @@ body.sheet-open .fab .bh-warp { display: none; }
 .stamp b { font-weight: 600; font-size: 14px; color: var(--text); }
 .stamp span.num { font-size: 12px; color: var(--muted); font-weight: 500; }
 .stamp:active, .stamp.is-pressed { background: var(--soft); transform: scale(.95); }
+/* แอพเดาให้ (guess.js): ขอบทึบ ตัวที่กรอกอยู่ = ขอบเข้ม  ห้ามใส่ animation (แผ่นจดวาดใหม่ทุกครั้งที่กด) */
+.stamp.guess { border-style: solid; border-color: var(--line); }
+.stamp.guess[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--surface-2); }
+.stamp.guess.no { border-style: dashed; }
+.stamp.guess.no .st-txt span { font-size: 12px; color: var(--muted); }
+.guess-acc { font-size: 11.5px; color: var(--muted); }
+.note-cat { margin: 6px 2px 0; font-size: 12.5px; color: var(--muted); }
+.note-cat[hidden] { display: none; }
+.ctx-guess { color: var(--muted); font-weight: 500; font-style: normal; }
+.chip.usual { border-style: dashed; }
+.chip.near-chip { min-height: 30px; padding: 0 11px; font-size: 12.5px; margin-left: 8px; }
+.amount-display.empty .amt.guess { color: var(--text); opacity: .36; }
 
 /* ---------- ปุ่มจดเร็ว: แถวบนหน้าภาพรวม + หน้าจัดการ + โน้ตที่เคยจด ---------- */
 .sec-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

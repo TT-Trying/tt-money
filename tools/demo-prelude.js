@@ -63,13 +63,16 @@ window.DEMO = { offline: false, latency: 1000 };
     const first = new Date(now.getFullYear(), now.getMonth() - 5, 1);
     const end = new Date(now.getFullYear(), now.getMonth(), 1);
     let k = 0;
-    const add = (d, type, amount, category, wallet, note, toWallet) => db.tx.push({ id: 'p' + k++, type, amount: Math.round(amount), myShare: Math.round(amount), category, subCategory: '',
-      wallet, toWallet: toWallet || '', note, dateTime: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(9 + Math.floor(r() * 12))}:${p(Math.floor(r() * 60))}`, source: 'app' });
+    // เวลาเป็นนิสัย (กาแฟเช้า ข้าวเที่ยง ชาบูเย็น) ไว้ให้ผู้ช่วยตอนจด (guess.js) เดา
+    const at = (h0, spread) => { const m = Math.max(0, Math.min(1439, h0 * 60 + Math.round((r() - 0.5) * 2 * spread))); return `${p(Math.floor(m / 60))}:${p(m % 60)}`; };
+    const add = (d, type, amount, category, wallet, note, toWallet, hm) => db.tx.push({ id: 'p' + k++, type, amount: Math.round(amount), myShare: Math.round(amount), category, subCategory: '',
+      wallet, toWallet: toWallet || '', note, dateTime: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm || at(14, 300)}`, source: 'app' });
     for (const d = new Date(first); d < end; d.setDate(d.getDate() + 1)) {
       const wk = d.getDay() === 0 || d.getDay() === 6, dom = d.getDate();
-      if (r() < 0.85) add(d, 'Expense', 40 + r() * 40, 'อาหาร', 'เงินสด', ['ข้าวมันไก่', 'ก๋วยเตี๋ยว', 'กะเพรา'][Math.floor(r() * 3)]);
-      if (r() < 0.5) add(d, 'Expense', 55, 'กาแฟ', 'เงินสด', 'อเมริกาโน่');
-      if (wk && r() < 0.8) add(d, 'Expense', 120 + r() * 220, r() < 0.5 ? 'ชาบู' : 'เดินทาง', 'KBank', r() < 0.5 ? 'กับเพื่อน' : 'Grab');
+      if (r() < 0.85) add(d, 'Expense', 40 + r() * 40, 'อาหาร', 'เงินสด', ['ข้าวมันไก่', 'ก๋วยเตี๋ยว', 'กะเพรา'][Math.floor(r() * 3)], '', at(12.2, 25));
+      if (r() < 0.5) add(d, 'Expense', 55, 'กาแฟ', 'เงินสด', 'อเมริกาโน่', '', at(8.5, 20));
+      if (r() < 0.4) add(d, 'Expense', 45, 'ชานม', 'TrueMoney', 'ชาไทยไข่มุก', '', at(16, 40));
+      if (wk && r() < 0.8) { if (r() < 0.5) add(d, 'Expense', 250 + r() * 150, 'ชาบู', 'KBank', 'กับเพื่อน', '', at(18.5, 40)); else add(d, 'Expense', 90 + r() * 80, 'เดินทาง', 'KBank', 'Grab', '', at(13, 90)); }
       if (dom === 1) add(d, 'Expense', 4500, 'ค่าห้องรายเดือน', 'KBank', 'ค่าห้อง');
       if (dom === 2) add(d, 'Expense', 159, 'Subscriptions', 'TrueMoney', 'Spotify');
       if (dom === 15) add(d, 'Expense', 599, 'ค่าโทรศัพท์', 'KBank', `AIS ${['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][d.getMonth()]}`);

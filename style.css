@@ -365,7 +365,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .hero::after {    /* แสงวาบตอนยอดเปลี่ยน */
   content: ""; position: absolute; top: -30%; bottom: -30%; left: 0; width: 46%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .10), transparent);
-  transform: translate3d(-180%, 0, 0) skewX(-18deg); pointer-events: none;
+  transform: translate(-180%, 0) skewX(-18deg);   /* 2D ตอนนิ่ง: 3D ค้างไว้ = เลเยอร์ถาวร ทำให้ทุกอย่างใต้ hero ถูกแยกเป็นเลเยอร์ยาวทั้งหน้า */ pointer-events: none;
 }
 .hero-top { display: grid; gap: 4px; padding: 19px 20px 15px; }
 .t-head { display: flex; align-items: baseline; gap: 8px; padding-right: 60px; flex-wrap: wrap; }
@@ -393,6 +393,11 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .hero.near .h-pct { color: var(--gold); }
 .hero.over .h-pct { color: var(--coral); }
 .h-spent { opacity: .68; }
+.h-res {
+  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin-top: 2px; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit; font-size: 12px; opacity: .72;
+}
+.h-res .num { font-weight: 700; }
 /* เส้นปรุสีทองแบบสมุดฝาก + หมุดดาว 4 แฉกสองข้าง (กลืนกับพื้นท้องฟ้าทุกสี ไม่เป็นวงทึบตัดฉากหลัง) */
 .perf {
   position: relative; height: 1px; margin: 0 22px;
@@ -411,7 +416,11 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .hero-foot b { color: #fff; font-size: 18.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- กระเป๋าหน้าแรก: แคปซูลออบซิเดียนกึ่งโปร่งเข้าชุดกับหน้ากระเป๋า (แทนบัตรสีพื้นทึบ + ลดเลเยอร์การ์ดจอ) ---------- */
+/* แถบเลื่อนแนวนอน (.rail + แถวจดเร็ว) มือถือแยกเป็นเลเยอร์เสมอ ถ้าวาดตามลำดับปกติ ของทุกอย่างที่วาดทีหลัง (hero ลงไปถึงท้ายหน้า)
+   ต้องลอยเป็นเลเยอร์ "Overlap" ยาวทั้งหน้า (~3,200px) ทับอีกชั้น  z-index: 1 = วาดแถบเลื่อนเป็นอันดับสุดท้าย ไม่มีอะไรต้องลอยทับ
+   (แถบพวกนี้ไม่ได้ซ้อนกับของอื่นจริง หน้าตาเหมือนเดิม) หน้าแรก 16.1 → 12.2 เท่าของจอ วัดด้วย tools/layer-check.js */
 .rail {
+  position: relative; z-index: 1;
   display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
   margin: 0 -16px; padding: 2px 16px 6px; scroll-padding: 0 16px;
 }
@@ -599,6 +608,51 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 }
 .tl-none[hidden] { display: none; }
 .tl-empty { margin: 0; padding: 14px; border-radius: 15px; background: var(--tl-card); border: 1px dashed var(--vellum-line); font-size: 13.5px; color: var(--muted); }
+
+/* ---------- คาดการณ์สิ้นเดือน + รายการประจำ (insight.js) ไม่มี animation: ตัวเลขใช้ tw() เดิม ---------- */
+.fc { display: grid; gap: 10px; }
+.fc-chip {
+  flex: none; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  color: var(--muted); background: var(--ink-soft); border: 1px solid var(--vellum-line);
+}
+.fc-chip.ok { color: var(--green); }
+.fc-big { display: flex; align-items: baseline; gap: 4px; font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
+.fc-big small { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.fc-lbl { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-right: 4px; }
+.fc-big.neg { color: var(--red); }
+.fc-sub, .fc-learn { margin: -6px 0 0; font-size: 12.5px; color: var(--muted); }
+.fc-learn { margin: 0; font-size: 13.5px; color: var(--text); }
+.fc-flow { list-style: none; margin: 0; padding: 0; display: grid; font-size: 13px; }
+.fc-flow li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--vellum-line); }
+.fc-flow li span { color: var(--muted); min-width: 0; }
+.fc-flow li b { font-weight: 700; white-space: nowrap; }
+.fc-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding-top: 2px; }
+.fc-wd { display: grid; justify-items: center; gap: 4px; }
+.fc-wd i {
+  display: block; width: 100%; max-width: 26px; height: 34px; border-radius: 6px; transform-origin: bottom;
+  background: var(--ink-2); opacity: .28; transform: scaleY(var(--v, .1));
+}
+.fc-wd.is-today i { opacity: .8; }
+.fc-wd b { font-size: 11px; font-weight: 600; color: var(--muted); }
+.fc-wd.is-today b { color: var(--text); }
+.fc-h3 { margin: 4px 0 0; font-size: 13.5px; font-weight: 700; }
+.fc-bills { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fb-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 1px 11px; align-items: center;
+  width: 100%; text-align: left; padding: 9px 11px; border-radius: 14px; color: inherit; font: inherit;
+  background: var(--tl-card); border: 1px solid var(--vellum-line);
+}
+button.fb-row:active { transform: scale(.985); }
+.fb-row.is-done { opacity: .62; }
+.fb-t1 { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-t2 { grid-column: 2; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-r { grid-row: 1 / span 2; grid-column: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.fb-a { font-weight: 700; font-size: 14.5px; }
+.fb-st { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.fb-st.soon { color: var(--grav-gold); }
+.fb-st.late { color: var(--red); }
+.fb-st.done { color: var(--green); }
+.fc-foot { margin: 0; font-size: 11.5px; color: var(--muted); }
 
 /* ---------- รายการ ---------- */
 .tx-list { list-style: none; margin: 0; padding: 0; }
@@ -1283,7 +1337,7 @@ body.sheet-open .fab .bh-warp { display: none; }
 .sec-link { border: 0; background: none; padding: 2px 4px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .quick .sec-head { margin-bottom: 8px; }
 .quick-hint { font-size: 12px; color: var(--muted); }
-.quick .chips.scroll { margin: 0 -16px; padding: 2px 16px 4px; }
+.quick .chips.scroll { position: relative; z-index: 1; margin: 0 -16px; padding: 2px 16px 4px; }   /* z-index: ดู .rail */
 .stamp.qk { background: var(--surface-2); border-style: solid; border-color: var(--border-card); box-shadow: var(--shadow-xs); min-height: 48px; }
 .stamp.qk.inc .st-ic { background: var(--green-soft); color: var(--green); }
 .stamp.qk.inc span.num { color: var(--green); }

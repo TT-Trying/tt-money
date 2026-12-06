@@ -56,6 +56,27 @@ window.DEMO = { offline: false, latency: 1000 };
       db.tx.push({ id: 'h' + i, type: 'Expense', amount: 20 + (i * 37) % 300, myShare: 20 + (i * 37) % 300, category: c[0], subCategory: '', wallet: c[1], toWallet: '', note: c[2] + ' ' + (i + 1), dateTime: ago(d, p(8 + (i % 13)) + ':' + p((i * 7) % 60)), source: 'app' });
     }
   }
+  // ประวัติ 5 เดือนก่อนเดือนนี้ (ก่อนวันเริ่มใช้ จึงไม่กระทบยอดกระเป๋า) ไว้ให้ insight.js เรียน: บิลประจำ + เสาร์อาทิตย์ใช้เยอะ
+  // demo.html#fresh = ไม่มีประวัติ (ดูหน้าตอนเพิ่งเริ่มใช้)
+  if (!/fresh/.test(location.hash)) {
+    let s = 11; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const first = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const end = new Date(now.getFullYear(), now.getMonth(), 1);
+    let k = 0;
+    const add = (d, type, amount, category, wallet, note, toWallet) => db.tx.push({ id: 'p' + k++, type, amount: Math.round(amount), myShare: Math.round(amount), category, subCategory: '',
+      wallet, toWallet: toWallet || '', note, dateTime: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(9 + Math.floor(r() * 12))}:${p(Math.floor(r() * 60))}`, source: 'app' });
+    for (const d = new Date(first); d < end; d.setDate(d.getDate() + 1)) {
+      const wk = d.getDay() === 0 || d.getDay() === 6, dom = d.getDate();
+      if (r() < 0.85) add(d, 'Expense', 40 + r() * 40, 'อาหาร', 'เงินสด', ['ข้าวมันไก่', 'ก๋วยเตี๋ยว', 'กะเพรา'][Math.floor(r() * 3)]);
+      if (r() < 0.5) add(d, 'Expense', 55, 'กาแฟ', 'เงินสด', 'อเมริกาโน่');
+      if (wk && r() < 0.8) add(d, 'Expense', 120 + r() * 220, r() < 0.5 ? 'ชาบู' : 'เดินทาง', 'KBank', r() < 0.5 ? 'กับเพื่อน' : 'Grab');
+      if (dom === 1) add(d, 'Expense', 4500, 'ค่าห้องรายเดือน', 'KBank', 'ค่าห้อง');
+      if (dom === 2) add(d, 'Expense', 159, 'Subscriptions', 'TrueMoney', 'Spotify');
+      if (dom === 15) add(d, 'Expense', 599, 'ค่าโทรศัพท์', 'KBank', `AIS ${['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][d.getMonth()]}`);
+      if (dom === 3) add(d, 'Income', 8000, 'เงินเดือน', 'KBank', 'เงินจากที่บ้าน');
+      if (dom === 28) add(d, 'Transfer', 1000, 'ออม', 'KBank', 'เก็บเงิน', 'เงินเก็บ');
+    }
+  }
   const sortDesc = (a) => [...a].sort((x, y) => y.dateTime.localeCompare(x.dateTime));
   function boot() {
     const ws = db.wallets.map((w) => {

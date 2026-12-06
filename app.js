@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.10.0';
+const APP_VERSION = '2.11.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -60,7 +60,8 @@ const S = {
   bhWarp: !!LS.get('ttm_bh_warp', false),
   typeFilter: 'all',
   openWallets: new Set(),  // กระเป๋าที่กางอยู่ (คงไว้หลังรีเฟรช)
-  drafts: {}               // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
+  drafts: {},              // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
+  hist: LS.get('ttm_hist', null)   // ประวัติ 12 เดือนย้อนหลัง (แบบย่อ) ให้ insight.js เรียนรู้ { cur, at, months: { 'YYYY-MM': [แถวย่อ] } }
 };
 for (const [m, data] of Object.entries(LS.get('ttm_lists', {}))) S.lists[m] = { data, epoch: 0 };
 
@@ -266,6 +267,7 @@ function refresh(silent) {
     render({ bg: true });
     if (S.view === 'list' && S.month) loadList(S.month, true);
     else if (!S.lists[curMonth()] || S.lists[curMonth()].dirty) loadList(curMonth(), true);   // เตรียมไว้ สลับแท็บแล้วขึ้นทันที
+    setTimeout(ensureHistory, 3000);   // หลัง animation ตอนเปิดแอพจบ (โหลดเสร็จแล้วหน้าแรกต้องวาดใหม่ 1 ครั้ง)
   })();
   return refreshP;
 }
@@ -296,6 +298,7 @@ function loadList(month, bg) {
       delete listLoading[month];
     }
     if (S.view === 'list' && S.month === month) render({ bg: true });
+    else if (S.view === 'home' && month === curMonth()) render({ bg: true });   // งบวันนี้/คาดการณ์ใช้รายการเดือนนี้
   })();
   return listLoading[month];
 }
@@ -542,7 +545,7 @@ function dataSig() {
 }
 function viewSig(cur) {
   const now = new Date();   // คำทัก/วันที่/ระดับน้ำทะเล/แสงแดดเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
-  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) + ':' + now.getHours() : '', cur === 'list' ? S.typeFilter + ':' + now.getHours() : '', cur === 'wallets' ? (S.bhWarp ? 'w1' : 'w0') : ''].join('|');
+  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) + ':' + now.getHours() + ':' + homeDataSig() : '', cur === 'list' ? S.typeFilter + ':' + now.getHours() : '', cur === 'wallets' ? (S.bhWarp ? 'w1' : 'w0') : ''].join('|');
 }
 function render(opts) {
   opts = opts || {};
@@ -689,6 +692,8 @@ function renderHome() {
   els.push(quickRow());
   els.push(walletRail(ws, total, savings));
   els.push(monthCard(b.summary));
+  const fc = forecastCard(round2(total - savings));
+  if (fc) els.push(fc);
   els.push(recentSection(b.recent));
   els.push(skyCard(now));
   $('#v-home').replaceChildren(...els);
@@ -810,22 +815,26 @@ function greeting(d) {
   return 'ราตรีสวัสดิ์';
 }
 
-// งบวันนี้ = (เงินที่ใช้ได้ + ที่จ่ายไปแล้ววันนี้) ÷ จำนวนวันที่เหลือในเดือน (นับวันนี้ด้วย)
+// งบวันนี้ = (เงินที่ใช้ได้ − บิลประจำที่ยังไม่จ่าย + ที่จ่ายไปแล้ววันนี้) ÷ จำนวนวันที่เหลือในเดือน (นับวันนี้ด้วย)
 // บวกที่จ่ายวันนี้กลับเข้าไป จะได้ไม่ใช่ว่ายิ่งจ่าย งบวันนี้ยิ่งหด
+// บิลประจำ (insight.js) กันไว้ก่อน: จ่ายบิลวันไหน งบวันนั้นไม่ตก เพราะกันเงินไว้แล้ว (ที่จ่ายวันนี้จึงไม่นับบิล)
 function dailyBudget(ws, avail) {
   const now = new Date();
   const today = ymdOf(now);
   const saving = new Set(ws.filter((w) => w.type === 'Savings').map((w) => w.name));
   const cm = deriveListFor(curMonth());
   const src = cm ? cm.items : (S.boot.recent || []);
-  const spent = round2(src.filter((t) => t.type === 'Expense' && normDT(t.dateTime).slice(0, 10) === today && !saving.has(t.wallet))
-    .reduce((s, t) => s + (Number(t.amount) || 0), 0));
+  const ins = insightData(avail);
+  const reserve = ins ? ins.billsSum : 0;
+  const spentAll = src.filter((t) => t.type === 'Expense' && normDT(t.dateTime).slice(0, 10) === today && !saving.has(t.wallet))
+    .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const spent = round2(Math.max(0, spentAll - (ins ? ins.billPaidToday : 0)));
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const daysLeft = dim - now.getDate() + 1;
-  if (avail + spent <= 0) return { empty: true, spent, daysLeft };
-  const perDay = Math.floor((avail + spent) / daysLeft);
+  if (avail - reserve + spent <= 0) return { empty: true, spent, daysLeft, reserve, billsOnly: avail + spent > 0 };
+  const perDay = Math.floor((avail - reserve + spent) / daysLeft);
   const left = round2(perDay - spent);
-  return { perDay, left, spent, daysLeft, frac: perDay > 0 ? Math.max(0, Math.min(1, left / perDay)) : 0 };
+  return { perDay, left, spent, daysLeft, reserve, nBills: ins ? ins.bills.length : 0, frac: perDay > 0 ? Math.max(0, Math.min(1, left / perDay)) : 0 };
 }
 
 // การ์ดหลัก: โฟกัสตัวเลขงบวันนี้ + แถบวัดแสงสุริยะแบบเรียบโปร่ง + ดวงอาทิตย์มีชีวิต + ยอดรวมด้านล่าง
@@ -837,8 +846,8 @@ function todayCard(ws, total, savings) {
   let main;
   if (d.empty) {
     main = [
-      h('div', { class: 't-head' }, h('span', { class: 't-lbl' }, 'เงินที่ใช้ได้หมดแล้ว'), h('span', { class: 't-days' }, `อีก ${d.daysLeft} วัน`)),
-      h('div', { class: 't-sub' }, 'ลองโอนจากเงินเก็บ หรือรอรายรับเข้า')
+      h('div', { class: 't-head' }, h('span', { class: 't-lbl' }, d.billsOnly ? 'เงินที่เหลือพอแค่จ่ายบิล' : 'เงินที่ใช้ได้หมดแล้ว'), h('span', { class: 't-days' }, `อีก ${d.daysLeft} วัน`)),
+      h('div', { class: 't-sub' }, d.billsOnly ? `ต้องกันไว้จ่ายบิลประจำ ${money(d.reserve)} บาท` : 'ลองโอนจากเงินเก็บ หรือรอรายรับเข้า')
     ];
   } else {
     main = [
@@ -851,7 +860,9 @@ function todayCard(ws, total, savings) {
           h('i', { class: 'h-bar-fill', 'data-bar': 'today', 'data-w': String(pct) }))),
       h('div', { class: 'h-meta num' },
         h('span', { class: 'h-pct' }, `เหลือ ${pct}%`),
-        h('span', { class: 'h-spent' }, 'จ่ายแล้ว ', h('span', { class: 'bal' }, money(d.spent)), ' / ', h('span', { class: 'bal' }, money(d.perDay))))
+        h('span', { class: 'h-spent' }, 'จ่ายแล้ว ', h('span', { class: 'bal' }, money(d.spent)), ' / ', h('span', { class: 'bal' }, money(d.perDay)))),
+      d.reserve > 0 ? h('button', { type: 'button', class: 'h-res', onclick: (e) => { e.stopPropagation(); const c = $('.fc'); if (c) c.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); } },
+        `กันไว้จ่ายบิลประจำ ${d.nBills} รายการ `, h('span', { class: 'bal num' }, money(d.reserve)), uiIcon('chevR', 13)) : null
     ];
   }
   const onHeroClick = (e) => {
@@ -1149,6 +1160,141 @@ function focusHomeCat(seg) {
 }
 
 // ล่าสุด (หน้าภาพรวม): ไทม์ไลน์ลอยโปร่งแสงไร้กรอบใหญ่ เชื่อมจุดสีตามหมวด
+// ------------------------------------------------------------ insight: บิลประจำ + คาดการณ์สิ้นเดือน (algorithm อยู่ใน insight.js)
+// ข้อมูลที่ใช้เรียน = เดือนนี้ (รวม op ที่ยังไม่ยืนยัน) + 12 เดือนก่อนหน้า (S.lists ถ้ามี ไม่งั้น S.hist ที่เก็บแบบย่อใน localStorage)
+const HIST_MONTHS = 12;
+const HIST_TTL = 6 * 3600e3;   // ดึงประวัติใหม่ทุก 6 ชม. (เดือนที่จบแล้วแทบไม่เปลี่ยน)
+const histPack = (t) => [t.id, normDT(t.dateTime), t.type, t.category || '', Number(t.amount) || 0, t.wallet || '', t.toWallet || '', t.note || ''];
+const histUnpack = (a) => ({ id: a[0], dateTime: a[1], type: a[2], category: a[3], amount: a[4], wallet: a[5], toWallet: a[6], note: a[7] });
+let histLoading = false;
+async function ensureHistory() {
+  if (!S.cfg || histLoading || !navigator.onLine) return;
+  const cm = curMonth();
+  if (S.hist && S.hist.cur === cm && Date.now() - S.hist.at < HIST_TTL) return;
+  histLoading = true;
+  const months = Array.from({ length: HIST_MONTHS }, (_, i) => shiftMonth(cm, -(i + 1)));
+  try {
+    const got = {};
+    let r = null;
+    try { r = await api('listTransactions', { months, limit: 500 }); } catch (e) { if (e.offline) throw e; }
+    if (r && r.months) months.forEach((m) => { got[m] = (r.months[m] && r.months[m].items) || []; });
+    else for (const m of months) got[m] = (await api('listTransactions', { month: m, limit: 500 })).items || [];   // backend เก่า: ทีละเดือน
+    S.hist = { cur: cm, at: Date.now(), months: Object.fromEntries(months.map((m) => [m, got[m].filter((t) => !t.deleted).map(histPack)])) };
+    LS.set('ttm_hist', S.hist);
+    if (S.view === 'home') render({ bg: true });
+  } catch (e) { /* ลองใหม่ตอนซิงค์รอบหน้า */ } finally { histLoading = false; }
+}
+// ลายเซ็นของข้อมูลที่การ์ดคาดการณ์ใช้ (ใส่ใน viewSig ของหน้าภาพรวม ไม่งั้นโหลดประวัติเสร็จแล้วหน้าไม่อัปเดต)
+function homeDataSig() {
+  const L = S.lists[curMonth()];
+  return oid(S.hist) + '/' + (L ? oid(L.data) + ':' + L.epoch : '-') + '/' + ymdOf(new Date());
+}
+let insMemo = { key: '', val: null };
+function insightData(avail) {
+  if (!S.boot) return null;
+  const cm = curMonth(), today = ymdOf(new Date());
+  const ws = wallets();
+  const key = [dataSig(), homeDataSig(), avail, ws.map((w) => w.name + ':' + w.type).join(','),
+    Array.from({ length: HIST_MONTHS }, (_, i) => { const L = S.lists[shiftMonth(cm, -(i + 1))]; return L ? oid(L.data) : 0; }).join('.')].join('|');
+  if (insMemo.key === key) return insMemo.val;
+  const items = [];
+  const cur = deriveListFor(cm);
+  if (cur) items.push(...cur.items);
+  else items.push(...(S.boot.recent || []).filter((t) => normDT(t.dateTime).slice(0, 7) === cm));
+  for (let i = 1; i <= HIST_MONTHS; i++) {
+    const m = shiftMonth(cm, -i);
+    if (S.lists[m]) items.push(...deriveListFor(m).items);
+    else if (S.hist && S.hist.months && S.hist.months[m]) items.push(...S.hist.months[m].map(histUnpack));
+  }
+  let val = null;
+  try {
+    const rows = insRows(items, ws.filter((w) => w.type === 'Savings').map((w) => w.name));
+    val = insForecast(rows, today, avail);
+  } catch (e) { console.error(e); }
+  insMemo = { key, val };
+  return val;
+}
+
+const DOW_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+function billStatus(r) {
+  if (r.paid) return [r.sign < 0 ? 'จ่ายแล้ว' : 'เข้าแล้ว', 'done'];
+  const d = r.daysUntil;
+  if (d === 0) return ['วันนี้', 'soon'];
+  if (d === 1) return ['พรุ่งนี้', 'soon'];
+  if (d > 1) return [`อีก ${d} วัน`, d <= 3 ? 'soon' : ''];
+  return [r.sign < 0 ? `ยังไม่เห็นจด (เลยมา ${-d} วัน)` : `ยังไม่เข้า (เลยมา ${-d} วัน)`, 'late'];
+}
+function billRow(r) {
+  const [st, stCls] = billStatus(r);
+  const hue = r.type === 'Transfer' ? null : catHue(r.cat);
+  const key = r.type === 'Transfer' ? 'transfer' : catIconKey(r.cat);
+  const ico = h('span', { class: 'tl-ico ' + r.type.toLowerCase(), 'aria-hidden': 'true', style: hue === null ? null : `--h:${hue}` });
+  if (key) ico.append(svgIcon(key, 16)); else ico.append(catInitial(r.cat));
+  const sure = r.conf >= INS_TRUST;
+  const sub = [`ราววันที่ ${r.dom}`, `เจอ ${r.months} เดือน`];
+  if (!sure) sub.push('ยังไม่ชัวร์ ไม่นับในงบ');
+  const kids = [ico,
+    h('span', { class: 'fb-t1' }, r.name),
+    h('span', { class: 'fb-t2' }, sub.join(' · ')),
+    h('span', { class: 'fb-r' },
+      h('span', { class: 'fb-a num bal ' + (r.sign > 0 ? 'pos' : '') }, (r.sign > 0 ? '+' : '') + money(r.paid ? r.paid.amount : r.amount)),
+      h('span', { class: 'fb-st ' + stCls }, st))];
+  // แตะบิลที่ยังไม่จ่าย = เปิดแผ่นจดที่กรอกให้แล้ว (โอนย้ายกรอกแบบนี้ไม่ได้ เลยเป็นแถวเฉย ๆ)
+  if (!r.paid && r.type !== 'Transfer') {
+    return h('li', null, h('button', { type: 'button', class: 'fb-row', onclick: () => {
+      buzz(6);
+      openEntry(null, { preset: { type: r.type, category: r.cat, label: r.note, amount: r.amount, wallet: r.wallet }, plain: true });
+    } }, kids));
+  }
+  return h('li', null, h('div', { class: 'fb-row' + (r.paid ? ' is-done' : '') }, kids));
+}
+// การ์ด "คาดการณ์สิ้นเดือน": ตัวเลขหลัก + ที่มาของตัวเลข + วันไหนมักใช้เยอะ + รายการประจำ
+function forecastCard(avail) {
+  const f = insightData(avail);
+  if (!f) return null;
+  const now = new Date();
+  const monthName = TH_MONTHS_FULL[now.getMonth()];
+  const head = (chip) => h('div', { class: 'm-top' },
+    h('div', { class: 'm-eyebrow' }, h('span', null, `คาดการณ์สิ้น${monthName}`)), chip);
+  const els = [];
+  if (f.learning) {
+    els.push(head(h('span', { class: 'fc-chip' }, 'กำลังเรียนรู้')),
+      h('p', { class: 'fc-learn' }, `จดมาแล้ว ${f.days} วัน ขออีกสัก ${Math.max(1, INS_MIN_DAYS - f.days)} วัน แล้วจะเริ่มเดาได้ว่าสิ้นเดือนน่าจะเหลือเท่าไหร่`));
+  } else {
+    const acc = f.tune.err === null ? 'กำลังเรียนรู้' : f.tune.err > 0.5 ? 'ยังเดาได้หยาบ ๆ' : `แม่น ±${Math.max(1, Math.round(f.tune.err * 100))}%`;
+    const neg = f.end < 0;
+    els.push(head(h('span', { class: 'fc-chip' + (f.tune.err !== null && f.tune.err <= 0.5 ? ' ok' : '') }, acc)),
+      h('div', { class: 'fc-big num' + (neg ? ' neg' : '') },
+        h('span', { class: 'fc-lbl' }, neg ? 'อาจขาด' : 'น่าจะเหลือ'), h('small', null, '฿'), tw('fcend', Math.abs(f.end), 'bal')),
+      h('p', { class: 'fc-sub' }, neg ? 'ถ้าใช้แบบที่ผ่านมา เงินที่ใช้ได้อาจไม่พอถึงสิ้นเดือน' : 'ถ้ายังใช้จ่ายแบบที่ผ่านมา'));
+    const line = (label, v, cls) => h('li', null, h('span', null, label), h('b', { class: 'num bal ' + (cls || '') }, v));
+    els.push(h('ul', { class: 'fc-flow' },
+      line('ใช้ได้ตอนนี้', money(f.avail)),
+      f.billsSum ? line(`บิลประจำที่ยังไม่จ่าย (${f.bills.length})`, '−' + money(f.billsSum), 'neg') : null,
+      f.incomeSum ? line('รายรับประจำที่รอเข้า', '+' + money(f.incomeSum), 'pos') : null,
+      line(`ใช้จ่ายทั่วไปอีก ${f.daysLeft} วัน (~${money(f.perDay)}/วัน)`, '−' + money(f.disc), 'neg')));
+    // วันไหนมักใช้เยอะ: ค่าที่โมเดลเรียนได้ (ข้อมูลน้อย = แท่งเท่ากันหมด เพราะยังเชื่อค่าเฉลี่ยรวม)
+    if (f.days >= 28) {
+      const mx = Math.max(...f.fit.f, 1);
+      const td = now.getDay();
+      els.push(h('h3', { class: 'fc-h3' }, 'วันไหนมักใช้เยอะ'), h('div', { class: 'fc-week', 'aria-label': 'วันที่มักใช้เงินเยอะ' },
+        f.fit.f.map((v, k) => h('span', { class: 'fc-wd' + (k === td ? ' is-today' : '') },
+          h('i', { style: `--v:${Math.max(0.06, v / mx).toFixed(3)}` }),
+          h('b', null, DOW_SHORT[k])))));
+    }
+  }
+  if (f.rec.length) {
+    els.push(h('h3', { class: 'fc-h3' }, 'รายการประจำที่เจอ'),
+      h('ul', { class: 'fc-bills' }, f.rec.map(billRow)));
+  }
+  els.push(h('p', { class: 'fc-foot' }, f.learning
+    ? 'ยิ่งจดนาน ยิ่งเดาแม่น'
+    : f.tune.err === null
+      ? `เรียนจาก ${f.days} วันที่จด · จดครบสัก 2 เดือนจะเริ่มวัดความแม่นได้`
+      : `เรียนจาก ${f.days} วันที่จด · ลองทายย้อนหลัง ${f.tune.tests} ครั้งแล้วเลือกวิธีที่แม่นสุด`));
+  return h('section', { class: 'vellum fc' + (f.learning ? ' is-learning' : '') }, els);
+}
+
 function recentSection(items) {
   const list = items.slice(0, 6);
   const fchip = h('button', { type: 'button', class: 'tl-fchip', hidden: true, onclick: () => focusHomeCat(null) });

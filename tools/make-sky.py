@@ -73,11 +73,11 @@ for k, fn in layers.items():
 lines += ['}', '/* stars:end */']
 block = '\n'.join(lines)
 
-css_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'css', 'sky.css')
+css_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'style.css')
 with open(css_path, encoding='utf-8') as f:
     css = f.read()
 pat = re.compile(r'/\* stars:begin.*?/\* stars:end \*/', re.S)
 css = pat.sub(lambda m: block, css) if pat.search(css) else css.rstrip('\n') + '\n\n' + block + '\n'
 with open(css_path, 'w', encoding='utf-8') as f:
     f.write(css)
-print('เขียนลายดาวลง css/sky.css แล้ว', len(block) // 1024, 'KB')
+print('เขียนลายดาวลง style.css แล้ว', len(block) // 1024, 'KB')

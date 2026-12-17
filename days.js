@@ -1,5 +1,6 @@
 // วันนี้วันอะไร: ป้ายบนหัวหน้าแรก + ตัวประจำวันบินผ่านจอ (โหลดหลัง sky.js ก่อน app.js ใช้ global scope ร่วมกัน: ชื่อขึ้นต้น TD_/td ห้ามซ้ำ)
 // ทุกอย่างเล่นครั้งเดียวแล้วลบ element ทิ้ง ใช้แค่ transform/opacity (ไม่มี animation วนไม่รู้จบ)
+'use strict';
 
 // 'MM-DD': [ชื่อวัน, อีโมจิ, ท่า, เกร็ดสั้น ๆ, ตัวเลือก]
 // ท่า: buzz = บินวนแบบแมลง, fly = บินโค้งข้ามฟ้า, swim = ว่ายเป็นคลื่น, walk = เดินเลียบขอบล่าง,
@@ -113,7 +114,7 @@ const TD_FIXED = {
   '12-05': ['วันพ่อแห่งชาติ · วันดินโลก', '🌻', 'drift', 'รำลึกถึงรัชกาลที่ 9 ดอกพุทธรักษาคือดอกไม้วันพ่อ'],
   '12-10': ['วันรัฐธรรมนูญ · วันสิทธิมนุษยชน', '📜', 'float', 'รัฐธรรมนูญฉบับถาวรฉบับแรกของไทย พ.ศ. 2475'],
   '12-11': ['วันภูเขาสากล', '🏔️', 'float', 'ดอยอินทนนท์สูง 2,565 เมตร สูงที่สุดในไทย'],
-  '12-14': ['คืนฝนดาวตกเจมินิดส์', '🌠', 'fly', 'ฝนดาวตกที่สวยที่สุดของปี ดูหลังสี่ทุ่ม', { dir: 'r', rot: 20, n: 3 }],
+  '12-13': ['คืนฝนดาวตกเจมินิดส์', '🌠', 'fly', 'ฝนดาวตกที่สวยที่สุดของปี ดูหลังสี่ทุ่ม', { dir: 'r', rot: 20, n: 3 }],
   '12-24': ['คืนคริสต์มาสอีฟ', '⛄', 'drift', 'ทำของขวัญเอง ประหยัดแถมน่ารัก'],
   '12-25': ['วันคริสต์มาส', '🎄', 'drift', 'เมอร์รี่คริสต์มาส!'],
   '12-31': ['วันสิ้นปี', '🎆', 'burst', 'ปีนี้ผ่านไปแล้ว เก่งมาก! อย่าลืมดูสรุปทั้งปี']
@@ -145,7 +146,7 @@ const tdPack = (a, special) => ({ name: a[0], emoji: a[1], move: a[2], note: a[3
 // ---------- ตัวประจำวันบินผ่าน ----------
 // ทุกท่าคำนวณเส้นทางเป็นจุด ๆ ในเครื่อง (เส้นโค้งนุ่ม ไม่ใช่เส้นตรง) แล้วให้ WAAPI เล่นครั้งเดียว
 // ลอยอยู่เหนือการ์ด (z-index ระดับเดียวกับลำแสงดวงอาทิตย์) แต่อยู่ใต้แผ่นจด และซ่อนทันทีถ้าแผ่นจดเปิด
-const tdRand = (a, b) => a + Math.random() * (b - a);
+const tdRand = (a, b) => { const lo = Math.min(a, b), hi = Math.max(a, b); return lo + Math.random() * (hi - lo); };
 const tdEase = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);   // ease-in-out: ออกตัวนุ่ม ถึงปลายทางนุ่ม
 function tdLayer() {
   let L = document.querySelector('.day-fx');
@@ -157,7 +158,7 @@ function tdPath(move, W, H, i, opt) {
   const pts = [], N = 28, left = opt.dir !== 'r';
   const sx = left ? W + 30 : -30, ex = left ? -50 : W + 50;
   const fade = (t) => (t < 0.06 ? t / 0.06 : t > 0.92 ? (1 - t) / 0.08 : 1);
-  const top = 70, bottom = H - 150;   // ไม่บินทับแถบเมนูด้านล่าง
+  const top = 70, bottom = Math.max(top + 80, H - 150);   // ไม่บินทับแถบเมนูด้านล่าง
   let dur = 4200;
   if (move === 'buzz') {
     // แมลง: บินไปเป็นช่วง ๆ หยุดวนตรงจุดเดิมแป๊บนึง (สองครั้ง) แล้วพุ่งต่อ ส่ายขึ้นลงถี่ ๆ
@@ -318,7 +319,7 @@ function seasonNow(now) {
   if (cny) { const c = new Date(y, cny[0] - 1, cny[1]); if (szIn(now, szAdd(c, -2), szAdd(c, 3))) return 'cny'; }
   if (md >= 210 && md <= 214) return 'valentine';
   if (md >= 411 && md <= 416) return 'songkran';
-  if (m === 11) { const l = szLoyDay(y); if (szIn(now, szAdd(l, -3), szAdd(l, 1))) return 'loykrathong'; }
+  if (m === 10 || m === 11 || m === 12) { const l = szLoyDay(y); if (szIn(now, szAdd(l, -3), szAdd(l, 1))) return 'loykrathong'; }
   // ฤดูของไทย (กรมอุตุฯ): ร้อน กลาง ก.พ.-กลาง พ.ค., ฝน กลาง พ.ค.-กลาง ต.ค., หนาว กลาง ต.ค.-กลาง ก.พ.
   if (md >= 215 && md <= 514) return 'hot';
   if (md >= 515 && md <= 1014) return 'rainy';
@@ -326,8 +327,9 @@ function seasonNow(now) {
 }
 // ใส่ธีมให้แผ่นจด (เรียกทุกครั้งที่เปิด จะได้เปลี่ยนตามวันจริง)
 function seasonApply(sheet) {
+  if (!sheet) return null;
   const k = seasonNow(), th = k && SZ_THEMES[k];
-  if (!th) { delete sheet.dataset.season; delete sheet.dataset.fest; return null; }
+  if (!th) { delete sheet.dataset.season; delete sheet.dataset.fest; delete sheet.dataset.decoL; delete sheet.dataset.decoR; return null; }
   sheet.dataset.season = k;
   if (th.fest) sheet.dataset.fest = '1'; else delete sheet.dataset.fest;
   sheet.dataset.decoL = th.deco[0]; sheet.dataset.decoR = th.deco[1];
@@ -371,4 +373,4 @@ function seasonFall(delay) {
   }
 }
 // ปิดแผ่นจด: ของที่ยังร่วงอยู่หายทันที (ไม่ค้างลอยทับหน้าแรก)
-function seasonClear() { const L = document.querySelector('.season-fx'); if (L) L.getAnimations({ subtree: true }).forEach((a) => a.cancel()); }
+function seasonClear() { const L = document.querySelector('.season-fx'); if (L) L.replaceChildren(); }

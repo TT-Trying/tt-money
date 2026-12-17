@@ -114,9 +114,9 @@ window.DEMO = { offline: false, latency: 1000 };
         if (Array.isArray(a.months) && !window.DEMO.oldBackend) { const o = {}; a.months.forEach((m) => { const it = sortDesc(db.tx.filter((t) => t.dateTime.startsWith(m))); o[m] = { total: it.length, items: it }; }); return { months: o }; }
         return { items: sortDesc(db.tx.filter((t) => t.dateTime.startsWith(a.month || ''))) };
       case 'addTransactions': a.items.forEach((it) => db.tx.push({ ...it, id: 'd' + (db.n++), source: 'app', dateTime: it.dateTime.replace('T', ' ') })); return {};
-      case 'updateTransaction': { const t = db.tx.find((x) => x.id === a.id); if (t) Object.assign(t, a.fields, { dateTime: a.fields.dateTime.replace('T', ' ') }); return {}; }
+      case 'updateTransaction': { const t = db.tx.find((x) => x.id === a.id); if (t) Object.assign(t, a.fields, a.fields && a.fields.dateTime ? { dateTime: a.fields.dateTime.replace('T', ' ') } : {}); return { updated: a.id }; }
       case 'deleteTransaction': { const i = db.tx.findIndex((x) => x.id === a.id); if (i >= 0) { db.deleted = db.deleted || {}; db.deleted[a.id] = db.tx[i]; db.tx.splice(i, 1); } return {}; }
-      case 'restoreTransaction': { if (db.deleted && db.deleted[a.id]) db.tx.push(db.deleted[a.id]); return {}; }
+      case 'restoreTransaction': { if (db.deleted && db.deleted[a.id]) { db.tx.push(db.deleted[a.id]); delete db.deleted[a.id]; } return {}; }
       case 'setStartDate': db.startDate = a.date; return {};
       case 'savePresets':
         if (window.DEMO.oldBackend) return { __unknown: true };
@@ -128,10 +128,11 @@ window.DEMO = { offline: false, latency: 1000 };
       case 'renameWallet': {
         let c = 0; const w = db.wallets.find((x) => x.name === a.from); if (w) w.name = a.to;
         db.tx.forEach((t) => { if (t.wallet === a.from) { t.wallet = a.to; c++; } if (t.toWallet === a.from) { t.toWallet = a.to; c++; } });
+        db.presets.forEach((p) => { if (p.wallet === a.from) p.wallet = a.to; });
         return { transactionsUpdated: c };
       }
     }
-    return {};
+    return { __err: 'unknown action' };
   }
   const realFetch = window.fetch.bind(window);
   window.fetch = async (url, opts) => {
@@ -141,7 +142,7 @@ window.DEMO = { offline: false, latency: 1000 };
     const body = JSON.parse(opts.body);
     (window.DEMO.calls = window.DEMO.calls || []).push(body.action + (body.args && body.args.months ? ':months' : ''));
     const data = handle(body.action, body.args);
-    if (data && data.__unknown) return new Response(JSON.stringify({ ok: false, error: 'unknown action' }), { status: 200, headers: { 'Content-Type': 'application/json' } });   // จำลอง backend เก่า
+    if (data && (data.__unknown || data.__err)) return new Response(JSON.stringify({ ok: false, error: data.__err || 'unknown action' }), { status: 200, headers: { 'Content-Type': 'application/json' } });   // จำลอง backend เก่า / unknown action
     return new Response(JSON.stringify({ ok: true, data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
 })();

@@ -2,10 +2,12 @@
 // ใช้: python3 tools/build-demo.py && node tools/perf-check.js "$PWD/demo.html" 4
 //   ตัวเลขท้าย = หน่วง CPU กี่เท่า (4 ≈ มือถือ Android ระดับกลาง)  ต้องมี Playwright
 // อ่านผล: janky>25ms ควรเป็น 0-1 ต่อฉาก, รายการ "ไม่ได้วิ่งบน compositor" ควรว่างหรือมีแค่ของเล็ก ๆ
+const path = require('path');
+const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
-const [file, thr] = [process.argv[2], Number(process.argv[3] || 1)];
+const [file, thr] = [process.argv[2] || path.resolve(__dirname, '..', 'demo.html'), Number(process.argv[3] || 1)];
 const SCEN = [
-  ['เปิดแอพ (หน้าแรกเข้า)', async (p) => { await p.reload(); await p.waitForTimeout(2600); }],
+  ['เปิดแอพ (หน้าแรกเข้า)', async (p) => { await p.reload(); await p.waitForTimeout(2600); await p.evaluate(() => { const d = document.querySelector('.demo-bar'); if (d) d.remove(); }); }],
   ['สลับแท็บ รายการ', async (p) => { await p.click('[data-view="list"]'); await p.waitForTimeout(1400); }],
   ['เลื่อนหน้ารายการ', async (p) => { for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, 120); await p.waitForTimeout(40); } await p.waitForTimeout(500); }],
   ['เปลี่ยนเดือน', async (p) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.click('.mn-btns .icon-btn >> nth=0'); await p.waitForTimeout(1500); }],
@@ -20,14 +22,16 @@ const SCEN = [
 ];
 (async () => {
   const b = await chromium.launch({ args: ['--enable-gpu-rasterization'] });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: false });
-  const p = await ctx.newPage();
-  await p.addInitScript(() => {
-    window.__f = []; let last = 0;
-    const loop = (t) => { if (last) window.__f.push(t - last); last = t; requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
-  });
-  await p.goto('file://' + file); await p.waitForTimeout(2600);
+  try {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: false });
+    const p = await ctx.newPage();
+    await p.addInitScript(() => {
+      window.__f = []; let last = 0;
+      const loop = (t) => { if (last) window.__f.push(t - last); last = t; requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    });
+    await p.goto(pathToFileURL(path.resolve(file)).href); await p.waitForTimeout(2600);
+    await p.evaluate(() => { const d = document.querySelector('.demo-bar'); if (d) d.remove(); });
   const cdp = await ctx.newCDPSession(p);
   if (thr > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: thr });
   const out = [];
@@ -64,5 +68,7 @@ const SCEN = [
   console.table(out);
   console.log('animation ที่ไม่ได้วิ่งบน compositor:', notComposited.size ? '' : 'ไม่มี');
   for (const [k, v] of notComposited) console.log('  ', v + 'x', k);
-  await b.close();
+  } finally {
+    await b.close();
+  }
 })();

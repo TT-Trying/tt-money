@@ -9,7 +9,7 @@
 const INS_DAY_MS = 86400000;
 const insDayNum = (ymd) => Math.round(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) / INS_DAY_MS);
 const insNumYmd = (n) => new Date(n * INS_DAY_MS).toISOString().slice(0, 10);
-const insDow = (n) => (n + 4) % 7;   // 1970-01-01 เป็นวันพฤหัส (0 = อาทิตย์)
+const insDow = (n) => (((n + 4) % 7) + 7) % 7;   // 1970-01-01 เป็นวันพฤหัส (0 = อาทิตย์)
 const insMonthIdx = (ymd) => +ymd.slice(0, 4) * 12 + (+ymd.slice(5, 7) - 1);
 const insDim = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();   // m = 1..12
 function insMedian(a) {
@@ -115,7 +115,9 @@ function insRecurring(rows, today) {
     if (conf < INS_SHOW) continue;
 
     const dim = insDim(tY, tM);
-    const dueD = Math.max(1, Math.min(dim, Math.round(dom)));
+    let rd = Math.round(dom);
+    if (rd <= 0) rd += 30; else if (rd > 31) rd -= 30;
+    const dueD = Math.max(1, Math.min(dim, rd));
     const dueYmd = `${tY}-${String(tM).padStart(2, '0')}-${String(dueD).padStart(2, '0')}`;
     const cur = byM.get(tMi) || null;
     const last = g[g.length - 1];
@@ -165,7 +167,7 @@ function insFit(x, n, start, H, A, cap) {
   const f = kw.map((kwk, k) => (Number.isFinite(A) ? (kx[k] + A * base) / (kwk + A) : base));
   return { base, f, cap };
 }
-const insPredict = (fit, startDay, fromDay, toDay) => {
+const insPredict = (fit, fromDay, toDay) => {
   let s = 0;
   for (let d = fromDay; d <= toDay; d++) s += fit.f[insDow(d)];
   return s;
@@ -198,7 +200,7 @@ function insTune(x, start, endDay) {
     let err = 0, tot = 0;
     for (const t of tests) {
       const fit = insFit(x, t.c - start, start, H, A, t.cap);
-      err += Math.abs(insPredict(fit, start, t.c, t.mEnd) - t.actual);
+      err += Math.abs(insPredict(fit, t.c, t.mEnd) - t.actual);
       tot += t.actual;
     }
     return tot > 0 ? err / tot : null;   // WAPE: คลาดรวม ÷ ใช้จริงรวม
@@ -248,7 +250,7 @@ function insForecast(rows, today, avail, notBill) {
   const endN = insDayNum(`${today.slice(0, 8)}${String(insDim(y, m)).padStart(2, '0')}`);
   const spentToday = x[days];
   const restToday = Math.max(0, fit.f[insDow(tN)] - spentToday);
-  const disc = restToday + insPredict(fit, start, tN + 1, endN);
+  const disc = restToday + insPredict(fit, tN + 1, endN);
   const end = avail - base.billsSum + base.incomeSum - disc;
   const r2 = (n) => Math.round(n * 100) / 100;
   return {

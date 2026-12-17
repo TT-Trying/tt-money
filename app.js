@@ -5,10 +5,10 @@
  *  - Optimistic UI: จด/แก้/ลบแล้วเห็นผลทันที (ยอดเงิน, สรุปเดือน, รายการ) ไม่ต้องรอ server
  *    ทุกการเปลี่ยนแปลงเป็น "op" ที่ซ้อนอยู่บนข้อมูลจาก server จนกว่า server จะยืนยันและดึงข้อมูลใหม่มาแล้ว
  *  - Stale-while-revalidate: โชว์ของที่ cache ไว้ก่อนเสมอ แล้วค่อยอัปเดตเบื้องหลัง
- *  - Polling: ดึงข้อมูลใหม่ทุก 30 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
+ *  - Polling: ดึงข้อมูลใหม่ทุก 60 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.12.0';
+const APP_VERSION = '2.12.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -19,8 +19,23 @@ const MAX_CACHED_LISTS = 4;
 
 // ------------------------------------------------------------ storage (ทนกรณี localStorage ใช้ไม่ได้)
 const LS = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+  get(k, d) {
+    try {
+      const v = localStorage.getItem(k);
+      if (!v) return d;
+      const p = JSON.parse(v);
+      return p == null ? d : p;
+    } catch (e) { return d; }
+  },
+  set(k, v) {
+    const raw = JSON.stringify(v);
+    try { localStorage.setItem(k, raw); return true; } catch (e) {
+      if (k === 'ttm_queue' || k === 'ttm_cfg') {
+        try { localStorage.removeItem('ttm_hist'); localStorage.removeItem('ttm_lists'); localStorage.setItem(k, raw); return true; } catch (e2) { /* ignore */ }
+      }
+      return false;
+    }
+  },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
 };
 const clone = (o) => (o == null ? o : (typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o))));
@@ -33,7 +48,7 @@ const S = {
   serverEpoch: 0,
   lists: {},                             // { 'YYYY-MM': { data, epoch } } cache รายการรายเดือน
   listErr: {},
-  queue: LS.get('ttm_queue', []),        // รายการที่ยังส่งไม่ได้ (ออฟไลน์)
+  queue: Array.isArray(LS.get('ttm_queue', [])) ? LS.get('ttm_queue', []) : [],        // รายการที่ยังส่งไม่ได้ (ออฟไลน์)
   ops: [],                               // การเปลี่ยนแปลงที่ยังไม่สะท้อนในข้อมูล server
   epoch: 0,                              // นับเพิ่มทุกครั้งที่ server ยืนยัน op
   boot: null,                            // = server + ops (สิ่งที่โชว์จริง)
@@ -61,8 +76,11 @@ const S = {
   typeFilter: 'all',
   openWallets: new Set(),  // กระเป๋าที่กางอยู่ (คงไว้หลังรีเฟรช)
   drafts: {},              // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
-  notBill: LS.get('ttm_notbill', []),   // key รายการที่เจ้าของกด "ไม่ใช่บิล" (เก็บในเครื่องนี้)
-  hist: LS.get('ttm_hist', null)   // ประวัติ 12 เดือนย้อนหลัง (แบบย่อ) ให้ insight.js เรียนรู้ { cur, at, months: { 'YYYY-MM': [แถวย่อ] } }
+  notBill: Array.isArray(LS.get('ttm_notbill', [])) ? LS.get('ttm_notbill', []) : [],   // key รายการที่เจ้าของกด "ไม่ใช่บิล" (เก็บในเครื่องนี้)
+  hist: LS.get('ttm_hist', null),   // ประวัติ 12 เดือนย้อนหลัง (แบบย่อ) ให้ insight.js เรียนรู้ { cur, at, months: { 'YYYY-MM': [แถวย่อ] } }
+  viewKey: {}, derivedSig: '', presetsLocal: null, presetsSaving: 0,
+  q: '', searchScope: 'month', searchNear: 0, flipWallet: null, celebrateWallet: null,
+  closeWatcher: null, ignorePop: false
 };
 for (const [m, data] of Object.entries(LS.get('ttm_lists', {}))) S.lists[m] = { data, epoch: 0 };
 
@@ -113,19 +131,25 @@ const walletNames = () => wallets().map((w) => w.name);
 class ApiError extends Error { constructor(msg, offline) { super(msg); this.offline = !!offline; } }
 async function api(action, args) {
   if (!S.cfg) throw new ApiError('ยังไม่ได้ตั้งค่าการเชื่อมต่อ');
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 25000);
   let res;
   try {
     res = await fetch(S.cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // ไม่ทำให้เกิด CORS preflight
-      body: JSON.stringify({ token: S.cfg.token, action, args: args || {} })
+      body: JSON.stringify({ token: S.cfg.token, action, args: args || {} }),
+      signal: ac.signal
     });
   } catch (e) {
+    if (e && e.name === 'AbortError') throw new ApiError('เชื่อมต่อช้าเกินไป ลองใหม่อีกครั้ง', true);
     throw new ApiError('เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่', true);
+  } finally {
+    clearTimeout(timer);
   }
-  if (!res.ok) throw new ApiError(`เซิร์ฟเวอร์ตอบกลับผิดพลาด (${res.status})`, res.status >= 500);
+  if (!res.ok) throw new ApiError(`เซิร์ฟเวอร์ตอบกลับผิดพลาด (${res.status})`, res.status >= 500 || res.status === 429 || res.status === 408);
   let body;
-  try { body = await res.json(); } catch (e) { throw new ApiError('อ่านคำตอบไม่ได้ ตรวจว่า URL ลงท้ายด้วย /exec และ Deploy แบบ Anyone'); }
+  try { body = await res.json(); } catch (e) { throw new ApiError('อ่านคำตอบไม่ได้ ตรวจว่า URL ลงท้ายด้วย /exec และ Deploy แบบ Anyone', true); }
   if (!body.ok) throw new ApiError(body.error === 'unauthorized' ? 'Token ไม่ถูกต้อง แก้ได้ที่หน้ากระเป๋า > ตั้งค่าการเชื่อมต่อ' : body.error);
   return body.data;
 }
@@ -171,7 +195,7 @@ function txIntoBoot(b, t, sign) {
   const sm = b.summary;
   if (sm && ymd.slice(0, 7) === sm.month) {
     if (t.type === 'Expense') {
-      const v = (Number(t.myShare !== undefined && t.myShare !== '' ? t.myShare : amt) || 0) * sign;
+      const v = share(t) * sign;
       sm.expenseTotal = round2(Number(sm.expenseTotal || 0) + v);
       let c = sm.expenseByCategory.find((x) => x.category === t.category);
       if (!c) { c = { category: t.category, amount: 0 }; sm.expenseByCategory.push(c); }
@@ -192,7 +216,6 @@ function derive() {
     for (const op of liveOps(S.serverEpoch)) eachTx(op, (t, s) => txIntoBoot(b, t, s));
     S.boot = b;
   } else S.boot = null;
-  S.list = S.month ? deriveListFor(S.month) : null;
 }
 function deriveListFor(m) {
   const L = S.lists[m];
@@ -210,8 +233,9 @@ function dropOp(op) { S.ops = S.ops.filter((o) => o !== op); }
 // หลังได้ bootstrap ใหม่: ทิ้ง op ที่ server มีแล้ว (list ที่ cache ไว้เก่ากว่านั้น ให้ "อบ" op ลงไปเลยจะได้ไม่หาย)
 function pruneOps() {
   const keep = [];
+  const busyList = Object.keys(listLoading).length > 0 || !!rangeLoading;
   for (const op of S.ops) {
-    if (op.confirmed && op.confirmed <= S.serverEpoch) {
+    if (!busyList && op.confirmed && op.confirmed <= S.serverEpoch) {
       for (const [m, L] of Object.entries(S.lists)) {
         if (L.epoch < op.confirmed) { L.data = clone(L.data) || {}; L.dirty = true; eachTx(op, (t, s) => txIntoList(L.data, m, { ...t, pending: false }, s)); }
       }
@@ -275,9 +299,13 @@ function refresh(silent) {
 
 const listLoading = {};
 function saveLists() {
-  const keep = Object.keys(S.lists).sort().reverse().slice(0, MAX_CACHED_LISTS);
   const out = {};
-  for (const m of keep) out[m] = S.lists[m].data;
+  for (const m of Object.keys(S.lists).sort().reverse()) {
+    const L = S.lists[m];
+    if (!L || !L.data || L.dirty) continue;
+    out[m] = L.data;
+    if (Object.keys(out).length >= MAX_CACHED_LISTS) break;
+  }
   LS.set('ttm_lists', out);
 }
 function loadList(month, bg) {
@@ -289,7 +317,7 @@ function loadList(month, bg) {
       const r = await api('listTransactions', { month, limit: 500 });
       const old = S.lists[month];
       if (old && old.epoch === ep && !old.dirty && JSON.stringify(old.data) === JSON.stringify(r)) { /* ไม่เปลี่ยน: ใช้ของเดิม */ }
-      else S.lists[month] = { data: r, epoch: ep };
+      else S.lists[month] = { data: r, epoch: ep, dirty: ep < S.epoch };
       delete S.listErr[month];
       saveLists();
     } catch (e) {
@@ -317,7 +345,7 @@ async function flushQueue() {
         await api('addTransactions', { clientId: batch.clientId, items: batch.items });
         if (op) confirmOp(op);
       } catch (e) {
-        if (e.offline) break;
+        if (e.offline || /Token ไม่ถูกต้อง|unauthorized/i.test(e.message)) break;
         toast('ส่งรายการที่ค้างไม่สำเร็จ: ' + e.message);
         if (op) dropOp(op);
       }
@@ -370,6 +398,7 @@ function tween(el, from, to) {
   const dur = 500;
   let t0 = null, prevTxt = el.textContent;
   const step = (now) => {
+    if (!el.isConnected) { el._tw = 0; return; }
     if (t0 === null) t0 = now;
     const p = Math.min(1, Math.max(0, (now - t0) / dur));
     const e = 1 - Math.pow(1 - p, 4);
@@ -404,14 +433,6 @@ function animateDynamic(root, entering) {
     if (rm) { el.style.transform = `scaleX(${w / 100})`; return; }
     el.style.transform = `scaleX(${from / 100})`;
     requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = `scaleX(${w / 100})`; }));
-  });
-  root.querySelectorAll('[data-ring]').forEach((el) => {
-    const k = el.dataset.ring, f = Number(el.dataset.f) || 0, c = Number(el.dataset.c);
-    const from = entering ? 0 : (S.barPrev['ring:' + k] !== undefined ? S.barPrev['ring:' + k] : 0);
-    S.barPrev['ring:' + k] = f;
-    if (rm) { el.style.strokeDashoffset = c * (1 - f); return; }
-    el.style.strokeDashoffset = c * (1 - from);
-    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.strokeDashoffset = c * (1 - f); }));
   });
   root.querySelectorAll('[data-txk]').forEach((el) => {
     const k = el.dataset.txk;
@@ -453,15 +474,6 @@ function go(view) {
   };
   // หน้าที่สร้างไว้แล้วและข้อมูลไม่เปลี่ยน: โชว์ทันที  ต้องสร้างใหม่: รอให้แถบเมนูเริ่มเลื่อนก่อน 1 เฟรม
   if (S.viewKey && S.viewKey[view] === viewSig(view)) show(); else afterPaint(show);
-  const activeSvg = $(`.tab[data-view="${view}"] svg`);
-  if (activeSvg) {
-    const hops = view === 'wallets'
-      ? [{ transform: 'rotate(-10deg) scale(.84)' }, { transform: 'rotate(5deg) translateY(-3px) scale(1.15)', offset: 0.5 }, { transform: 'translateY(-1px) scale(1.05)' }]
-      : view === 'list'
-      ? [{ transform: 'translate3d(-3px, 0, 0) scale(.86)' }, { transform: 'translate3d(2px, -2px, 0) scale(1.13)', offset: 0.5 }, { transform: 'translateY(-1px) scale(1.05)' }]
-      : [{ transform: 'translate3d(0, 3px, 0) scale(.82)' }, { transform: 'translate3d(0, -4px, 0) scale(1.16)', offset: 0.5 }, { transform: 'translateY(-1px) scale(1.05)' }];
-    springEl(activeSvg, hops, 340, 'cubic-bezier(.28, 1.25, .52, 1)');
-  }
 }
 function moveMonth(k) {
   S.month = shiftMonth(S.month, k);
@@ -541,7 +553,7 @@ const OID = new WeakMap(); let oidN = 0;
 const oid = (o) => (o && typeof o === 'object' ? (OID.get(o) || (OID.set(o, ++oidN), oidN)) : 0);
 function dataSig() {
   const L = S.month && S.lists[S.month];
-  const ops = S.ops.map((o) => o.kind + (o.confirmed || 0) + (o.items || [o.after || o.tx]).map((t) => (t && t.pending ? 'p' : '') + (t && t.queued ? 'q' : '')).join('')).join(',');
+  const ops = S.ops.map((o) => oid(o) + ':' + o.kind + (o.confirmed || 0) + (o.items || [o.after || o.tx]).map((t) => (t && t.pending ? 'p' : '') + (t && t.queued ? 'q' : '')).join('')).join(',');
   return [oid(S.server), oid(S.presetsLocal), S.serverEpoch, S.month, L ? oid(L.data) + ':' + L.epoch : '-', S.listErr[S.month] || '', ops].join('|');
 }
 function viewSig(cur) {
@@ -622,6 +634,11 @@ function renderSetup() {
     S.cfg = { url: u, token: t };
     try {
       const boot = await api('bootstrap');
+      if (prev && prev.url !== u) {
+        S.lists = {}; S.listErr = {}; S.hist = null; S.ops = []; S.queue = [];
+        S.presetsLocal = null; S.notBill = []; S.viewKey = {}; S.lastKey = '';
+        ['ttm_lists', 'ttm_hist', 'ttm_queue', 'ttm_notbill', 'ttm_catWallet'].forEach((k) => LS.del(k));
+      }
       S.server = boot; S.serverEpoch = S.epoch; S.lastRefresh = S.lastTry = Date.now();
       LS.set('ttm_cfg', S.cfg); LS.set('ttm_boot', boot);
       S.view = 'home'; render(); updateSync(); toast('เชื่อมต่อแล้ว');
@@ -691,7 +708,7 @@ function renderHome() {
 
   els.push(todayCard(ws, total, savings));
   els.push(quickRow());
-  els.push(walletRail(ws, total, savings));
+  els.push(walletRail(ws));
   els.push(monthCard(b.summary));
   const fc = forecastCard(round2(total - savings));
   if (fc) els.push(fc);
@@ -789,7 +806,7 @@ function skyCard(now) {
     h('div', { class: 'sky-solar' }, orrerySvg(t.helio),
       h('div', null,
         h('ul', { class: 'sky-legend' }, ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn'].map((k) =>
-          h('li', null, h('i', { style: `background:${PLANET_COLOR[k]}` }), k === 'earth' ? 'โลก' : t.planets.find((p) => p.key === k).th))),
+          h('li', null, h('i', { style: `background:${PLANET_COLOR[k]}` }), k === 'earth' ? 'โลก' : ((t.planets.find((p) => p.key === k) || {}).th || k)))),
         sub('ตำแหน่งดาวเคราะห์วันนี้ มองลงมาจากด้านบน (ระยะไม่ได้ตามจริง)'))),
     row('ดวงจันทร์', ...moonLines),
     row('ดวงอาทิตย์', h('div', null, `ขึ้น ${bkkTime(t.sun.rise)} · ตก ${bkkTime(t.sun.set)}`), sub(`กลางวันยาว ${t.solarTerm.dlText}`)),
@@ -1034,7 +1051,7 @@ const WALLET_LOOK = {
   Other: { h: 255, ico: 'more', lbl: 'อื่น ๆ' }
 };
 const walletLook = (w) => WALLET_LOOK[w.type] || WALLET_LOOK.Other;
-function walletRail(ws, total) {
+function walletRail(ws) {
   const posSum = ws.reduce((s, w) => s + Math.max(0, Number(w.balance || 0)), 0);
   const cards = ws.map((w) => {
     const lk = walletLook(w);
@@ -1057,8 +1074,9 @@ function walletRail(ws, total) {
 
 // สรุปเดือน: กระดาษไขเขียนแบบโปร่งแสง + เสาวัดระดับแนวตั้ง (แตะเสาหมวดเพื่อดูยอดและไฮไลต์เชื่อมกับไทม์ไลน์ล่าสุดด้านล่าง)
 function monthCard(sm) {
+  if (!sm || !sm.month) return null;
   const [, mo] = sm.month.split('-').map(Number);
-  const cats = sm.expenseByCategory;
+  const cats = sm.expenseByCategory || [];
   const tot = cats.reduce((s, c) => s + c.amount, 0) || 1;
   const top = cats.slice(0, 5);
   const restCats = cats.slice(5);
@@ -1177,7 +1195,7 @@ async function ensureHistory() {
   try {
     const got = {};
     let r = null;
-    try { r = await api('listTransactions', { months, limit: 500 }); } catch (e) { if (e.offline) throw e; }
+    try { r = await api('listTransactions', { months, limit: 500 }); } catch (e) { if (e.offline || /Token ไม่ถูกต้อง|unauthorized/i.test(e.message)) throw e; }
     if (r && r.months) months.forEach((m) => { got[m] = (r.months[m] && r.months[m].items) || []; });
     else for (const m of months) got[m] = (await api('listTransactions', { month: m, limit: 500 })).items || [];   // backend เก่า: ทีละเดือน
     S.hist = { cur: cm, at: Date.now(), months: Object.fromEntries(months.map((m) => [m, got[m].filter((t) => !t.deleted).map(histPack)])) };
@@ -1348,7 +1366,7 @@ function tlItem(t) {
   if (t.type === 'Transfer') meta.push(t.category);
   else meta.push(t.subCategory ? `${t.category} / ${t.subCategory}` : t.category);
   meta.push(t.source === 'legacy' ? 'ประวัติเดิม' : t.wallet);
-  if (t.type === 'Expense' && t.myShare !== undefined && Number(t.myShare) !== Number(t.amount)) meta.push(`ส่วนของฉัน ${money(t.myShare)}`);
+  if (t.type === 'Expense' && share(t) !== Number(t.amount)) meta.push(`ส่วนของฉัน ${money(share(t))}`);
   const timeStr = (t.dateTime && t.source !== 'legacy') ? normDT(t.dateTime).slice(11, 16) : '';
   const status = t.queued ? 'รอส่ง' : t.pending ? 'กำลังบันทึก' : null;
   const busy = t.pending || t.queued;
@@ -1393,7 +1411,7 @@ function txItem(t, opts) {
   else { meta.push(t.subCategory ? `${t.category} / ${t.subCategory}` : t.category); }
   meta.push(t.source === 'legacy' ? 'ประวัติเดิม' : t.wallet);
   if (t.dateTime && t.source !== 'legacy') meta.push(normDT(t.dateTime).slice(11, 16));
-  if (t.type === 'Expense' && t.myShare !== undefined && Number(t.myShare) !== Number(t.amount)) meta.push(`ส่วนของฉัน ${money(t.myShare)}`);
+  if (t.type === 'Expense' && share(t) !== Number(t.amount)) meta.push(`ส่วนของฉัน ${money(share(t))}`);
   const status = t.queued ? 'รอส่ง' : t.pending ? 'กำลังบันทึก' : null;
   const busy = t.pending || t.queued;
   const li = h('li', { class: (busy ? 'is-pending' : '') + (opts && opts.del ? ' has-del' : '') || null, 'data-txk': txKey(t) },
@@ -1408,17 +1426,20 @@ function txItem(t, opts) {
 // ปุ่มลบข้างรายการ: กดครั้งแรกเป็น "ลบ?" กดซ้ำภายใน 3 วิถึงจะลบจริง (กันนิ้วลั่น) แล้วยังกดเลิกทำได้อีก
 const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7"/></svg>';
 function delButton(t, li) {
-  const b = h('button', { type: 'button', class: 'tx-del', 'aria-label': 'ลบรายการ ' + (t.note || t.category || '') });
+  const label = 'ลบรายการ ' + (t.note || t.category || '');
+  const b = h('button', { type: 'button', class: 'tx-del', 'aria-label': label });
   b.innerHTML = TRASH;
-  let timer = null;
+  let timer = null, deleting = false;
   b.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (deleting) return;
     if (!b.classList.contains('arm')) {
       buzz(8);
       b.classList.add('arm'); b.textContent = 'ลบ?'; b.setAttribute('aria-label', 'แตะอีกครั้งเพื่อยืนยันการลบ');
-      timer = setTimeout(() => { b.classList.remove('arm'); b.innerHTML = TRASH; }, 3000);
+      timer = setTimeout(() => { b.classList.remove('arm'); b.innerHTML = TRASH; b.setAttribute('aria-label', label); }, 3000);
       return;
     }
+    deleting = true; b.disabled = true;
     clearTimeout(timer);
     li.classList.add('removing');
     setTimeout(() => deleteTx(t), reduceMotion() ? 0 : 200);
@@ -1428,7 +1449,7 @@ function delButton(t, li) {
 
 // ------------------------------------------------------------ list (+ ค้นหา)
 const SEARCH_MONTHS = 12;
-const share = (t) => Number(t.myShare !== undefined && t.myShare !== '' ? t.myShare : t.amount) || 0;
+const share = (t) => Number(t.myShare !== undefined && t.myShare !== null && t.myShare !== '' ? t.myShare : t.amount) || 0;
 // ค้นหา: ตัดวรรณยุกต์/เว้นวรรคก่อนเทียบ (guess.js) แล้วยอมให้สะกดผิดได้นิดหน่อย  0 = ตรง, 1 = ใกล้เคียง, -1 = ไม่ตรง
 const TX_HAY = new WeakMap();
 function txMatches(t, words) {
@@ -1502,7 +1523,7 @@ function renderList() {
         S.typeFilter = k;
         filters.querySelectorAll('.tf-chip').forEach((b, idx) => b.setAttribute('aria-pressed', String(LIST_FILTERS[idx][0] === k)));
         S.viewKey = S.viewKey || {};
-        S.viewKey.list = viewSig('list');
+        S.viewKey.list = S.lastKey = viewSig('list');
         fillListResults();
       }
     }, lbl)));
@@ -1628,7 +1649,13 @@ async function loadSearchRange() {
       if (S.view === 'list' && S.q) fillListResults();
       return;
     }
-  } catch (e) { /* ใช้วิธีเดิมด้านล่าง */ }
+  } catch (e) {
+    if (e.offline || /Token ไม่ถูกต้อง|unauthorized/i.test(e.message)) {
+      rangeLoading = false;
+      if (S.view === 'list' && S.q) fillListResults();
+      return;
+    }
+  }
   // backend เวอร์ชันเก่า: ขอทีละเดือน
   let i = 0;
   const worker = async () => {
@@ -1807,6 +1834,8 @@ function renderWallets() {
       if (!to || to === w.name) throw new Error('พิมพ์ชื่อใหม่ก่อน');
       const r = await api('renameWallet', { from: w.name, to });
       const m = LS.get('ttm_catWallet', {}); for (const k in m) if (m[k] === w.name) m[k] = to; LS.set('ttm_catWallet', m);
+      for (const L of Object.values(S.lists)) if (L) L.dirty = true;
+      S.hist = null; LS.del('ttm_hist');
       S.openWallets.delete(w.name); S.openWallets.add(to);
       toast(`เปลี่ยนชื่อแล้ว อัปเดต ${r.transactionsUpdated} รายการ`);
     }, [w.name + ':name']);
@@ -1877,7 +1906,8 @@ function renderWallets() {
     await api('addWallet', { name: addName.value.trim(), type: addType.value, opening: 0 }); toast('เพิ่มกระเป๋าแล้ว');
   }, ['add:name']);
 
-  const startDisp = b.startDate ? dayLabel(b.startDate) + ' ' + b.startDate.slice(0, 4) : 'ยังไม่ตั้ง';
+  const startLbl = b.startDate ? dayLabel(b.startDate) : '';
+  const startDisp = !b.startDate ? 'ยังไม่ตั้ง' : (startLbl === 'วันนี้' || startLbl === 'เมื่อวาน' ? startLbl : `${startLbl} ${b.startDate.slice(0, 4)}`);
   const startDrawer = h('details', { class: 'grav-drawer', open: ('start' in S.drafts) || !b.startDate },
     h('summary', null,
       h('span', { class: 'gd-t' }, 'วันเริ่มใช้แอพ'),
@@ -1902,7 +1932,7 @@ function renderWallets() {
       LS.set('ttm_bh_warp', S.bhWarp);
       syncBhWarp();
       warpSw.setAttribute('aria-checked', String(S.bhWarp));
-      if (S.viewKey) S.viewKey.wallets = viewSig('wallets');
+      if (S.viewKey) S.viewKey.wallets = S.lastKey = viewSig('wallets');
       toast(S.bhWarp ? 'เปิดเลนส์บิดพื้นหลังแล้ว · ลองเลื่อนจอดูเลย' : 'ปิดเลนส์บิดพื้นหลังแล้ว (โหมดลื่นปกติ)');
     }
   });
@@ -1940,7 +1970,7 @@ function cardFlip(sum) {
   sum.append(sheen);
   const a = sheen.animate([{ transform: 'translate3d(-120%, 0, 0) skewX(-18deg)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'translate3d(260%, 0, 0) skewX(-18deg)', opacity: 0 }],
     { duration: 640, delay: 60, easing: 'cubic-bezier(.3, 0, .2, 1)' });
-  a.onfinish = () => sheen.remove();
+  a.onfinish = a.oncancel = () => sheen.remove();
 }
 
 // ------------------------------------------------------------ entry sheet (จด / แก้ไข)
@@ -2070,6 +2100,7 @@ function closeSheet(opts) {
   const covered = document.body.classList.contains('sheet-covered');
   setCover(false);
   const go2 = () => {
+    if (!S.closeWait) return;
     S.closeWait = false;
     s.classList.remove('uncover');
     document.body.style.overflow = '';
@@ -2131,8 +2162,8 @@ function openEntry(tx, opts) {
     S.form = {
       editId: tx.id, orig: tx, legacy: tx.source === 'legacy', type: tx.type, amount: String(tx.amount), category: tx.category,
       subCategory: tx.subCategory || '', wallet: tx.wallet || '', toWallet: tx.toWallet || '', note: tx.note || '',
-      dateTime: tx.dateTime ? normDT(tx.dateTime).replace(' ', 'T') : nowLocal(), split: tx.type === 'Expense' && Number(tx.myShare) !== Number(tx.amount),
-      myShare: String(tx.myShare), topup: false, topupFrom: '', topupAmount: '', rentForMonth: tx.rentForMonth || '',
+      dateTime: tx.dateTime ? normDT(tx.dateTime).replace(' ', 'T') : nowLocal(), split: tx.type === 'Expense' && tx.myShare != null && tx.myShare !== '' && Number(tx.myShare) !== Number(tx.amount),
+      myShare: String(tx.myShare ?? tx.amount), topup: false, topupFrom: '', topupAmount: '', rentForMonth: tx.rentForMonth || '',
       customCat: false, timeNow: false, whenOpen: false
     };
   } else {
@@ -2225,6 +2256,7 @@ function showEntryError(msg) {
   buzz([10, 40, 10]);
 }
 function reopenWithError(saved, msg) {
+  S.sheetMode = 'entry';
   S.form = saved; showSheet(); renderSheet();
   showEntryError(msg);
 }
@@ -2269,10 +2301,11 @@ function saveFx(type) {
       const sr = seg.getBoundingClientRect(), tr = thumb.getBoundingClientRect();
       const flood = h('span', { class: 'seg-flood', 'aria-hidden': 'true' });
       thumb.after(flood);
-      const L0 = Math.max(0, tr.left - sr.left - 3).toFixed(1), R0 = Math.max(0, sr.right - tr.right - 3).toFixed(1);
+      const sx = Math.max(0.05, tr.width / Math.max(1, sr.width - 6));
+      const ox = (tr.left - sr.left - 3 + tr.width / 2) - (sr.width - 6) / 2;
       flood.animate([
-        { clipPath: `inset(0px ${R0}px 0px ${L0}px round 999px)` },
-        { clipPath: 'inset(0px 0px 0px 0px round 999px)' }
+        { transform: `translate3d(${ox.toFixed(1)}px, 0, 0) scaleX(${sx.toFixed(3)})`, opacity: 0.7 },
+        { transform: 'translate3d(0, 0, 0) scaleX(1)', opacity: 1 }
       ], { duration: FX, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' });
       seg.classList.add('flood');
       seg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)', offset: 0.8 }, { transform: 'scale(1)' }], { duration: FX + 80, easing: 'ease-out' });
@@ -2393,7 +2426,7 @@ async function submitEntry() {
     }
   }
   if (f.wallet && f.type !== 'Transfer' && f.category) { const m = LS.get('ttm_catWallet', {}); m[f.category.trim()] = f.wallet; LS.set('ttm_catWallet', m); }
-  if (f.timeNow) f.dateTime = f.dateTime.slice(0, 11) + nowHM();   // 'ตอนนี้' = เวลาตอนกดบันทึก
+  if (f.timeNow) f.dateTime = nowLocal();   // 'ตอนนี้' = เวลาตอนกดบันทึก
   const saved = { ...f };
   buzz(12);
   await saveFx(f.type);              // เล่น animation ตามชนิดก่อนปิดแผ่นจด
@@ -2465,7 +2498,8 @@ async function deleteTx(tx) {
     const back = { kind: 'add', items: [{ ...tx, pending: true }], confirmed: 0 };
     S.ops.push(back); render();
     try {
-      if (await done) await api('restoreTransaction', { id });
+      if (!(await done)) { dropOp(back); render(); return; }
+      await api('restoreTransaction', { id });
       confirmOp(back); toast('กู้คืนแล้ว');
     } catch (e) { dropOp(back); render(); toast(e.message); }
     refresh(true);
@@ -2555,7 +2589,6 @@ function updateAmount(mode, woke) {
 const UI_ICONS = {
   chevL: '<path d="m14.5 6-6 6 6 6"/>',
   chevR: '<path d="m9.5 6 6 6-6 6"/>',
-  chevD: '<path d="m6 9.5 6 6 6-6"/>',
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.8-3.8"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/>',
@@ -2626,7 +2659,7 @@ const CAT_ICON_RULES = [
   [/beauty|ความงาม|เครื่องสำอาง|cosmetic|สกินแคร์|skin ?care|makeup|เมคอัพ|ตัดผม|ทำผม|ร้านผม|ทำเล็บ|nail|สปา|spa|salon|ซาลอน|watsons|วัตสัน|eve ?and ?boy|อีฟแอนด์บอย/i, 'beauty'],
   [/ช้อป|shop|ของใช้|ผ้า|lazada|shopee|ของแต่ง|mall|มอลล์|ห้าง|central|เซ็นทรัล|emporium|siam|สยาม|robinson|โรบินสัน|ikea|อิเกีย/i, 'shop'],
   [/เรียน|หนังสือ|ค่าเทอม|การศึกษา|study|ติว|education|school|course|tuition|university|มหาลัย/i, 'study'],
-  [/ยา|หมอ|โรงพยาบาล|สุขภาพ|health|คลินิก|ฟิตเนส|fitness|gym|ยิม|hospital|clinic|pharmacy|ฟันทำ|ทำฟัน|dental/i, 'health'],
+  [/ยา|หมอ|โรงพยาบาล|สุขภาพ|health|คลินิก|ฟิตเนส|fitness|gym|ยิม|hospital|clinic|pharmacy|ทำฟัน|dental/i, 'health'],
   [/ของขวัญ|gift|ทำบุญ|บริจาค|ให้เพื่อน|donat|charity/i, 'gift'],
   [/เที่ยว|travel|trip|ตั๋ว|หนัง|บันเทิง|คอนเสิร์ต|entertain|movie|cinema|concert|ticket|major|sf ?cinema/i, 'fun'],
   [/แมว|หมา|สัตว์|pet/i, 'pet'],
@@ -2776,9 +2809,10 @@ function formCtx(f) {
   return { day, minute: +dt.slice(11, 13) * 60 + +dt.slice(14, 16), dow: (day + 4) % 7 };
 }
 const GUESS_FILL = 0.6;   // มั่นใจ ≥60% ถึงกรอกให้ (เจ้าของอยากให้เดาน้อยแต่ชัวร์) ต่ำกว่านี้โชว์แค่ชิปให้แตะ
-function applyGuess(f, g) {
+function applyGuess(f, g, cur) {
+  const ref = cur || f;
   f.category = g.category; f.note = g.note; f.customCat = false; f.subCategory = '';
-  if (!f.walletTouched) f.wallet = g.wallet && walletNames().includes(g.wallet) ? g.wallet : walletForCategory(g.category, f.wallet);
+  if (!ref.walletTouched) f.wallet = g.wallet && walletNames().includes(g.wallet) ? g.wallet : walletForCategory(g.category, ref.wallet);
   f.amountGuess = g.amount > 0 ? g.amount : null;
   f.guessKey = g.key; f.catBy = 'guess'; f.noteBy = 'guess';
 }
@@ -2876,7 +2910,7 @@ function guessRow(f, set) {
     return h('button', { type: 'button', class: 'stamp guess', 'aria-pressed': String(f.guessKey === g.key), onclick: () => {
       buzz(6);
       const patch = {};
-      applyGuess(patch, g);
+      applyGuess(patch, g, f);
       patch.walletTouched = f.walletTouched;
       if (f.walletTouched) delete patch.wallet;
       set(patch, true, { cat: g.category });
@@ -3151,7 +3185,7 @@ $('#sheet').addEventListener('focusout', () => {
     if (pendingDy <= 0 || window.scrollY > 0) { dist = 0; ind.style.opacity = '0'; ind.style.transform = ''; return; }
     dist = Math.min(108, pendingDy * 0.48);
     ind.style.opacity = String(Math.min(1, dist / TH));
-    ind.style.transform = `translate3d(-50%, ${dist}px, 0) rotate(${dist * 3.5}deg)`;
+    ind.style.transform = reduceMotion() ? `translate3d(-50%, ${dist}px, 0)` : `translate3d(-50%, ${dist}px, 0) rotate(${dist * 3.5}deg)`;
     const ready = dist >= TH;
     if (ready && !ind.classList.contains('ready')) buzz(8);
     ind.classList.toggle('ready', ready);
@@ -3167,6 +3201,12 @@ $('#sheet').addEventListener('focusout', () => {
     pendingDy = e.touches[0].clientY - y0;
     if (!raf) raf = requestAnimationFrame(paint);
   }, { passive: true });
+  const cancelPull = () => {
+    if (y0 === null) return;
+    y0 = null; dist = 0;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    reset();
+  };
   window.addEventListener('touchend', () => {
     if (y0 === null) return;
     y0 = null;
@@ -3178,6 +3218,7 @@ $('#sheet').addEventListener('focusout', () => {
     } else reset();
     dist = 0;
   }, { passive: true });
+  window.addEventListener('touchcancel', cancelPull, { passive: true });
 })();
 
 // ลากส่วนหัวแผ่นจดลงเพื่อปิด + ดึงฉากหลังกลับมาตามนิ้วแบบ iOS
@@ -3210,6 +3251,15 @@ $('#sheet').addEventListener('focusout', () => {
     if (dy > 2) { s.classList.add('dragging'); clearTimeout(coverTimer); document.body.classList.remove('sheet-covered'); }   // ลากลงจะเห็นหน้าข้างหลัง
     if (!raf) raf = requestAnimationFrame(paint);
   }, { passive: true });
+  const cancelDrag = () => {
+    if (y0 === null) return;
+    y0 = null; dy = 0;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    m.style.transition = ''; m.style.transform = ''; m.style.opacity = '';
+    s.classList.remove('dragging', 'snap-back');
+    s.style.transform = '';
+    if (sheetOpen()) setCover(true);
+  };
   s.addEventListener('touchend', () => {
     if (y0 === null) return;
     y0 = null;
@@ -3228,6 +3278,7 @@ $('#sheet').addEventListener('focusout', () => {
     }
     dy = 0;
   }, { passive: true });
+  s.addEventListener('touchcancel', cancelDrag, { passive: true });
 })();
 
 // ปัดซ้าย/ขวาที่หน้ารายการ = ขยับตามนิ้วแล้วเปลี่ยนเดือน
@@ -3253,6 +3304,13 @@ $('#sheet').addEventListener('focusout', () => {
     if (!locked) locked = Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3 ? 1 : (Math.abs(dy) > 12 ? -1 : 0);
     if (locked === 1 && !raf) raf = requestAnimationFrame(paint);
   }, { passive: true });
+  const cancelSwipe = () => {
+    if (x0 === null) return;
+    x0 = null; dx = 0; locked = 0;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    const box = $('#list-results');
+    if (box) { box.style.transition = ''; box.style.transform = ''; }
+  };
   v.addEventListener('touchend', (e) => {
     if (x0 === null) return;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -3269,6 +3327,7 @@ $('#sheet').addEventListener('focusout', () => {
     }
     locked = 0; dx = 0;
   }, { passive: true });
+  v.addEventListener('touchcancel', cancelSwipe, { passive: true });
 })();
 
 // เลื่อนลงแล้วซ่อนปุ่มจด / หัวแอพมีเงาเมื่อเลื่อน / หมุนดาวรอบดวงอาทิตย์ + หลุมดำไปข้างหน้าทิศทางเดียวตลอด (ทั้งเลื่อนลงและเลื่อนขึ้น)
@@ -3321,16 +3380,18 @@ $('#sheet').addEventListener('focusout', () => {
       for (const s of bh.wSw) s.style.transform = swTf;
     }
   };
+  const dock = $('.dock'), top = $('.top');
   applyBhScroll();
   window.addEventListener('scroll', () => {
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
       const y = window.scrollY;
-      const dock = $('.dock');
-      if (y > lastY + 6 && y > 120) dock.classList.add('mini');
-      else if (y < lastY - 6 || y < 40) dock.classList.remove('mini');
-      $('.top').classList.toggle('scrolled', y > 4);
+      if (dock) {
+        if (y > lastY + 6 && y > 120) dock.classList.add('mini');
+        else if (y < lastY - 6 || y < 40) dock.classList.remove('mini');
+      }
+      if (top) top.classList.toggle('scrolled', y > 4);
       if (S.view === lastView && !sheetOpen() && !reduceMotion()) {
         const dy = Math.abs(y - lastY);
         if (dy > 0) {
@@ -3350,13 +3411,13 @@ $('#sheet').addEventListener('focusout', () => {
 
 // ------------------------------------------------------------ boot
 document.addEventListener('keydown', (e) => {
-  if (!sheetOpen()) return;
-  if (S.sheetMode === 'presets') { if (e.key === 'Escape') closeSheet({ burst: true }); return; }
+  if (!sheetOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (S.sheetMode === 'presets') { if (e.key === 'Escape' && !S.closeWatcher) closeSheet({ burst: true }); return; }
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (/^[0-9]$/.test(e.key)) keyPress(e.key);
   else if (e.key === '.') keyPress('.');
   else if (e.key === 'Backspace') keyPress('del');
-  else if (e.key === 'Enter') submitEntry();
+  else if (e.key === 'Enter' && !(e.target && e.target.closest('button'))) submitEntry();
   else if (e.key === 'Escape' && !S.closeWatcher) closeSheet({ burst: true });
 });
 $('#main').addEventListener('focusout', () => {
@@ -3438,7 +3499,7 @@ function applyPreset(target, p, f) {
 async function savePresetList(list, okMsg) {
   const prev = S.presetsLocal;
   const next = list.map(normPreset);
-  S.presetsLocal = next; S.presetsSaving = true;
+  S.presetsLocal = next; S.presetsSaving = (S.presetsSaving || 0) + 1;
   render({ bg: true });
   if (S.sheetMode === 'presets') renderPresetManager();
   try {
@@ -3447,12 +3508,12 @@ async function savePresetList(list, okMsg) {
     if (okMsg && S.sheetMode !== 'presets') toast(okMsg);   // ในหน้าจัดการเห็นรายการเปลี่ยนอยู่แล้ว (แจ้งเตือนจะไปบังแถวบน)
     return true;
   } catch (e) {
-    S.presetsLocal = prev;
+    if (S.presetsLocal === next) S.presetsLocal = prev;
     toast(/unknown action/.test(e.message) ? 'ต้องอัปเดต backend (Code.gs) ก่อน ถึงจะแก้ปุ่มจดเร็วได้' : 'บันทึกปุ่มจดเร็วไม่ได้: ' + e.message);
     render({ bg: true });
     if (S.sheetMode === 'presets') renderPresetManager();
     return false;
-  } finally { S.presetsSaving = false; }
+  } finally { S.presetsSaving = Math.max(0, (S.presetsSaving || 1) - 1); }
 }
 // ในแผ่นจด: เก็บรายการที่กำลังจดเป็นปุ่มจดเร็ว (ชื่อซ้ำ + ประเภทเดียวกัน = แทนที่ปุ่มเดิม)
 function keepAsPreset(f) {
@@ -3465,8 +3526,10 @@ function keepAsPreset(f) {
 // โน้ตที่เคยจด: จากรายการล่าสุด + เดือนที่โหลดไว้แล้ว นับว่าจดบ่อยแค่ไหน (หมวดเดียวกันมาก่อน) จำยอดล่าสุดไว้ด้วย
 function noteSuggestions(f) {
   const seen = new Map();
+  const seenIds = new Set();
   const add = (t) => {
     if (!t || t.type !== f.type || !t.note) return;
+    if (t.id) { if (seenIds.has(t.id)) return; seenIds.add(t.id); }
     const n = String(t.note).trim();
     if (!n || /^เติมเงินเพื่อจ่าย/.test(n)) return;
     const k = n.toLowerCase();
@@ -3476,7 +3539,7 @@ function noteSuggestions(f) {
     seen.set(k, e);
   };
   ((S.boot && S.boot.recent) || []).forEach(add);
-  Object.values(S.lists || {}).forEach((L) => ((L && L.data && L.data.items) || []).forEach(add));
+  Object.keys(S.lists || {}).forEach((m) => (deriveListFor(m).items || []).forEach(add));
   const q = gsWords(f.note);
   const qn = q.join('');
   for (const e of seen.values()) e.m = q.length ? gsMatch(q, gsNorm(e.note)) : 0;
@@ -3625,11 +3688,11 @@ function pmDragStart(e, handle, from) {
   const rows = [...ul.children];
   if (rows.length < 2) return;
   e.preventDefault();
-  handle.setPointerCapture(e.pointerId);
+  try { handle.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   const tops = rows.map((r) => r.offsetTop), hgt = rows.map((r) => r.offsetHeight);
   const gap = rows.length > 1 ? tops[1] - tops[0] - hgt[0] : 8;
   const step = hgt[from] + gap;
-  const y0 = e.clientY, s0 = scroller.scrollTop;
+  const y0 = e.clientY, s0 = scroller.scrollTop, sr = scroller.getBoundingClientRect();
   let to = from, dy = 0, raf = 0, lastY = y0;
   row.classList.add('lift'); ul.classList.add('dragging');
   buzz(10);
@@ -3647,7 +3710,6 @@ function pmDragStart(e, handle, from) {
       r.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : '';
     });
     // ใกล้ขอบบน/ล่างของแผ่น: เลื่อนตาม
-    const sr = scroller.getBoundingClientRect();
     if (lastY < sr.top + 48) { scroller.scrollTop -= 8; raf = raf || requestAnimationFrame(paint); }
     else if (lastY > sr.bottom - 48) { scroller.scrollTop += 8; raf = raf || requestAnimationFrame(paint); }
   };
@@ -3667,8 +3729,11 @@ function pmDragStart(e, handle, from) {
     };
     if (reduceMotion() || !row.animate) { finish(); return; }
     // วางลง: เลื่อนเข้าช่อง + เด้งนิดเดียว (กระดาษ 3%)
-    row.animate([{ transform: row.style.transform || 'none' }, { transform: `translate3d(0, ${target}px, 0) scale(.99)`, offset: 0.7 }, { transform: `translate3d(0, ${target}px, 0) scale(1)` }],
-      { duration: 220, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'forwards' }).onfinish = finish;
+    let done = false;
+    const endAnim = () => { if (done) return; done = true; finish(); };
+    const anim = row.animate([{ transform: row.style.transform || 'none' }, { transform: `translate3d(0, ${target}px, 0) scale(.99)`, offset: 0.7 }, { transform: `translate3d(0, ${target}px, 0) scale(1)` }],
+      { duration: 220, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+    anim.onfinish = anim.oncancel = endAnim;
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
@@ -3805,7 +3870,7 @@ function spitTabs() {
   fabPop();
 }
 function openWithBurst() {
-  if (bursting || sheetOpen()) return;
+  if (!S.boot || bursting || sheetOpen()) return;
   const fab = $('#btn-add');
   // ต้องลงทะเบียน CloseWatcher (หรือ history fallback) ทันทีใน click gesture (ก่อน afterPaint)
   armSheetClose();

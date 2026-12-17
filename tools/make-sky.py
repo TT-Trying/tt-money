@@ -65,12 +65,6 @@ def dust(dark):
             if -4 <= X <= S + 4: body.append(f"<circle cx='{X:.1f}' cy='{y:.1f}' r='{r:.2f}' fill='{col}' fill-opacity='{a:.2f}'/>")
     return svg(S, H, body)
 
-def twinkle(seed, dark):
-    rnd = random.Random(seed); S = 360; st = []
-    for _ in range(7):
-        st.append((rnd.uniform(0, S), rnd.uniform(0, S), rnd.uniform(.95, 1.35), 1, '#FFFFFF' if dark else LIGHT))
-    return svg(S, S, [glow_defs([s[4] for s in st], .6)] + circles(st, S, S, glow=3.4))
-
 layers = {'far': far, 'near': near, 'dust': dust}
 lines = ['/* stars:begin (สร้างด้วย tools/make-sky.py ห้ามแก้มือ) */', ':root {']
 for k, fn in layers.items():
@@ -80,8 +74,10 @@ lines += ['}', '/* stars:end */']
 block = '\n'.join(lines)
 
 css_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'style.css')
-css = open(css_path, encoding='utf-8').read()
+with open(css_path, encoding='utf-8') as f:
+    css = f.read()
 pat = re.compile(r'/\* stars:begin.*?/\* stars:end \*/', re.S)
 css = pat.sub(lambda m: block, css) if pat.search(css) else css.rstrip('\n') + '\n\n' + block + '\n'
-open(css_path, 'w', encoding='utf-8').write(css)
+with open(css_path, 'w', encoding='utf-8') as f:
+    f.write(css)
 print('เขียนลายดาวลง style.css แล้ว', len(block) // 1024, 'KB')

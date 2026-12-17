@@ -52,7 +52,6 @@
   --dream-art: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20180%2090%27%20fill=%27none%27%3E%3Cpath%20d=%27M180%206C150%208%20128%2024%20108%2044C96%2056%2080%2062%2062%2060%27%20stroke=%27%236B50B8%27%20stroke-opacity=%27.16%27%20stroke-width=%271%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M180%2028C156%2034%20140%2050%20122%2068%27%20stroke=%27%231B8265%27%20stroke-opacity=%27.15%27%20stroke-width=%27.9%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M134%2026C128%2016%20130%206%20138%203C144%2012%20142%2020%20134%2026Z%27%20fill=%27%236B50B8%27%20fill-opacity=%27.10%27/%3E%3Cpath%20d=%27M154%2044C162%2036%20172%2034%20178%2040C170%2048%20160%2048%20154%2044Z%27%20fill=%27%231B8265%27%20fill-opacity=%27.10%27/%3E%3Cpath%20d=%27M92%2022l1.4%203.6%203.6%201.4-3.6%201.4-1.4%203.6-1.4-3.6-3.6-1.4%203.6-1.4z%27%20fill=%27%23B87C18%27%20fill-opacity=%27.36%27/%3E%3Ccircle%20cx=%27116%27%20cy=%2750%27%20r=%271.4%27%20fill=%27%231B8265%27%20fill-opacity=%27.35%27/%3E%3Ccircle%20cx=%27160%27%20cy=%2718%27%20r=%271.2%27%20fill=%27%236B50B8%27%20fill-opacity=%27.35%27/%3E%3C/svg%3E");
   --dream-surf: rgba(255, 255, 255, .76);
   --dream-line: rgba(42, 62, 92, .13);
-  --dream-stream: rgba(38, 134, 108, .28);
   --dream-bud: #188565;
   --dream-seed: #B87C18;
   --grav-well: radial-gradient(85% 95% at 100% 0%, rgba(218, 126, 36, .14), rgba(110, 72, 186, .06) 52%, transparent 74%), rgba(252, 250, 246, .84);
@@ -71,7 +70,6 @@
   --hero-a: rgba(15, 28, 56, .88);
   --hero-b: rgba(30, 50, 96, .84);
   --hero-text: #F7F8FB;
-  --mint: #5EE2A6;
   --gold: #F4C75F;
   --coral: #FF8A80;
   --cta-a: #12213F;
@@ -84,16 +82,13 @@
   --shadow-xs: 0 1px 1px rgba(16, 22, 34, .04);
   --shadow: 0 1px 2px rgba(16, 22, 34, .04), 0 8px 22px rgba(16, 22, 34, .05);
   --shadow-lg: 0 14px 34px rgba(15, 28, 56, .22), 0 3px 8px rgba(15, 28, 56, .10);
-  --radius-s: 12px;
   --radius-m: 16px;
   --radius-l: 22px;
   --e-std: cubic-bezier(.2, 0, 0, 1);
   --e-in: cubic-bezier(.05, .7, .1, 1);
-  --e-out: cubic-bezier(.3, 0, 1, 1);
   --e-pop: cubic-bezier(.3, 1.35, .6, 1);
   --d1: 160ms;
   --d2: 280ms;
-  --d3: 460ms;
   /* ชื่อเดิมที่โค้ดส่วนอื่นยังอ้างถึง */
   --ease-out: var(--e-in);
   --ease-sheet: cubic-bezier(.32, .72, 0, 1);
@@ -160,7 +155,6 @@
     --dream-art: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20180%2090%27%20fill=%27none%27%3E%3Cpath%20d=%27M180%206C150%208%20128%2024%20108%2044C96%2056%2080%2062%2062%2060%27%20stroke=%27%23C8B2FF%27%20stroke-opacity=%27.20%27%20stroke-width=%271%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M180%2028C156%2034%20140%2050%20122%2068%27%20stroke=%27%237AE3BC%27%20stroke-opacity=%27.18%27%20stroke-width=%27.9%27%20stroke-linecap=%27round%27/%3E%3Cpath%20d=%27M134%2026C128%2016%20130%206%20138%203C144%2012%20142%2020%20134%2026Z%27%20fill=%27%23C8B2FF%27%20fill-opacity=%27.13%27/%3E%3Cpath%20d=%27M154%2044C162%2036%20172%2034%20178%2040C170%2048%20160%2048%20154%2044Z%27%20fill=%27%237AE3BC%27%20fill-opacity=%27.13%27/%3E%3Cpath%20d=%27M92%2022l1.4%203.6%203.6%201.4-3.6%201.4-1.4%203.6-1.4-3.6-3.6-1.4%203.6-1.4z%27%20fill=%27%23FFF0C4%27%20fill-opacity=%27.42%27/%3E%3Ccircle%20cx=%27116%27%20cy=%2750%27%20r=%271.5%27%20fill=%27%237AE3BC%27%20fill-opacity=%27.42%27/%3E%3Ccircle%20cx=%27160%27%20cy=%2718%27%20r=%271.3%27%20fill=%27%23E4D6FF%27%20fill-opacity=%27.45%27/%3E%3Ccircle%20cx=%2772%27%20cy=%2758%27%20r=%271.1%27%20fill=%27%23FFF0C4%27%20fill-opacity=%27.34%27/%3E%3C/svg%3E");
     --dream-surf: rgba(18, 24, 42, .66);
     --dream-line: rgba(182, 212, 238, .15);
-    --dream-stream: rgba(110, 224, 184, .30);
     --dream-bud: #6CE2BA;
     --dream-seed: #F5CD6D;
     --grav-well: radial-gradient(85% 95% at 100% 0%, rgba(255, 166, 68, .22), rgba(138, 76, 206, .10) 50%, transparent 74%), rgba(13, 16, 28, .74);
@@ -465,8 +459,6 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .notice button { margin-top: 8px; }
 
 /* ---------- สรุปเดือน: กระดาษไขเขียนแบบโปร่งแสง + เสาวัดระดับแนวตั้ง (เชื่อมกับไทม์ไลน์ล่าสุดด้านล่าง) ---------- */
-.m-io { font-size: 13px; color: var(--muted); }
-.m-io b, .m-io .pos { font-weight: 700; }
 .m-big { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
 .m-big small { font-size: 14px; font-weight: 600; color: var(--muted); margin-right: 4px; letter-spacing: 0; }
 .vellum {
@@ -851,8 +843,9 @@ button.fb-row:active { transform: scale(.985); }
 .btn.loading { position: relative; color: transparent; }
 .btn.loading::after {
   content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%;
-  border: 2px solid currentColor; border-color: var(--ink); border-right-color: transparent;
+  border: 2px solid var(--on-cta); border-right-color: transparent;
 }
+.btn.ghost.loading::after { border-color: var(--ink); border-right-color: transparent; }
 .field { display: grid; gap: 5px; }
 .field label, .field .lbl { font-size: 13px; font-weight: 600; color: var(--muted); }
 .input {
@@ -1024,7 +1017,6 @@ button.fb-row:active { transform: scale(.985); }
   position: absolute; left: 0; right: 0; bottom: 0; height: 44px; z-index: 0;
   pointer-events: none; color: var(--pig);
   translate: 0 var(--tide-off, 34%); transform-origin: 50% 100%;
-  transition: opacity .26s var(--e-std);
 }
 .dock-tide svg {
   position: absolute; left: -90px; bottom: 0; width: 540px; height: 44px; display: block;
@@ -1048,11 +1040,11 @@ button.fb-row:active { transform: scale(.985); }
   position: relative; z-index: 2; height: 52px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border: 0; background: none; color: var(--dock-muted); font-size: 11px; font-weight: 600; border-radius: 999px;
-  letter-spacing: .01em; transition: transform .15s var(--e-std), color .2s ease;
+  letter-spacing: .01em;
 }
 .tab:active { transform: scale(.93); }
 .tab svg { overflow: visible; }
-.tab svg .ic-fill { fill: var(--pig); stroke: none; opacity: 0; transition: opacity .22s ease; }
+.tab svg .ic-fill { fill: var(--pig); stroke: none; opacity: 0; }
 .tab svg .ic-star { transform-box: fill-box; transform-origin: center; }
 .tab[aria-current="page"] { color: var(--dock-active); }
 .tab[aria-current="page"] svg { color: var(--gold); }
@@ -1173,7 +1165,7 @@ body.sheet-open .fab .bh-warp { display: none; }
 .sheet.uncover { background: color-mix(in srgb, var(--bg) 99.5%, transparent); }
 /* ---------- animation ตอนบันทึก ---------- */
 .seg-flood { position: absolute; inset: 3px; z-index: 0; border-radius: 999px; background: var(--seg-bg); pointer-events: none; }
-.seg.flood button { color: #fff; transition: color .25s ease; }
+.seg.flood button { color: #fff; }
 .sheet[data-type="Transfer"] .seg.flood button { color: var(--on-ink); }
 .fx-layer { position: fixed; inset: 0; z-index: 31; pointer-events: none; }
 .fx-ch { position: fixed; display: grid; place-items: center; line-height: 1; white-space: pre; }
@@ -1620,7 +1612,8 @@ body.sheet-open .fab .bh-warp { display: none; }
 
 .amt-ch { display: inline-block; }
 .month-nav strong { display: inline-block; will-change: transform, opacity; }
-#main { transform-origin: center 140px; will-change: transform, opacity; }
+#main { transform-origin: center 140px; }
+body.sheet-anim #main, body.sheet-open #main { will-change: transform, opacity; }
 
 /* ---------- GPU flash overlay (ไม่บังคับ repaint พื้นหลังทุกเฟรม) ---------- */
 [data-flash] { position: relative; }
@@ -1639,17 +1632,25 @@ body.sheet-open .fab .bh-warp { display: none; }
   100% { transform: translate3d(330%, 0, 0) skewX(-20deg); }
 }
 
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; background: #000; opacity: 0; pointer-events: none;
+}
+body.sheet-open::before { opacity: 1; }
+body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; }
+body.sheet-open.sheet-covered .fab .bh-infall { opacity: 0 !important; }
+body.sheet-open #main { transform: scale(.93) translate3d(0, 10px, 0); opacity: .55; }
+body.sheet-open.via-fab #main { transform: scale(1.05); opacity: .42; }   /* กระโดดเข้าหลุมดำ: ฉากหลังซูมดิ่งไปข้างหน้าแทนการถอยหลัง */
+body.sheet-open .top { transform: scale(.95) translate3d(0, -6px, 0); opacity: 0; }
+body.sheet-open .dock { transform: translate3d(0, 140%, 0); }
+body.sheet-open.via-fab .dock { transform: none; }   /* เปิดจากหลุมดำ: บาร์ถูกกลืนแทนการเลื่อนลง (แผ่นจดบังอยู่แล้ว) */
+
 /* ---------- motion (GPU Compositor 60–120Hz · ปิดทันทีถ้าเครื่องตั้งค่าลดการเคลื่อนไหว) ---------- */
 @media (prefers-reduced-motion: no-preference) {
   /* Transitions เฉพาะ transform / opacity ที่ลื่นทุก refresh rate */
   .top { transition: background-color var(--d2) var(--e-std), border-color var(--d2) ease, transform .34s var(--ease-sheet), opacity .28s ease; }
   .brand { transition: opacity var(--d2) var(--e-std), transform var(--d2) var(--e-std); }
   #main { transition: transform .4s var(--ease-sheet), opacity .3s ease; }
-  body::before {
-    content: ""; position: fixed; inset: 0; z-index: -1; background: #000; opacity: 0; pointer-events: none;
-    transition: opacity .3s ease;
-  }
-  body.sheet-open::before { opacity: 1; }
+  body::before { transition: opacity .3s ease; }
   /* การ์ดจอเบา ๆ ตอนแผ่นจดเปิด (setCover ใน app.js):
      sheet-anim = ระหว่างเลื่อนขึ้น ซ่อนดาวที่ขยับ/ของประจำหน้า, sheet-covered = เปิดเสร็จ ซ่อนท้องฟ้า+หน้าข้างหลัง (แผ่นจดบังอยู่แล้ว กดตัวเลขลื่น)
      ตอนปิดต้องเอา sheet-covered ออกแล้วรอ 2 เฟรมก่อนเลื่อนลง (closeSheet ทำให้) ไม่งั้นหน้าข้างหลังยังวาดไม่เสร็จ แผ่นจดเลื่อนลงจะสะดุด */
@@ -1657,18 +1658,15 @@ body.sheet-open .fab .bh-warp { display: none; }
   .pm-row::after { transition: opacity .16s ease; }
   .pm-row.lift { transition: none; }
   body.sheet-anim .sky .sky-near, body.sheet-anim .sky .sky-tws, body.sheet-anim .sky .sky-obj { opacity: 0; transition: none; }
-  body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; transition: none; }
-  body.sheet-open.sheet-covered .fab .bh-infall { opacity: 0 !important; }
-  body.sheet-open #main { transform: scale(.93) translate3d(0, 10px, 0); opacity: .55; }
-  body.sheet-open.via-fab #main { transform: scale(1.05); opacity: .42; }   /* กระโดดเข้าหลุมดำ: ฉากหลังซูมดิ่งไปข้างหน้าแทนการถอยหลัง */
-  body.sheet-open .top { transform: scale(.95) translate3d(0, -6px, 0); opacity: 0; }
-  body.sheet-open .dock { transform: translate3d(0, 140%, 0); }
-  body.sheet-open.via-fab .dock { transform: none; }   /* เปิดจากหลุมดำ: บาร์ถูกกลืนแทนการเลื่อนลง (แผ่นจดบังอยู่แล้ว) */
+  body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { transition: none; }
   .dock { transition: transform .4s var(--ease-sheet); }
-  .tabs, .dock .fab { transition: transform var(--d2) var(--e-pop); }
+  .dock-tide { transition: opacity .26s var(--e-std); }
+  .tabs { transition: transform var(--d2) var(--e-pop); }
+  .tab { transition: transform .15s var(--e-std), color .2s ease; }
+  .tab svg .ic-fill { transition: opacity .22s ease; }
   .tab span { transition: opacity var(--d1) ease, translate var(--d2) var(--e-std), scale var(--d2) var(--e-std); }
+  .seg.flood button { transition: color .25s ease; }
   .h-bar-fill { transition: transform .72s var(--e-in); }
-  .sb-in { transition: transform .8s var(--e-in); }
   .view.enter .hero-orbits .orb { animation: orbit-in 1.4s var(--e-in) backwards; }
   .view.enter .hero-sun .sun-aura { animation: sun-in .95s var(--e-in) backwards; }
   .view.enter .hero-sun .sun-core { animation: sun-in .72s var(--e-pop) backwards; }
@@ -1686,10 +1684,10 @@ body.sheet-open .fab .bh-warp { display: none; }
   .view.enter .m-col { animation: bar-up .56s var(--e-in) backwards; animation-delay: calc(.10s + var(--pi, 0) * 48ms); }
   .view.enter .w-mass-fill { animation: bar-in .62s var(--e-in) .16s backwards; }
   .m-pil { transition: opacity .2s ease; }
-  .m-col { transition: transform .24s var(--e-pop), box-shadow .2s ease; }
+  .m-col { transition: transform .24s var(--e-pop); }
   .tl-row { transition: opacity .2s ease; }
   .tl-card { transition: transform .16s var(--e-pop), translate .24s var(--e-pop), border-color .2s ease; }
-  .tl-node { transition: transform .24s var(--e-pop), box-shadow .22s ease; }
+  .tl-node { transition: transform .24s var(--e-pop); }
   @keyframes bar-up { from { transform: scaleY(0); } }
   @keyframes bar-in { from { transform: scaleX(0); } }
   .view.enter .wcard { animation: v-right .46s var(--e-in) backwards; }
@@ -1697,29 +1695,23 @@ body.sheet-open .fab .bh-warp { display: none; }
   .view.enter .wcard:nth-child(3) { animation-delay: 100ms; }
   .view.enter .wcard:nth-child(4) { animation-delay: 150ms; }
   .view.enter .wcard:nth-child(n+5) { animation-delay: 200ms; }
-  .view.enter .ring-mid { animation: pop-in .5s var(--e-pop) .25s backwards; }
   @keyframes pop-in { from { opacity: 0; transform: scale(.7); } }
   .wcard { transition: transform var(--d1) var(--e-pop); }
 
-  .icon-btn, .btn, .tx, .chip, .tf-chip, .cat-pill, .stamp, .when-pill, .day-chip, .step, .keypad button, .search-x, .tx-del, .fab, .db i, .moon-chip, .day-tag, .sky-wish {
+  .icon-btn, .btn, .tx, .chip, .tf-chip, .cat-pill, .stamp, .when-pill, .day-chip, .step, .keypad button, .search-x, .tx-del, .db i, .moon-chip, .day-tag, .sky-wish {
     transition: transform .18s var(--ease-spring), background-color .16s ease, border-color .16s ease, color .16s ease, opacity .16s ease;
   }
-  .fab svg { transition: transform .28s var(--ease-spring); }
-  .fab:active svg, .fab.is-pressed svg { transform: rotate(90deg) scale(.92); }
   .tab svg { transition: transform .3s var(--ease-spring), translate var(--d2) var(--e-pop); }
   .tab-ink { transition: transform .38s var(--ease-spring), opacity .18s ease; }
-  .tab-ink::before { will-change: transform; }
   .fab { transition: transform .32s var(--ease-spring), opacity .24s ease; }
   .ptr.back { transition: transform .28s var(--ease-out), opacity .24s ease; }
   .seg-thumb { transition: transform .34s var(--ease-spring); }
   .seg button { transition: color .2s ease; }
   .amount-display { transition: color .22s ease; }
-  .bars .bar span { transition: transform .68s var(--ease-out); }
-  .daily .d-bar span { transition: transform .68s var(--ease-out), background-color .25s ease; }
   .chev { transition: transform .26s var(--ease-spring); }
   .toast { transition: opacity .22s ease, transform .34s var(--ease-spring); }
   .toast.show .toast-ic { animation: pop-badge .38s var(--ease-spring) .05s backwards; }
-  .input, .search, .tf-in { transition: border-color .15s ease, box-shadow .15s ease; }
+  .input, .search, .tf-in { transition: border-color .15s ease; }
 
   /* Spinners & pulses */
   .sync[data-state="busy"]::before { animation: pulse 1s ease-in-out infinite; }

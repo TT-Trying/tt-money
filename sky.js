@@ -103,7 +103,9 @@ function planetsSeen(date) {
 
 // ---------- พระอาทิตย์ขึ้น/ตก (สมการ sunrise แบบมาตรฐาน, คลาดไม่เกิน ~1-2 นาที) ----------
 function sunTimes(date, loc = BKK) {
-  const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  const tzH = Math.round(loc.lon / 15);
+  const local = new Date(date.getTime() + tzH * 3600000);
+  const noon = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 12 - tzH));
   const n = Math.round(daysJ2000(noon) + loc.lon / 360);   // เลขวันของวันนั้น (เที่ยงตามดวงอาทิตย์ที่ลองจิจูดนี้)
   const J = n - loc.lon / 360;
   const M = norm360(357.5291 + 0.98560028 * J);
@@ -111,7 +113,8 @@ function sunTimes(date, loc = BKK) {
   const lam = norm360(M + C + 180 + 102.9372);
   const transit = 2451545.0 + J + 0.0053 * sinD(M) - 0.0069 * sinD(2 * lam);
   const dec = Math.asin(sinD(lam) * sinD(23.4397)) / RAD;
-  const w0 = Math.acos((sinD(-0.833) - sinD(loc.lat) * sinD(dec)) / (cosD(loc.lat) * cosD(dec))) / RAD;
+  const cosH = Math.max(-1, Math.min(1, (sinD(-0.833) - sinD(loc.lat) * sinD(dec)) / (cosD(loc.lat) * cosD(dec))));
+  const w0 = Math.acos(cosH) / RAD;
   const toDate = (jd) => new Date((jd - 2440587.5) * 86400000);
   return { rise: toDate(transit - w0 / 360), set: toDate(transit + w0 / 360), lam, dec };
 }
@@ -185,7 +188,7 @@ function constSvg(c) {
 
 // ---------- บันทึกโลกจริง (Almanac): สีธรรมชาติประจำวัน, 24 ฤดูย่อยของโลก, น้ำขึ้น–น้ำลงตามแรงดวงจันทร์ ----------
 // คำนวณในเครื่องทั้งหมด 100% ไม่ใช้เน็ต (อัปเดต CSS variables วันละ/ชั่วโมงละครั้ง 0 เลเยอร์การ์ดจอเพิ่ม)
-const dayOfYear = (d) => Math.floor((dayStart(d) - new Date(d.getFullYear(), 0, 0)) / 86400000);
+const dayOfYear = (d) => Math.round((dayStart(d) - new Date(d.getFullYear(), 0, 0)) / 86400000);
 
 // 1) สีธรรมชาติและประวัติศาสตร์โลก 28 สี (d = โทนสว่างคมใน Dark mode, l = โทนเข้มชัดใน Light mode)
 const PIGMENTS = [
@@ -330,7 +333,7 @@ function tideSvg(tide) {
 // อัปเดต CSS variables ของสีธรรมชาติประจำวัน + แสงแดดจริง + ระดับน้ำทะเลในบาร์ (เขียนเฉพาะตอนค่าเปลี่ยน = 0 repaint ระหว่างเลื่อน)
 let almanacKey = '';
 function updateAlmanacTheme(now, sun) {
-  const key = now.toDateString() + ':' + now.getHours();
+  const key = String(Math.floor(now.getTime() / 900000));
   if (almanacKey === key) return;
   almanacKey = key;
   const root = document.documentElement.style;
@@ -350,7 +353,7 @@ function updateAlmanacTheme(now, sun) {
 // ---------- สรุป "ท้องฟ้าคืนนี้" (จำไว้ทั้งวัน คำนวณใหม่เมื่อข้ามวัน) ----------
 let tonightMemo = null;
 function skyTonight(now) {
-  const key = now.toDateString();
+  const key = now.toDateString() + ':' + (now.getHours() < 6 ? now.getHours() : 'eve');
   if (tonightMemo && tonightMemo.key === key) return tonightMemo.v;
   // "คืนนี้" = 3 ทุ่ม ถ้าเลยเที่ยงคืนแล้วแต่ยังไม่เช้า ใช้เวลาตอนนี้
   const ref = now.getHours() < 6 ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 21);
@@ -389,9 +392,9 @@ function updateMoon(now) {
   const side = m.waxing ? 1 : 0, gibbous = m.lit > 0.5;
   setAttr(path, 'd', `M${cx} ${top}A${R} ${R} 0 0 ${side} ${cx} ${bot}A${rx} ${R} 0 0 ${gibbous ? side : 1 - side} ${cx} ${top}Z`);
   setAttr(document.getElementById('moon-tilt'), 'transform', `rotate(${m.waxing ? 30 : -30} 40 40)`);
-  const halo = document.getElementById('moon-halo'), op = (0.35 + 0.65 * m.lit).toFixed(2);
+  const halo = document.getElementById('moon-halo'), op = String(Number((0.35 + 0.65 * m.lit).toFixed(2)));
   if (halo && halo.style.opacity !== op) halo.style.opacity = op;
-  const moonEl = document.querySelector('.sky .moon'), sc = (MOON_MEAN_KM / m.dist).toFixed(3);
+  const moonEl = document.querySelector('.sky .moon'), sc = String(Number((MOON_MEAN_KM / m.dist).toFixed(3)));
   if (moonEl && moonEl.style.scale !== sc) moonEl.style.scale = sc;
 }
 // ระบบสุริยะหน้ารายการ: มองจากด้านบน หมุนกรอบให้โลกอยู่กลางมุมที่เห็น (135°) ดาวดวงอื่นอยู่ตามมุมจริงเทียบกับโลก
@@ -410,9 +413,9 @@ function updateDusk(now, sun) {
   const el = document.querySelector('.sky-dusk');
   if (!el) return;
   const mins = Math.min(Math.abs(now - sun.set), Math.abs(now - sun.rise)) / 60000;
-  const op = Math.max(0, 1 - mins / 70).toFixed(2);
+  const opNum = Number(Math.max(0, 1 - mins / 70).toFixed(2)), op = String(opNum);
   if (el.style.opacity !== op) el.style.opacity = op;
-  const disp = op > 0 ? '' : 'none';   // นอกช่วงพระอาทิตย์ขึ้น/ตก ไม่ต้องมีเลเยอร์นี้เลย
+  const disp = opNum > 0 ? '' : 'none';   // นอกช่วงพระอาทิตย์ขึ้น/ตก ไม่ต้องมีเลเยอร์นี้เลย
   if (el.style.display !== disp) el.style.display = disp;
 }
 function updateSky(now, view) {
@@ -431,7 +434,7 @@ function updateSky(now, view) {
 // เส้นแสงพุ่งเฉียงลงซ้ายแล้วจางหาย ใช้แค่ transform/opacity แล้วลบ element ทิ้ง
 function meteor() {
   const sky = document.querySelector('.sky-fx');   // ชั้นของดาวตกเอง ไม่ให้พื้นฟ้าต้องวาดใหม่
-  if (!sky || document.hidden || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  if (!sky || document.hidden || !document.body.animate || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
   const ang = 12 + Math.random() * 10, dist = 260 + Math.random() * 100, r = ang * RAD;   // เฉียงตื้น ๆ จะได้อยู่ในแถบหัวหน้านาน
   const m = document.createElement('i');
   m.className = 'meteor';

@@ -1,9 +1,13 @@
 // Service worker: เก็บไฟล์หน้าแอพไว้ในเครื่อง เปิดได้แม้ไม่มีเน็ต
 // เวลาแก้โค้ดแล้วอัปโหลดใหม่ ให้เปลี่ยนเลขเวอร์ชันด้านล่าง
-const CACHE = 'ttm-v37';
+const CACHE = 'ttm-v38';
 const FONT_CACHE = 'ttm-fonts';
-const SHELL = ['./', 'index.html', 'style.css', 'sky.js', 'days.js', 'insight.js', 'guess.js', 'app.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+const SHELL = ['./', 'index.html',
+  'css/tokens.css', 'css/sky.css', 'css/layout.css', 'css/components.css', 'css/sheet.css',
+  'sky.js', 'days.js', 'insight.js', 'guess.js',
+  'js/store.js', 'js/api.js', 'js/icons.js', 'js/motion.js',
+  'js/views/home.js', 'js/views/list.js', 'js/views/wallets.js', 'js/sheet.js', 'js/main.js',
+  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 // GitHub Pages สั่งเบราว์เซอร์จำไฟล์ไว้ 10 นาที (Cache-Control: max-age=600)
 // ถ้าโหลดแบบปกติจะได้ไฟล์เก่าที่เบราว์เซอร์จำไว้ เลยต้องบังคับถาม server ทุกครั้ง

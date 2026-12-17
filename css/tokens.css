@@ -1,0 +1,156 @@
+/* TT Money v3 — Design Tokens (Option C: Celestial Folio & Command Sheet)
+ * Strict adherence to docs/redesign/DESIGN_SYSTEM.md
+ * Dark mode block MUST keep exact `@media (prefers-color-scheme: dark) {\n  :root {\n...\n  }\n}` format for tools/build-demo.py
+ */
+:root {
+  /* Surfaces — Warm Paper Passbook */
+  --bg: #F1F2EE;
+  --surface: #F7F8F5;
+  --surface-2: #FFFFFF;
+
+  /* Ink & Text */
+  --ink: #12213F;
+  --ink-2: #2A3D6B;
+  --on-ink: #FFFFFF;
+  --text: #13161C;
+  --muted: #646B76;
+
+  /* Borders & Hairlines */
+  --line: #DCDFD7;
+  --rule: #E7E9E3;
+  --border-card: rgba(18, 33, 63, 0.085);
+
+  /* Semantic Finance Colors (WCAG AA >= 4.5:1) */
+  --red: #C0352E;
+  --red-soft: rgba(192, 53, 46, 0.10);
+  --seg-exp: #C0352E;
+  --green: #137A4E;
+  --green-soft: rgba(19, 122, 78, 0.10);
+  --seg-inc: #137A4E;
+  --amber: #B06A0C;
+  --warn-bg: #FBF2DC;
+  --warn-border: rgba(176, 106, 12, 0.22);
+  --warn-text: #6A4307;
+
+  /* Brand & Celestial Horizon */
+  --gold: #F4C75F;
+  --gold-soft: rgba(244, 199, 95, 0.14);
+  --gold-border: rgba(244, 199, 95, 0.34);
+  --coral: #FF8A80;
+  --horizon-top: #0D1831;
+  --horizon-mid: #172A54;
+  --horizon-bot: #1E3566;
+  --horizon-text: #F6F8FC;
+  --horizon-muted: rgba(246, 248, 252, 0.72);
+  --cta-a: #12213F;
+  --cta-b: #22386A;
+  --on-cta: #FFFFFF;
+  --soft: #E6EAF1;
+  --ink-soft: rgba(18, 33, 63, 0.07);
+  --snow: #DCE7F4;
+
+  /* Daily Pigment (updated dynamically by sky.js updateAlmanacTheme) */
+  --pig: var(--pig-l, #2A4E9E);
+  --sun-glow: var(--sun-glow-l, rgba(128, 166, 238, 0.12));
+
+  /* Dock Capsule (Centered Gargantua) */
+  --dock-bg: rgba(18, 33, 63, 0.94);
+  --dock-border: color-mix(in srgb, var(--pig) 32%, rgba(244, 199, 95, 0.26));
+  --dock-active: #F4C75F;
+  --dock-muted: rgba(246, 248, 252, 0.62);
+  --tide-a: 0.13;
+  --tide-b: 0.21;
+  --tide-c: 0.68;
+
+  /* Category Icon HSL Base */
+  --ci-s: 58%;
+  --ci-bg: 93%;
+  --ci-fg: 36%;
+  --wc-l: 30%;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(16, 22, 34, 0.04);
+  --shadow-sm: 0 1px 2px rgba(16, 22, 34, 0.04), 0 6px 18px rgba(16, 22, 34, 0.05);
+  --shadow-lg: 0 14px 34px rgba(15, 28, 56, 0.22), 0 3px 8px rgba(15, 28, 56, 0.10);
+  --shadow-dock: 0 14px 32px rgba(10, 18, 36, 0.34);
+
+  /* Radii */
+  --radius-s: 10px;
+  --radius-m: 14px;
+  --radius-l: 18px;
+  --radius-folio: 24px;
+  --radius-pill: 999px;
+
+  /* Spacing Scale (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  /* Motion & Easing */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-pop: cubic-bezier(0.3, 1.35, 0.6, 1);
+  --d-press: 140ms;
+  --d-ui: 200ms;
+  --d-sheet: 300ms;
+  --d-fx: 460ms;
+
+  /* Typography */
+  --font: "Anuphan", "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "IBM Plex Mono", monospace;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B0D12;
+    --surface: #12151C;
+    --surface-2: #171B24;
+    --ink: #E8ECF5;
+    --ink-2: #B9C3D8;
+    --on-ink: #0E121B;
+    --text: #EDEFF4;
+    --muted: #8D95A5;
+    --line: #252B37;
+    --rule: #1C212C;
+    --border-card: rgba(255, 255, 255, 0.075);
+    --red: #FF7B72;
+    --red-soft: rgba(255, 123, 114, 0.14);
+    --seg-exp: #C82838;
+    --green: #4FD394;
+    --green-soft: rgba(79, 211, 148, 0.14);
+    --seg-inc: #0D7A4F;
+    --amber: #E5A94C;
+    --warn-bg: rgba(229, 169, 76, 0.14);
+    --warn-border: rgba(229, 169, 76, 0.28);
+    --warn-text: #F5D08A;
+    --horizon-top: #060914;
+    --horizon-mid: #0E1730;
+    --horizon-bot: #152246;
+    --cta-a: #E8ECF5;
+    --cta-b: #CBD5E8;
+    --on-cta: #0E121B;
+    --soft: #1E2432;
+    --ink-soft: rgba(232, 236, 245, 0.09);
+    --snow: #EEF4FF;
+    --pig: var(--pig-d, #6E95EB);
+    --sun-glow: var(--sun-glow-d, rgba(130, 152, 240, 0.12));
+    --dock-bg: rgba(15, 22, 42, 0.94);
+    --dock-border: color-mix(in srgb, var(--pig) 38%, rgba(244, 199, 95, 0.28));
+    --tide-a: 0.22;
+    --tide-b: 0.34;
+    --tide-c: 0.85;
+    --ci-s: 64%;
+    --ci-bg: 20%;
+    --ci-fg: 76%;
+    --wc-l: 62%;
+    --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.36);
+    --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.45);
+    --shadow-dock: 0 16px 36px rgba(0, 0, 0, 0.62);
+    color-scheme: dark;
+  }
+}

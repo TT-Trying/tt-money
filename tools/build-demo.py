@@ -11,8 +11,8 @@ def read_utf8(p):
   with open(p, encoding='utf-8') as f:
     return f.read()
 
-css=read_utf8(os.path.join(root, 'style.css'))
-js='\n'.join(read_utf8(os.path.join(root, f)) for f in ('sky.js', 'days.js', 'insight.js', 'guess.js', 'app.js'))
+css='\n'.join(read_utf8(os.path.join(root, f)) for f in ('css/tokens.css', 'css/sky.css', 'css/layout.css', 'css/components.css', 'css/sheet.css'))
+js='\n'.join(read_utf8(os.path.join(root, f)) for f in ('sky.js', 'days.js', 'insight.js', 'guess.js', 'js/store.js', 'js/api.js', 'js/icons.js', 'js/motion.js', 'js/views/home.js', 'js/views/list.js', 'js/views/wallets.js', 'js/sheet.js', 'js/main.js'))
 html=read_utf8(os.path.join(root, 'index.html'))
 # theme contract: guard all dark :root blocks (UI + sky) under data-theme
 dark_pat = re.compile(r'@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}', re.S)

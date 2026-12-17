@@ -7,9 +7,13 @@ import os, re, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'demo.html')
 pre = os.path.join(root, 'tools', 'demo-prelude.js')
-css=open(root+'/style.css').read()
-js=open(root+'/sky.js').read()+'\n'+open(root+'/days.js').read()+'\n'+open(root+'/insight.js').read()+'\n'+open(root+'/guess.js').read()+'\n'+open(root+'/app.js').read()
-html=open(root+'/index.html').read()
+def read_utf8(p):
+  with open(p, encoding='utf-8') as f:
+    return f.read()
+
+css=read_utf8(os.path.join(root, 'style.css'))
+js='\n'.join(read_utf8(os.path.join(root, f)) for f in ('sky.js', 'days.js', 'insight.js', 'guess.js', 'app.js'))
+html=read_utf8(os.path.join(root, 'index.html'))
 # theme contract: guard all dark :root blocks (UI + sky) under data-theme
 dark_pat = re.compile(r'@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}', re.S)
 assert dark_pat.search(css)
@@ -28,10 +32,15 @@ css+='''
 '''
 assert "  cfg: LS.get('ttm_cfg', null)," in js
 js=js.replace("  cfg: LS.get('ttm_cfg', null),","  cfg: { url: 'https://script.google.com/macros/s/DEMO/exec', token: 'demo-token-demo-token-demo' },")
-js=js.replace("if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});","")
+sw_pat = re.compile(r"if \('serviceWorker' in navigator && location\.protocol === 'https:'\) \{.*?\n\}", re.S)
+assert sw_pat.search(js), 'serviceWorker block not found'
+js = sw_pat.sub('', js)
+assert 'serviceWorker.register' not in js
+ver_m = re.search(r"const APP_VERSION = '([^']+)';", js)
+app_ver = ver_m.group(1) if ver_m else '2.12.0'
 body=html[html.index('<body>')+6:html.index('<script src="sky.js">')]
-bar='''<div class="demo-bar"><div class="in">
-  <div><b>โหมดสาธิต (v2.6.0)</b> ข้อมูลปลอมทั้งหมด ไม่ได้ต่อกับ Sheet จริง (ตอบช้า ~1 วิเหมือนจริง)</div>
+bar=f'''<div class="demo-bar"><div class="in">
+  <div><b>โหมดสาธิต (v{app_ver})</b> ข้อมูลปลอมทั้งหมด ไม่ได้ต่อกับ Sheet จริง (ตอบช้า ~1 วิเหมือนจริง)</div>
   <ol>
     <li>แตะ <b>ป้ายข้างขึ้น-ข้างแรม</b> บนหัวหน้าแรก หรือปุ่ม <b>ดาวตก</b> ในการ์ดท้องฟ้าคืนนี้</li>
     <li>แตะไอคอน <b>รูปตา</b> มุมขวาบนเพื่อซ่อน/แสดงยอดเงินทุกหน้า</li>
@@ -73,24 +82,27 @@ document.getElementById('demo-reset').addEventListener('click', () => location.r
 document.getElementById('demo-hide').addEventListener('click', () => document.querySelector('.demo-bar').remove());
 '''
 page=f'''<!doctype html>
+<html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TT Money Demo</title>
-<meta name="theme-color" content="#18286A">
+<meta name="theme-color" content="#F1F2EE">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 {css}
 </style>
 {bar}{body}
 <script>
-{open(pre).read()}
+{read_utf8(pre)}
 </script>
 <script>
 {js}
 {ctrl}
 </script>
+</html>
 '''
-open(out,'w').write(page)
+with open(out, 'w', encoding='utf-8') as f:
+  f.write(page)
 print('สร้างแล้ว:', out)

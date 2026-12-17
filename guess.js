@@ -81,20 +81,22 @@ const GS_TAU = 120;        // วัน: เก่ากว่า ~4 เดื�
 const GS_EVAL = 60;        // วัดความแม่นจากกี่รายการล่าสุด
 const GS_MIN_TRAIN = 15;   // ต้องเคยจดอย่างน้อยกี่รายการถึงเริ่มเดา
 function gsExample(t) {
-  if (!t || (t.type !== 'Expense' && t.type !== 'Income') || !t.category || t.deleted) return null;
+  if (!t || (t.type !== 'Expense' && t.type !== 'Income') || !t.category || t.deleted === true || t.deleted === 'Y') return null;
   const dt = String(t.dateTime || '').replace('T', ' ');
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(dt)) return null;
   if (/^เติมเงินเพื่อจ่าย/.test(t.note || '')) return null;
   const amount = Number(t.amount) || 0;
   if (amount <= 0) return null;
-  const day = insDayNum(dt.slice(0, 10)), minute = +dt.slice(11, 13) * 60 + +dt.slice(14, 16);
-  return { t, day, minute, dow: (day + 4) % 7, hb: Math.floor(minute / 120), key: gsLabelKey(t), legacy: t.source === 'legacy', at: dt };
+  const hh = +dt.slice(11, 13), mm = +dt.slice(14, 16);
+  if (hh > 23 || mm > 59) return null;
+  const day = insDayNum(dt.slice(0, 10)), minute = hh * 60 + mm;
+  return { t, day, minute, dow: (((day + 4) % 7) + 7) % 7, hb: Math.min(11, Math.floor(minute / 120)), key: gsLabelKey(t), legacy: t.source === 'legacy', at: dt };
 }
 function gsBuild(items) {
   const ex = [];
   for (const t of items || []) { const e = gsExample(t); if (e) ex.push(e); }
   ex.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  const M = { day0: ex.length ? ex[0].day : 0, labels: new Map(), cats: new Map(), catFreq: new Map(), byDay: new Map(), total: { Expense: 0, Income: 0 }, n: 0, hits1: 0, hits3: 0, tried: 0, text: gsTextModel(ex) };
+  const M = { dayRef: ex.length ? ex[ex.length - 1].day : 0, labels: new Map(), cats: new Map(), catFreq: new Map(), byDay: new Map(), total: { Expense: 0, Income: 0 }, n: 0, hits1: 0, hits3: 0, tried: 0, text: gsTextModel(ex) };
   const evalFrom = ex.length - GS_EVAL;
   ex.forEach((e, i) => {
     if (!e.legacy) {
@@ -113,7 +115,7 @@ function gsBuild(items) {
   return M;
 }
 function gsLearn(M, e) {
-  const w = Math.exp((e.day - M.day0) / GS_TAU);
+  const w = Math.exp(Math.max(-500, Math.min(500, (e.day - M.dayRef) / GS_TAU)));
   let L = M.labels.get(e.key);
   if (!L) {
     L = { key: e.key, type: e.t.type, cat: e.t.category.trim(), note: '', w: 0, hb: new Float64Array(12), dw: new Float64Array(7), n: 0, days: 0, lastDay: -1, amounts: [], wallets: [], mins: [] };
@@ -151,7 +153,7 @@ function gsLearnStats(M, e) {
 // ctx = { day, minute, dow, cat? } (ตัวเลขวันแบบ insDayNum) cat = เลือกหมวดเองแล้ว: เดาเฉพาะในหมวด ไม่ตัดที่จดวันนี้แล้ว
 function gsPredict(M, type, ctx, k) {
   if (!M || M.n < GS_MIN_TRAIN) return [];
-  const wNow = Math.exp((ctx.day - M.day0) / GS_TAU);
+  const wNow = Math.exp(Math.max(-500, Math.min(500, (ctx.day - M.dayRef) / GS_TAU)));
   const hb = Math.floor(ctx.minute / 120) % 12;
   const today = M.byDay.get(ctx.day);
   const out = [];

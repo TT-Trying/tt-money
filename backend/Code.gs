@@ -39,6 +39,13 @@ function setup() {
   [1, 4, 5, 8, 9, 10, 11, 12, 13].forEach(function (c) {
     tx.getRange(2, c, tx.getMaxRows() - 1, 1).setNumberFormat('@');
   });
+  const cat = ss_().getSheetByName(SHEETS.CAT);
+  if (cat && cat.getMaxRows() > 1) cat.getRange(2, 1, cat.getMaxRows() - 1, 2).setNumberFormat('@');
+  const ps = ss_().getSheetByName(SHEETS.PS);
+  if (ps && ps.getMaxRows() > 1) {
+    ps.getRange(2, 1, ps.getMaxRows() - 1, 4).setNumberFormat('@');
+    ps.getRange(2, 6, ps.getMaxRows() - 1, 1).setNumberFormat('@');
+  }
   Logger.log('ตั้งค่าเสร็จ. เขตเวลาของสคริปต์ = ' + Session.getScriptTimeZone() + ' (ควรเป็น Asia/Bangkok)');
   Logger.log(created ? 'TOKEN ของคุณ (คัดลอกเก็บไว้): ' + props.getProperty('TOKEN')
                      : 'มี TOKEN อยู่แล้ว (ไม่สร้างใหม่). ถ้าลืม ให้รัน showToken() หรือ resetToken()');
@@ -109,6 +116,7 @@ function ensureStructure_() {
   if (!ss.getSheetByName(SHEETS.CAT)) {
     const sh = ss.insertSheet(SHEETS.CAT);
     sh.getRange('A1:C1').setValues([['Type', 'Category', 'Count']]).setFontWeight('bold');
+    sh.getRange('A2:B').setNumberFormat('@');
     const defs = [['Expense', 'อาหาร'], ['Expense', 'กาแฟ'], ['Expense', 'เดินทาง'], ['Expense', 'ของใช้'],
       ['Expense', 'Subscriptions'], ['Expense', 'ค่าห้องรายเดือน'], ['Expense', 'อื่น ๆ'],
       ['Income', 'เงินเดือน'], ['Income', 'รายได้เสริม'], ['Transfer', 'โอนย้าย']];
@@ -118,6 +126,8 @@ function ensureStructure_() {
   if (!ss.getSheetByName(SHEETS.PS)) {
     const sh = ss.insertSheet(SHEETS.PS);
     sh.getRange('A1:F1').setValues([['Label', 'Type', 'Category', 'SubCategory', 'Amount', 'Wallet']]).setFontWeight('bold');
+    sh.getRange('A2:D').setNumberFormat('@');
+    sh.getRange('F2:F').setNumberFormat('@');
     sh.getRange('A2:F2').setValues([['กาแฟ', 'Expense', 'กาแฟ', '', 55, '']]);
     made.push(SHEETS.PS);
   }
@@ -179,8 +189,13 @@ function onEdit() {
 
 function cached_(key, fn) {
   const cache = CacheService.getScriptCache();
-  const k = 'r' + rev_() + ':' + key;
-  const hit = cache.get(k);
+  let k = 'r' + rev_() + ':' + key;
+  if (k.length > 200) {
+    const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, k, Utilities.Charset.UTF_8);
+    k = 'r' + rev_() + ':h:' + digest.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  }
+  let hit = null;
+  try { hit = cache.get(k); } catch (err) { hit = null; }
   if (hit) return JSON.parse(hit);
   const val = fn();
   try {
@@ -206,8 +221,9 @@ function doPost(e) {
   } catch (err) {
     return out_({ ok: false, error: 'bad json' });
   }
+  if (!req || typeof req !== 'object' || Array.isArray(req)) return out_({ ok: false, error: 'bad json' });
   const token = PropertiesService.getScriptProperties().getProperty('TOKEN');
-  if (!token || String(req.token) !== token) return out_({ ok: false, error: 'unauthorized' });
+  if (!token || typeof req.token !== 'string' || req.token !== token) return out_({ ok: false, error: 'unauthorized' });
   // เช็คว่าเป็นคำสั่งที่เราประกาศไว้จริง (กันชื่ออย่าง "constructor" ที่ object ทุกตัวมี)
   if (typeof req.action !== 'string' || !Object.prototype.hasOwnProperty.call(ACTIONS, req.action)) {
     return out_({ ok: false, error: 'unknown action' });
@@ -215,18 +231,21 @@ function doPost(e) {
   const fn = ACTIONS[req.action];
   const isWrite = WRITE_ACTIONS.indexOf(req.action) >= 0;
   const args = req.args && typeof req.args === 'object' ? req.args : {};
-  let lock = null;
+  let lock = null, locked = false;
   try {
     if (isWrite) {
       lock = LockService.getScriptLock();
       lock.waitLock(15000);
+      locked = true;
     }
-    return out_({ ok: true, data: fn(args) });
+    const data = fn(args);
+    if (isWrite) { SpreadsheetApp.flush(); bumpRev_(); }
+    return out_({ ok: true, data: data });
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message ? err.message : err) });
   } finally {
-    if (isWrite) { SpreadsheetApp.flush(); bumpRev_(); memo_ = {}; }
-    if (lock) lock.releaseLock();
+    memo_ = {};
+    if (locked) lock.releaseLock();
   }
 }
 
@@ -281,14 +300,18 @@ function str_(v) { return v === null || v === undefined ? '' : String(v).trim();
 function safeText_(v, max) {
   const s = str_(v);
   if (max && s.length > max) throw new Error('ข้อความยาวเกิน ' + max + ' ตัวอักษร');
-  return /^[=+\-@]/.test(s) ? ' ' + s : s;   // กัน note ที่ขึ้นต้นด้วย = ถูกตีเป็นสูตร
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;   // กัน note ที่ขึ้นต้นด้วย = ถูกตีเป็นสูตร
 }
 
 function parseDateTime_(v) {
   if (v === undefined || v === null || v === '') return new Date();
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v));
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?$/.exec(String(v).trim());
   if (!m) throw new Error('รูปแบบวันที่ต้องเป็น yyyy-MM-dd หรือ yyyy-MM-ddTHH:mm');
-  return new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0);
+  const y = +m[1], mo = +m[2], day = +m[3], hh = m[4] ? +m[4] : 0, mm = m[5] ? +m[5] : 0;
+  if (hh > 23 || mm > 59) throw new Error('เวลาไม่ถูกต้อง');
+  const d = new Date(y, mo - 1, day, hh, mm);
+  if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== day) throw new Error('วันที่ไม่ถูกต้อง');
+  return d;
 }
 
 function readWallets_() {
@@ -417,7 +440,7 @@ function listTransactions_(a) {
   // ขอหลายเดือนในครั้งเดียว (ใช้ตอนค้นหาย้อนหลัง): อ่านชีตรอบเดียวแล้วแบ่งตามเดือน
   if (Array.isArray(a.months)) {
     const months = a.months.map(str_).filter(function (m) { return /^\d{4}-\d{2}$/.test(m); }).slice(0, MAX_MONTHS);
-    const lim = Math.min(Number(a.limit) || 500, 500);
+    const lim = Math.max(1, Math.min(Number(a.limit) || 500, 500));
     const groups = {};
     months.forEach(function (m) { groups[m] = []; });
     readTx_().forEach(function (t) {
@@ -436,8 +459,8 @@ function listTransactions_(a) {
   if (!a.includeDeleted) list = list.filter(function (t) { return !t.deleted; });
   if (a.month) list = list.filter(function (t) { return t.dt && month_(t.dt) === a.month; });
   if (a.wallet) list = list.filter(function (t) { return t.wallet === a.wallet || t.toWallet === a.wallet; });
-  const limit = Math.min(Number(a.limit) || 100, 500);
-  const offset = Number(a.offset) || 0;
+  const limit = Math.max(1, Math.min(Number(a.limit) || 100, 500));
+  const offset = Math.max(0, Number(a.offset) || 0);
   const sorted = sortDesc_(list);
   return { total: sorted.length, items: sorted.slice(offset, offset + limit).map(pub_) };
 }
@@ -482,11 +505,18 @@ function addTransactions_(a) {
 
 /** ถ้าใช้หมวดใหม่ที่ยังไม่มีในแท็บ Categories ให้เพิ่มต่อท้ายอัตโนมัติ */
 function ensureCategory_(type, category) {
+  const clean = str_(category).replace(/^'/, '');
   const sh = sh_(SHEETS.CAT);
-  const last = sh.getLastRow();
-  const vals = last < 2 ? [] : sh.getRange(2, 1, last - 1, 2).getValues();
-  for (let i = 0; i < vals.length; i++) if (str_(vals[i][0]) === type && str_(vals[i][1]) === category) return;
-  const r = last + 1;
+  if (!memo_.cats) {
+    const last = sh.getLastRow();
+    const vals = last < 2 ? [] : sh.getRange(2, 1, last - 1, 2).getValues();
+    memo_.cats = { last: last, set: {} };
+    for (let i = 0; i < vals.length; i++) memo_.cats.set[str_(vals[i][0]) + '|' + str_(vals[i][1])] = true;
+  }
+  const key = type + '|' + clean;
+  if (memo_.cats.set[key]) return;
+  const r = ++memo_.cats.last;
+  memo_.cats.set[key] = true;
   sh.getRange(r, 1, 1, 3).setValues([[type, category, countFormula_(r)]]);
 }
 
@@ -510,11 +540,13 @@ function updateTransaction_(a) {
   };
   const f = a.fields || {};
   const merged = {};
-  Object.keys(old).forEach(function (k) { merged[k] = f.hasOwnProperty(k) ? f[k] : old[k]; });
+  const has = Object.prototype.hasOwnProperty;
+  Object.keys(old).forEach(function (k) { merged[k] = has.call(f, k) ? f[k] : old[k]; });
   // ถ้าแก้ amount แต่ไม่ได้แก้ myShare ให้ myShare ตามจำนวนเงินใหม่ (กรณีเดิมไม่ได้หาร)
-  if (f.hasOwnProperty('amount') && !f.hasOwnProperty('myShare') && Number(old.myShare) === Number(old.amount)) merged.myShare = '';
+  if (has.call(f, 'amount') && !has.call(f, 'myShare') && Number(old.myShare) === Number(old.amount)) merged.myShare = '';
   // รายการประวัติเดิม (legacy) ไม่มีกระเป๋า จึงยอมให้ว่างได้เพื่อแก้หมวด/โน้ตได้
   const n = normalize_(merged, walletNames_(), str_(cur[11]) === 'legacy');
+  ensureCategory_(n.type, n.category);
   sh.getRange(row, 1, 1, TX_NCOLS).setValues([toRow_(n, str_(cur[0]), str_(cur[11]), str_(cur[12]) || 'N')]);
   return { updated: a.id };
 }
@@ -536,6 +568,8 @@ function cleanName_(v) {
 function addWallet_(a) {
   const name = cleanName_(a.name);
   const type = WALLET_TYPES.indexOf(a.type) >= 0 ? a.type : 'Other';
+  const op = a.opening === undefined || a.opening === null || a.opening === '' ? 0 : Number(a.opening);
+  if (!isFinite(op) || Math.abs(op) >= 1e10) throw new Error('ยอดตั้งต้นไม่ถูกต้อง');
   const sh = sh_(SHEETS.WL);
   const rows = sh.getRange(WL_FIRST, 1, WL_COUNT, 1).getValues();
   let free = -1;
@@ -545,9 +579,7 @@ function addWallet_(a) {
   }
   if (free < 0) throw new Error('ช่องกระเป๋าเต็ม (สูงสุด ' + WL_COUNT + ')');
   const r = WL_FIRST + free;
-  sh.getRange(r, 1).setValue(name);
-  sh.getRange(r, 2).setValue(type);
-  sh.getRange(r, 3).setValue(Number(a.opening) || 0);
+  sh.getRange(r, 1, 1, 3).setValues([[name, type, round2_(op)]]);
   return { added: name };
 }
 
@@ -577,7 +609,7 @@ function renameWallet_(a) {
   const from = str_(a.from), to = cleanName_(a.to);
   const names = walletNames_();
   if (names.indexOf(from) < 0) throw new Error('ไม่พบกระเป๋า: ' + from);
-  if (from !== to && names.some(function (n) { return n.toLowerCase() === to.toLowerCase(); })) throw new Error('มีกระเป๋าชื่อนี้แล้ว');
+  if (names.some(function (n) { return n !== from && n.toLowerCase() === to.toLowerCase(); })) throw new Error('มีกระเป๋าชื่อนี้แล้ว');
   const row = walletRow_(from);
   const tx = sh_(SHEETS.TX);
   const last = tx.getLastRow();
@@ -588,7 +620,16 @@ function renameWallet_(a) {
     vals.forEach(function (r) {
       for (let c = 0; c < 2; c++) if (str_(r[c]) === from) { r[c] = to; changed++; }
     });
-    rng.setValues(vals);
+    if (changed > 0) rng.setValues(vals);
+  }
+  const ps = sh_(SHEETS.PS);
+  const psLast = ps.getLastRow();
+  if (psLast >= 2) {
+    const pRng = ps.getRange(2, 6, psLast - 1, 1);
+    const pVals = pRng.getValues();
+    let pChanged = 0;
+    pVals.forEach(function (r) { if (str_(r[0]) === from) { r[0] = to; pChanged++; } });
+    if (pChanged > 0) pRng.setValues(pVals);
   }
   sh_(SHEETS.WL).getRange(row, 1).setValue(to);
   return { from: from, to: to, transactionsUpdated: changed };
@@ -607,7 +648,6 @@ function savePresets_(a) {
   const list = a && Array.isArray(a.presets) ? a.presets : null;
   if (!list) throw new Error('presets ต้องเป็นรายการ');
   if (list.length > MAX_PRESETS) throw new Error('ปุ่มจดเร็วได้สูงสุด ' + MAX_PRESETS + ' ปุ่ม');
-  const TYPES = ['Expense', 'Income', 'Transfer'];
   const rows = list.map(function (p, i) {
     const label = safeText_(p && p.label, MAX_LABEL);
     const type = str_(p && p.type);

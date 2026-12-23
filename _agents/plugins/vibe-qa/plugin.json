@@ -1,0 +1,11 @@
+{
+  "name": "vibe-qa",
+  "displayName": "Vibe QA Tester",
+  "version": "1.0.0",
+  "description": "Independent QA tester and bug-report specialist for web apps, Expo/React Native apps, and backend/API scripts. Verifies real behavior and returns plain-language, fix-ready bug reports.",
+  "suggestedPrompts": [
+    "ช่วยเทสโปรเจกต์นี้ให้หน่อย เช็กทั้งบั๊กและของเก่าที่อาจพัง",
+    "รัน QA test ฟีเจอร์ที่เพิ่งทำเสร็จ แล้วสรุปบั๊กพร้อมแก้ให้หน่อย",
+    "ตรวจคุณภาพและความปลอดภัยของโค้ดก่อนจบงาน"
+  ]
+}

@@ -347,9 +347,49 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
   position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; translate: -50% -50%;
   background: var(--sun-gran) center / contain no-repeat; opacity: .88;
 }
-.hero-sun .sun-spark {
-  position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%;
-  background: #FFF6D2; box-shadow: 0 0 6px #FFA93C; pointer-events: none;
+/* เปลวสุริยะปะทุแบบ Coronal Mass Ejection (CME · Overcharged): สร้างชั่วคราวด้วย WAAPI แล้วลบเอง (GPU-only ล้วน) */
+.hero-sun .sf-inward {
+  width: 140px; height: 140px; border-radius: 50%;
+  border: 1.6px solid rgba(255, 224, 148, .90);
+  background: radial-gradient(circle closest-side, transparent 70%, rgba(255, 186, 82, .28) 94%, transparent 100%);
+}
+.hero-sun .sf-pull {
+  width: 24px; height: 2.2px; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #FF9E44, #FFFFFF);
+}
+.hero-sun .sf-flash {
+  width: 96px; height: 96px; border-radius: 50%;
+  background: radial-gradient(circle, #FFFFFF 0 24%, rgba(255, 234, 160, .92) 48%, rgba(255, 142, 42, .42) 74%, transparent 100%);
+}
+.hero-sun .sf-flare-bar {
+  width: 220px; height: 2.6px; border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 174, 72, .85) 26%, #FFFFFF 50%, rgba(255, 174, 72, .85) 74%, transparent 100%);
+}
+.hero-sun .sf-wall {
+  width: 148px; height: 148px; border-radius: 50%; border: 2.2px solid #FFF8DC;
+  background: radial-gradient(circle closest-side,
+    transparent 72%, rgba(255, 146, 44, .18) 82%, rgba(255, 212, 112, .56) 94%, rgba(255, 252, 232, .88) 99%, transparent 100%);
+}
+.hero-sun .sf-wall.w2 {
+  border-width: 1.8px; border-color: #FFC054;
+  background: radial-gradient(circle closest-side, transparent 74%, rgba(255, 108, 28, .22) 86%, rgba(255, 184, 74, .48) 96%, transparent 100%);
+}
+.hero-sun .sf-wall.w3 {
+  border-width: 1.3px; border-color: rgba(255, 118, 42, .92);
+  background: radial-gradient(circle closest-side, transparent 78%, rgba(232, 74, 24, .24) 90%, rgba(255, 148, 56, .38) 98%, transparent 100%);
+}
+.hero-sun .sf-spiral {
+  position: absolute; left: 0; top: 0; translate: -50% -50%;
+  width: 184px; height: 184px; display: block; overflow: visible; pointer-events: none;
+}
+.hero-sun .sf-afterglow {
+  width: 156px; height: 156px; border-radius: 50%;
+  border: 1.2px dashed rgba(255, 218, 138, .82);
+  background: radial-gradient(circle closest-side, transparent 78%, rgba(255, 176, 72, .16) 95%, transparent 100%);
+}
+.hero .sf-wash {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(88% 95% at 92% 18%, rgba(255, 226, 148, .48) 0%, rgba(255, 142, 48, .22) 42%, transparent 76%);
 }
 .hero-orbits .orb { opacity: .48; }
 .hero-orbits .o1 { width: 156px; height: 156px; background-image: var(--orbit-1); }
@@ -1802,11 +1842,26 @@ body.sheet-open.via-fab .dock { transform: none; }   /* เปิดจากห
   --burst-star: #E39A1F;
   --star-far-o: .42;
   --star-near-o: .5;
-  --moon-a: #FBE3A0;
-  --moon-b: #E0A845;
-  --moon-earth: rgba(45, 56, 120, .1);
-  --moon-crater: rgba(150, 100, 30, .28);
-  --moon-glow: rgba(227, 174, 76, .32);
+  --moon-a: #FFFDF5;
+  --moon-b: #F3DFAC;
+  --moon-c: #D8B15E;
+  --moon-earth-a: rgba(43, 62, 110, .28);
+  --moon-earth-b: rgba(24, 37, 72, .20);
+  --moon-crater: rgba(142, 106, 44, .44);
+  --moon-glow: rgba(227, 174, 76, .34);
+  --moon-rim: #2A3D6B;
+  --moon-halo-a: #2A3D6B;
+  --moon-halo-b: #C9922A;
+  --moon-tide-a: #385189;
+  --moon-dot: #C9922A;
+  --fx-core: #1C3160;
+  --fx-ice: #4B6FA8;
+  --fx-gold: #C9922A;
+  --moon-aura: radial-gradient(circle closest-side,
+    rgba(232, 188, 92, .42) 0 22%,
+    rgba(62, 92, 160, .18) 48%,
+    rgba(42, 61, 107, .16) 76%,
+    transparent 100%);
   --milky-o: .45;
   --milky-a: rgba(110, 100, 200, .12);
   --milky-b: rgba(240, 170, 140, .14);
@@ -1828,11 +1883,28 @@ body.sheet-open.via-fab .dock { transform: none; }   /* เปิดจากห
     --burst-star: #FFE7A8;
     --star-far-o: .8;
     --star-near-o: 1;
-    --moon-a: #FFFBEA;
-    --moon-b: #E8D59A;
-    --moon-earth: rgba(170, 182, 235, .1);
-    --moon-crater: rgba(140, 118, 70, .32);
-    --moon-glow: rgba(246, 230, 180, .26);
+    --moon-a: #FFFFFF;
+    --moon-b: #E9F2FF;
+    --moon-c: #C4D7F2;
+    --moon-earth-a: #1C2E5A;
+    --moon-earth-b: #0E1730;
+    --moon-crater: rgba(116, 139, 181, .52);
+    --moon-glow: rgba(218, 236, 255, .36);
+    --moon-rim: #DCEBFF;
+    --moon-halo-a: #DCEBFF;
+    --moon-halo-b: #F4DFB0;
+    --moon-tide-a: #C6DFFF;
+    --moon-dot: #FFF6D8;
+    --fx-core: #FFFFFF;
+    --fx-ice: #CFE4FF;
+    --fx-gold: #F4DFB0;
+    --moon-aura: radial-gradient(circle closest-side,
+      rgba(232, 244, 255, .74) 0 18%,
+      rgba(164, 200, 255, .36) 38%,
+      rgba(244, 223, 176, .12) 60%,
+      rgba(218, 236, 255, .24) 76%,
+      rgba(180, 212, 255, .07) 84%,
+      transparent 100%);
     --milky-o: 1;
     --milky-a: rgba(122, 108, 230, .15);
     --milky-b: rgba(255, 190, 165, .1);
@@ -1911,17 +1983,36 @@ body.sheet-anim .day-fx, body.sheet-covered .day-fx { visibility: hidden; }
 body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="wallets"] .o-wallets { opacity: 1; }
 
 .o-home { top: calc(env(safe-area-inset-top) + 56px); left: 0; right: 16px; height: 120px; }
-.o-home .moon { position: absolute; right: -10px; top: -8px; }   /* sky.js ตั้ง scale ตามระยะห่างจริง (ซูเปอร์มูนใหญ่ขึ้น) */
+/* ดวงจันทร์ทรงกลด 22° (4 ชั้น: ออร่า + วงแหวนทรงกลด/แฉกผลึก + เส้นแรงดึงดูด + แกนจันทร์)
+   sky.js ตั้ง scale ของ .moon-wrap ตามระยะทางจริง (ซูเปอร์มูนใหญ่ขึ้น) และปรับความสว่าง/ขนาดแต่ละชั้นตามข้างขึ้นข้างแรม */
+.o-home .moon-wrap { position: absolute; right: 28px; top: 30px; width: 0; height: 0; pointer-events: none; }
+.o-home .moon-wrap > * { position: absolute; left: 0; top: 0; translate: -50% -50%; pointer-events: none; }
+.o-home .moon { display: block; width: 76px; height: 76px; }
+.o-home .moon-aura { width: 132px; height: 132px; border-radius: 50%; background: var(--moon-aura); }
+.o-home .moon-halo-ring { display: block; width: 118px; height: 118px; overflow: visible; }
+.o-home .moon-tide-arcs { display: block; width: 84px; height: 84px; overflow: visible; }
 /* รัศมีสะท้อนแสงอาทิตย์รอบดวงจันทร์: หายใจรับกับดวงอาทิตย์ตอนเลื่อนจอ และสว่างวาบเมื่อแตะดวงอาทิตย์/ดวงจันทร์ */
 .o-home .moon-reflex {
-  position: absolute; right: -20px; top: -18px; width: 96px; height: 96px; border-radius: 50%;
-  pointer-events: none; opacity: .34;
+  width: 112px; height: 112px; border-radius: 50%; opacity: .34;
   background: radial-gradient(circle closest-side,
-    rgba(255, 246, 212, .52) 18%,
-    rgba(255, 214, 134, .28) 48%,
-    rgba(198, 220, 255, .14) 74%,
+    rgba(255, 248, 224, .56) 18%,
+    rgba(220, 235, 255, .32) 48%,
+    rgba(244, 223, 176, .14) 74%,
     transparent 100%);
 }
+.o-home .ma-inward {
+  width: 136px; height: 136px; border-radius: 50%;
+  border: 1.6px solid var(--fx-ice);
+  background: radial-gradient(circle closest-side, transparent 74%, color-mix(in srgb, var(--fx-ice) 24%, transparent) 94%, transparent 100%);
+}
+.o-home .ma-pull {
+  width: 18px; height: 2px; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--fx-ice), var(--fx-core));
+}
+.o-home .ma-ripple { width: 108px; height: 108px; border-radius: 50%; border: 1.8px solid var(--fx-core); }
+.o-home .ma-ripple.r2 { border-width: 1.3px; border-color: var(--fx-ice); }
+.o-home .ma-ripple.r3 { border-width: 1.1px; border-color: var(--fx-gold); }
+.o-home .ma-echo { width: 116px; height: 116px; border-radius: 50%; border: 1px dashed var(--fx-ice); }
 /* ลำแสงเชื่อมดวงอาทิตย์ ↔ ดวงจันทร์ (สร้างชั่วคราวด้วย WAAPI แล้วลบเองภายใน 0.8 วิ — composite-only GPU ล้วน) */
 .sm-beam {
   position: fixed; z-index: 6; width: 3.5px; border-radius: 999px; pointer-events: none;

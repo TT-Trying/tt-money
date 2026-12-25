@@ -392,10 +392,22 @@ function updateMoon(now) {
   const side = m.waxing ? 1 : 0, gibbous = m.lit > 0.5;
   setAttr(path, 'd', `M${cx} ${top}A${R} ${R} 0 0 ${side} ${cx} ${bot}A${rx} ${R} 0 0 ${gibbous ? side : 1 - side} ${cx} ${top}Z`);
   setAttr(document.getElementById('moon-tilt'), 'transform', `rotate(${m.waxing ? 30 : -30} 40 40)`);
-  const halo = document.getElementById('moon-halo'), op = String(Number((0.35 + 0.65 * m.lit).toFixed(2)));
-  if (halo && halo.style.opacity !== op) halo.style.opacity = op;
-  const moonEl = document.querySelector('.sky .moon'), sc = String(Number((MOON_MEAN_KM / m.dist).toFixed(3)));
-  if (moonEl && moonEl.style.scale !== sc) moonEl.style.scale = sc;
+  const lit = Math.max(0, Math.min(1, m.lit));
+  const setSt = (el, k, v) => { if (el && el.style[k] !== v) el.style[k] = v; };
+  // แสงจันทร์จริงเร่งสว่างแบบ opposition surge ใกล้เพ็ญ: ออร่า/วงทรงกลด/แฉกผลึกน้ำแข็งเปิดรับแสงต่างจังหวะกันอย่างเป็นธรรมชาติ
+  setSt(document.getElementById('moon-halo'), 'opacity', String(Number((0.18 + 0.82 * Math.pow(lit, 1.15)).toFixed(2))));
+  const aura = document.getElementById('moon-aura');
+  setSt(aura, 'opacity', String(Number((0.08 + 0.92 * Math.pow(lit, 1.15)).toFixed(2))));
+  setSt(aura, 'scale', String(Number((0.76 + 0.28 * Math.pow(lit, 1.1)).toFixed(3))));
+  const ring = document.getElementById('moon-halo-ring');
+  setSt(ring, 'scale', String(Number((0.84 + 0.18 * Math.pow(lit, 1.25)).toFixed(3))));
+  setSt(document.getElementById('moon-ring-arc'), 'opacity', String(Number((0.04 + 0.96 * Math.pow(lit, 1.55)).toFixed(2))));
+  setSt(document.getElementById('moon-flares'), 'opacity', String(Number(Math.pow(lit, 2.35).toFixed(2))));
+  const tide = document.getElementById('moon-tide-arcs');
+  setSt(tide, 'opacity', String(Number((0.22 + 0.78 * Math.pow(lit, 1.15)).toFixed(2))));
+  setSt(tide, 'scale', String(Number((0.90 + 0.12 * Math.pow(lit, 1.1)).toFixed(3))));
+  const wrap = document.querySelector('.sky .moon-wrap') || document.querySelector('.sky .moon');
+  setSt(wrap, 'scale', String(Number((MOON_MEAN_KM / m.dist).toFixed(3))));
 }
 // ระบบสุริยะหน้ารายการ: มองจากด้านบน หมุนกรอบให้โลกอยู่กลางมุมที่เห็น (135°) ดาวดวงอื่นอยู่ตามมุมจริงเทียบกับโลก
 // (ดาวที่อยู่อีกฝั่งของดวงอาทิตย์จะเลยขอบจอไป เห็นครบทุกดวงในการ์ด "ท้องฟ้าคืนนี้")

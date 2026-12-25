@@ -24,24 +24,75 @@
     <div class="sky-l sky-near"></div>
     <div class="sky-obj o-home">
       <div class="o-const"></div>   <!-- กลุ่มดาวประจำเดือน: sky.js ใส่ให้ -->
-      <!-- ดวงจันทร์ตามข้างขึ้นข้างแรมจริง: app.js (updateMoon) เปลี่ยนรูปส่วนสว่าง #moon-lit-d และมุมเอียง #moon-tilt -->
-      <i class="moon-reflex" aria-hidden="true"></i>
-      <svg class="moon" viewBox="0 0 80 80" width="76" height="76">
-        <defs>
-          <radialGradient id="moon-glow"><stop offset=".3" style="stop-color:var(--moon-glow)"/><stop offset="1" style="stop-color:var(--moon-glow);stop-opacity:0"/></radialGradient>
-          <radialGradient id="moon-face" cx=".45" cy=".4" r=".7"><stop offset="0" style="stop-color:var(--moon-a)"/><stop offset="1" style="stop-color:var(--moon-b)"/></radialGradient>
-          <clipPath id="moon-lit"><path id="moon-lit-d" d="M40 19A21 21 0 0 1 40 61A10 21 0 0 0 40 19Z"/></clipPath>
-        </defs>
-        <circle id="moon-halo" cx="40" cy="40" r="40" fill="url(#moon-glow)"/>
-        <g id="moon-tilt" transform="rotate(30 40 40)">
-          <circle cx="40" cy="40" r="21" style="fill:var(--moon-earth)"/>
-          <g clip-path="url(#moon-lit)">
-            <circle cx="40" cy="40" r="21" fill="url(#moon-face)"/>
-            <g style="fill:var(--moon-crater)" opacity=".55"><ellipse cx="33" cy="33" rx="7" ry="5.5"/><ellipse cx="45.5" cy="30" rx="5" ry="4"/><ellipse cx="44" cy="45" rx="6.5" ry="5"/><ellipse cx="31" cy="46" rx="3.6" ry="3"/><ellipse cx="53" cy="38" rx="3" ry="4"/></g>
-            <g style="fill:var(--moon-crater)"><circle cx="37" cy="55" r="1.6"/><circle cx="52" cy="50" r="1.1"/><circle cx="26" cy="38" r="1"/></g>
+      <!-- ดวงจันทร์ทรงกลด 22° (4 ชั้น): sky.js (updateMoon) ปรับเฟส ความสว่างวงแหวน/แฉกผลึก และระยะทางจริง -->
+      <div class="moon-wrap" aria-hidden="true">
+        <i class="moon-reflex"></i>
+        <i class="moon-aura" id="moon-aura"></i>
+        <svg class="moon-halo-ring" id="moon-halo-ring" viewBox="0 0 120 120" width="118" height="118" fill="none">
+          <g id="moon-ring-arc">
+            <circle cx="60" cy="60" r="46" style="stroke:var(--moon-halo-a)" stroke-width=".95" stroke-opacity=".74"/>
+            <circle cx="60" cy="60" r="42.5" style="stroke:var(--moon-halo-b)" stroke-width=".6" stroke-opacity=".54" stroke-dasharray="14.25 8"/>
           </g>
-        </g>
-      </svg>
+          <g id="moon-flares">
+            <path d="M60 4L62.2 22L60 28L57.8 22Z" style="fill:var(--moon-halo-a)" fill-opacity=".9"/>
+            <path d="M60 116L62.2 98L60 92L57.8 98Z" style="fill:var(--moon-halo-a)" fill-opacity=".9"/>
+            <path d="M4 60L22 57.8L28 60L22 62.2Z" style="fill:var(--moon-halo-a)" fill-opacity=".9"/>
+            <path d="M116 60L98 57.8L92 60L98 62.2Z" style="fill:var(--moon-halo-a)" fill-opacity=".9"/>
+            <path d="M21 21L33 30.5L30.5 33Z" style="fill:var(--moon-halo-b)" fill-opacity=".68"/>
+            <path d="M99 21L89.5 33L87 30.5Z" style="fill:var(--moon-halo-b)" fill-opacity=".68"/>
+            <path d="M21 99L30.5 87L33 89.5Z" style="fill:var(--moon-halo-b)" fill-opacity=".68"/>
+            <path d="M99 99L87 89.5L89.5 87Z" style="fill:var(--moon-halo-b)" fill-opacity=".68"/>
+            <circle cx="60" cy="14" r="2.1" style="fill:var(--moon-halo-a)" fill-opacity=".94"/>
+            <circle cx="60" cy="106" r="2.1" style="fill:var(--moon-halo-a)" fill-opacity=".94"/>
+            <circle cx="14" cy="60" r="2.1" style="fill:var(--moon-halo-a)" fill-opacity=".94"/>
+            <circle cx="106" cy="60" r="2.1" style="fill:var(--moon-halo-a)" fill-opacity=".94"/>
+          </g>
+        </svg>
+        <svg class="moon-tide-arcs" id="moon-tide-arcs" viewBox="0 0 96 96" width="84" height="84" fill="none">
+          <path d="M77 35A31 31 0 0 1 62 76" style="stroke:var(--moon-tide-a)" stroke-width="1.35" stroke-opacity=".76" stroke-linecap="round"/>
+          <path d="M19 61A31 31 0 0 1 34 20" style="stroke:var(--moon-tide-a)" stroke-width="1.35" stroke-opacity=".76" stroke-linecap="round"/>
+          <path d="M38 14A34 34 0 0 1 74 26" style="stroke:var(--moon-halo-b)" stroke-width=".95" stroke-opacity=".62" stroke-linecap="round"/>
+          <path d="M58 82A34 34 0 0 1 22 70" style="stroke:var(--moon-halo-b)" stroke-width=".95" stroke-opacity=".62" stroke-linecap="round"/>
+          <circle cx="77" cy="35" r="2.1" style="fill:var(--moon-dot)" fill-opacity=".95"/>
+          <circle cx="19" cy="61" r="2.1" style="fill:var(--moon-dot)" fill-opacity=".95"/>
+          <circle cx="38" cy="14" r="1.4" style="fill:var(--moon-tide-a)" fill-opacity=".88"/>
+          <circle cx="58" cy="82" r="1.4" style="fill:var(--moon-tide-a)" fill-opacity=".88"/>
+          <circle cx="81" cy="52" r="1.2" style="fill:var(--moon-dot)" fill-opacity=".78"/>
+          <circle cx="15" cy="44" r="1.2" style="fill:var(--moon-dot)" fill-opacity=".78"/>
+        </svg>
+        <svg class="moon" viewBox="0 0 80 80" width="76" height="76">
+          <defs>
+            <radialGradient id="moon-glow"><stop offset=".3" style="stop-color:var(--moon-glow)"/><stop offset="1" style="stop-color:var(--moon-glow);stop-opacity:0"/></radialGradient>
+            <radialGradient id="moon-earth-g" cx=".35" cy=".35" r=".72"><stop offset="0" style="stop-color:var(--moon-earth-a)"/><stop offset="1" style="stop-color:var(--moon-earth-b)"/></radialGradient>
+            <radialGradient id="moon-face" cx=".42" cy=".36" r=".68"><stop offset="0" style="stop-color:var(--moon-a)"/><stop offset=".58" style="stop-color:var(--moon-b)"/><stop offset="1" style="stop-color:var(--moon-c)"/></radialGradient>
+            <radialGradient id="moon-limb" cx=".5" cy=".5" r=".5"><stop offset=".76" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".94" stop-color="#FFFFFF" stop-opacity=".46"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".86"/></radialGradient>
+            <clipPath id="moon-lit"><path id="moon-lit-d" d="M40 19A21 21 0 0 1 40 61A10 21 0 0 0 40 19Z"/></clipPath>
+            <clipPath id="moon-disc"><circle cx="40" cy="40" r="21"/></clipPath>
+          </defs>
+          <circle id="moon-halo" cx="40" cy="40" r="40" fill="url(#moon-glow)"/>
+          <g id="moon-tilt" transform="rotate(30 40 40)">
+            <circle cx="40" cy="40" r="21" fill="url(#moon-earth-g)"/>
+            <g clip-path="url(#moon-disc)" style="fill:var(--moon-b)" opacity=".1"><ellipse cx="33" cy="33" rx="7" ry="5.5"/><ellipse cx="45" cy="45" rx="6.5" ry="5"/></g>
+            <g clip-path="url(#moon-lit)">
+              <circle cx="40" cy="40" r="21" fill="url(#moon-face)"/>
+              <g clip-path="url(#moon-disc)" style="fill:var(--moon-crater)" opacity=".36">
+                <ellipse cx="32.5" cy="32.5" rx="7.2" ry="5.6" transform="rotate(-14 32.5 32.5)"/>
+                <ellipse cx="46" cy="29.5" rx="5.2" ry="3.8" transform="rotate(18 46 29.5)"/>
+                <ellipse cx="44.5" cy="45.5" rx="6.8" ry="5.1" transform="rotate(-8 44.5 45.5)"/>
+                <ellipse cx="30.5" cy="46.5" rx="4" ry="3.1"/>
+                <ellipse cx="53.5" cy="38.5" rx="3.2" ry="4.4"/>
+                <ellipse cx="38.5" cy="24" rx="4.2" ry="2.4"/>
+                <ellipse cx="39" cy="54" rx="4.6" ry="2.6"/>
+              </g>
+              <g clip-path="url(#moon-disc)" style="fill:var(--moon-crater)" opacity=".5">
+                <circle cx="36.5" cy="54.5" r="1.5"/><circle cx="51.5" cy="49.5" r="1.2"/><circle cx="26.5" cy="38.5" r="1.1"/><circle cx="41.5" cy="36.5" r="1"/>
+              </g>
+              <circle cx="40" cy="40" r="21" fill="url(#moon-limb)"/>
+            </g>
+            <circle cx="40" cy="40" r="20.65" fill="none" style="stroke:var(--moon-rim)" stroke-width=".75" opacity=".52"/>
+          </g>
+        </svg>
+      </div>
     </div>
     <!-- ระบบสุริยะ: sky.js วางดาวเคราะห์ (#pl-*) ตามตำแหน่งจริงของวันนี้ -->
     <div class="sky-obj o-list">

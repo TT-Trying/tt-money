@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 60 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.12.3';
+const APP_VERSION = '2.13.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -927,25 +927,98 @@ function applyOrbitAngles() {
     mr.style.opacity = (0.28 + 0.54 * w).toFixed(2);
     mr.style.scale = (0.94 + 0.18 * w).toFixed(3);
   }
+  const mRing = $('#moon-halo-ring'), mTide = $('#moon-tide-arcs');
+  if (mRing) mRing.style.rotate = (d * 0.14).toFixed(2) + 'deg';
+  if (mTide) mTide.style.rotate = (-d * 0.22).toFixed(2) + 'deg';
 }
-// รัศมีสะท้อนแสงที่ดวงจันทร์ (Moon Reflex): ตัวดวงจันทร์พองรับแสง + วงรัศมีทอง-เงินสว่างวาบ
+// ปลุกพลังดวงจันทร์แบบ Tidal Gravity Implosion (3 องก์: ดูดแรงโน้มถ่วง → ซัดคลื่นกระแสน้ำ 3 ระลอก → คลื่นน้ำลงไหลคืน)
 function moonReflex() {
   if (reduceMotion()) return;
-  const moon = $('.o-home .moon'), mr = moonReflexEl();
-  if (moon && moon.animate) {
-    moon.animate([
-      { transform: 'scale(1)' },
-      { transform: 'scale(1.14)', offset: 0.32 },
-      { transform: 'scale(.97)', offset: 0.72 },
-      { transform: 'scale(1)' }
-    ], { duration: 640, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  const wrap = $('.o-home .moon-wrap'), moon = $('.o-home .moon'), mr = moonReflexEl();
+  const aura = $('#moon-aura'), ring = $('#moon-halo-ring'), tide = $('#moon-tide-arcs');
+  const ease = 'cubic-bezier(.22, 1, .36, 1)', easeOut = 'cubic-bezier(.16, 1, .3, 1)';
+  const addFx = (cls) => { const el = h('i', { class: cls }); wrap.append(el); return el; };
+
+  // Act I: Gravitational Pull (0–220ms) — วงคลื่นดูดเข้า + เส้นแสงดาว 6 สายพุ่งบีบอัดเข้าแกน
+  if (wrap && wrap.animate) {
+    const inw = addFx('ma-inward');
+    const ia = inw.animate([
+      { transform: 'scale(1.62)', opacity: 0 },
+      { transform: 'scale(1.10)', opacity: .85, offset: 0.45 },
+      { transform: 'scale(.46)', opacity: 0 }
+    ], { duration: 220, easing: 'cubic-bezier(.55, 0, .8, .25)' });
+    ia.onfinish = ia.oncancel = () => inw.remove();
+
+    for (let k = 0; k < 6; k++) {
+      const deg = ((k / 6) * 360 + 18 + 180).toFixed(1);
+      const p = addFx('ma-pull');
+      const pa = p.animate([
+        { transform: `rotate(${deg}deg) translateX(-72px) scaleX(1.7)`, opacity: 0 },
+        { transform: `rotate(${deg}deg) translateX(-38px) scaleX(1.2)`, opacity: .95, offset: 0.5 },
+        { transform: `rotate(${deg}deg) translateX(-14px) scaleX(.4)`, opacity: 0 }
+      ], { duration: 210, easing: 'cubic-bezier(.55, 0, .85, .3)' });
+      pa.onfinish = pa.oncancel = () => p.remove();
+    }
   }
-  if (mr && mr.animate) {
-    mr.animate([
-      { transform: 'scale(1)', opacity: .38 },
-      { transform: 'scale(1.56)', opacity: 1, offset: 0.30 },
-      { transform: 'scale(1)', opacity: .34 }
-    ], { duration: 720, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+
+  // ทุกชั้นใช้ไทม์ไลน์ 1,000ms ร่วมกัน (หดดึงเข้าพร้อมกันที่ 220ms → ปะทุพร้อมกันที่ ~440ms → จบที่มุมสมมาตร 90°/-180° ไม่มีจังหวะดีดกลับ)
+  if (moon && moon.animate) moon.animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(.89)', offset: 0.22 },
+    { transform: 'scale(1.16)', offset: 0.42 },
+    { transform: 'scale(.98)', offset: 0.72 },
+    { transform: 'scale(1)' }
+  ], { duration: 1000, easing: ease });
+  if (aura && aura.animate) aura.animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(.80)', offset: 0.22 },
+    { transform: 'scale(1.46)', offset: 0.44 },
+    { transform: 'scale(1)' }
+  ], { duration: 1000, easing: ease });
+  if (ring && ring.animate) ring.animate([
+    { transform: 'scale(1) rotate(0deg)' },
+    { transform: 'scale(.88) rotate(-8deg)', offset: 0.22 },
+    { transform: 'scale(1.18) rotate(78deg)', offset: 0.46 },
+    { transform: 'scale(1) rotate(90deg)' }
+  ], { duration: 1000, easing: ease });
+  if (tide && tide.animate) tide.animate([
+    { transform: 'scale(1) rotate(0deg)' },
+    { transform: 'scale(.85) rotate(-14deg)', offset: 0.22 },
+    { transform: 'scale(1.16) rotate(-162deg)', offset: 0.48 },
+    { transform: 'scale(1) rotate(-180deg)' }
+  ], { duration: 1000, easing: ease });
+  if (mr && mr.animate) mr.animate([
+    { transform: 'scale(1)', opacity: .34 },
+    { transform: 'scale(.84)', opacity: .24, offset: 0.22 },
+    { transform: 'scale(1.52)', opacity: 1, offset: 0.44 },
+    { transform: 'scale(1)', opacity: .34 }
+  ], { duration: 1000, easing: ease });
+
+  // Act II: Spring Tide Surge (220–700ms) — คลื่นกระแสน้ำทรงรี 3 ระลอกซ้อน
+  if (wrap && wrap.animate) {
+    setTimeout(() => {
+      ['ma-ripple', 'ma-ripple r2', 'ma-ripple r3'].forEach((cls, idx) => {
+        setTimeout(() => {
+          const rp = addFx(cls);
+          const ra = rp.animate([
+            { transform: 'rotate(-18deg) scale(.45, .36)', opacity: .92 },
+            { transform: 'rotate(-18deg) scale(1.98, 1.56)', opacity: 0 }
+          ], { duration: 740, easing: easeOut });
+          ra.onfinish = ra.oncancel = () => rp.remove();
+        }, idx * 110);
+      });
+    }, 220);
+
+    // Act III: Ebb & Settle (700–1,450ms) — คลื่นสะท้อนบางๆ ไหลย้อนคืน
+    setTimeout(() => {
+      const ec = addFx('ma-echo');
+      const ea = ec.animate([
+        { transform: 'scale(1.36) rotate(0deg)', opacity: 0 },
+        { transform: 'scale(1.16) rotate(-14deg)', opacity: .48, offset: 0.38 },
+        { transform: 'scale(.98) rotate(-28deg)', opacity: 0 }
+      ], { duration: 720, easing: ease });
+      ea.onfinish = ea.oncancel = () => ec.remove();
+    }, 700);
   }
 }
 // ลำแสงสะท้อนเชื่อมระหว่างดวงอาทิตย์ในการ์ด ↔ ดวงจันทร์บนท้องฟ้า (GPU transform/opacity ล้วน ลบเองหลังจบ)
@@ -1002,46 +1075,144 @@ function moonToSun() {
   if (reduceMotion()) return;
   buzz(6);
   moonReflex();
-  sunMoonLink('down');
+  setTimeout(() => sunMoonLink('down'), 220);
 }
-// แตะดวงอาทิตย์ในการ์ดหลัก: เปลวสุริยะปะทุ + สะเก็ดลมสุริยะพุ่งกระจาย + ส่งลำแสงขึ้นไปจุดรัศมีดวงจันทร์
+// แตะดวงอาทิตย์ในการ์ดหลัก: พายุสุริยะปะทุแบบ Overcharged CME (บีบอัดสนามแม่เหล็ก → กำแพงพลาสมา 3 ระลอก + Parker Spiral + สะเทือนวงโคจร → ไอร้อนคืนแกน)
 function solarFlare(hero, fromMoon) {
   if (reduceMotion() || !hero) return;
   const sun = hero.querySelector('.hero-sun');
-  if (!sun) return;
+  if (!sun || !sun.animate) return;
   if (!fromMoon) buzz(6);
   const aura = sun.querySelector('.sun-aura'), rays = sun.querySelector('.sun-rays');
   const plasma = sun.querySelector('.sun-plasma'), core = sun.querySelector('.sun-core');
-  if (aura && aura.animate) aura.animate([
-    { transform: 'scale(1)' }, { transform: 'scale(1.34)', offset: 0.28 }, { transform: 'scale(1)' }
-  ], { duration: 760, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-  if (rays && rays.animate) rays.animate([
-    { transform: 'rotate(0deg) scale(1)' },
-    { transform: 'rotate(54deg) scale(1.18)', offset: 0.36 },
-    { transform: 'rotate(90deg) scale(1)' }
-  ], { duration: 820, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-  if (plasma && plasma.animate) plasma.animate([
-    { transform: 'rotate(0deg) scale(1)' },
-    { transform: 'rotate(-56deg) scale(1.24)', offset: 0.36 },
-    { transform: 'rotate(8deg) scale(.98)', offset: 0.76 },
-    { transform: 'rotate(0deg) scale(1)' }
-  ], { duration: 860, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-  if (core && core.animate) core.animate([
-    { transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.24 }, { transform: 'scale(.97)', offset: 0.62 }, { transform: 'scale(1)' }
-  ], { duration: 580, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  const o1 = hero.querySelector('.o1'), o2 = hero.querySelector('.o2'), o3 = hero.querySelector('.o3');
+  const ease = 'cubic-bezier(.22, 1, .36, 1)', easeOut = 'cubic-bezier(.16, 1, .3, 1)';
+  const addFx = (cls) => { const el = h('i', { class: cls, 'aria-hidden': 'true' }); sun.append(el); return el; };
+
+  // Act I: Heavy Magnetic Compression (0–220ms) — วงแม่เหล็กหดบีบอัด + เส้นพลาสมา 6 สายพุ่งดูดเข้าแกน
+  const inw = addFx('sf-inward');
+  const ia = inw.animate([
+    { transform: 'scale(1.75)', opacity: 0 },
+    { transform: 'scale(1.12)', opacity: .95, offset: 0.45 },
+    { transform: 'scale(.36)', opacity: 0 }
+  ], { duration: 220, easing: 'cubic-bezier(.55, 0, .8, .25)' });
+  ia.onfinish = ia.oncancel = () => inw.remove();
+
   for (let k = 0; k < 6; k++) {
-    const sp = h('b', { class: 'sun-spark' });
-    sun.append(sp);
-    const ang = (k / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-    const r0 = 18, r1 = 46 + Math.random() * 18;
-    const anim = sp.animate([
-      { transform: `translate3d(${(Math.cos(ang) * r0).toFixed(1)}px, ${(Math.sin(ang) * r0).toFixed(1)}px, 0) scale(.5)`, opacity: 0 },
-      { transform: `translate3d(${(Math.cos(ang) * (r0 + (r1 - r0) * 0.45)).toFixed(1)}px, ${(Math.sin(ang) * (r0 + (r1 - r0) * 0.45)).toFixed(1)}px, 0) scale(1.15)`, opacity: 1, offset: 0.25 },
-      { transform: `translate3d(${(Math.cos(ang) * r1).toFixed(1)}px, ${(Math.sin(ang) * r1).toFixed(1)}px, 0) scale(.2)`, opacity: 0 }
-    ], { duration: 640 + k * 35, easing: 'cubic-bezier(.16, 1, .3, 1)' });
-    anim.onfinish = anim.oncancel = () => sp.remove();
+    const deg = ((k / 6) * 360 + 22 + 180).toFixed(1);
+    const p = addFx('sf-pull');
+    const pa = p.animate([
+      { transform: `rotate(${deg}deg) translateX(-86px) scaleX(1.9)`, opacity: 0 },
+      { transform: `rotate(${deg}deg) translateX(-42px) scaleX(1.3)`, opacity: 1, offset: 0.48 },
+      { transform: `rotate(${deg}deg) translateX(-14px) scaleX(.35)`, opacity: 0 }
+    ], { duration: 215, easing: 'cubic-bezier(.55, 0, .85, .3)' });
+    pa.onfinish = pa.oncancel = () => p.remove();
   }
-  if (!fromMoon) sunMoonLink('up');
+
+  // ทุกชั้นใช้ไทม์ไลน์ 1,080ms ร่วมกันและจบที่มุมสมมาตร (rays 90° / plasma 0°) ไม่มีจังหวะดีดกลับ
+  if (core && core.animate) core.animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(.78)', offset: 0.20 },
+    { transform: 'scale(1.34)', offset: 0.40 },
+    { transform: 'scale(.95)', offset: 0.72 },
+    { transform: 'scale(1)' }
+  ], { duration: 1080, easing: ease });
+  if (aura && aura.animate) aura.animate([
+    { transform: 'scale(1)', opacity: 1 },
+    { transform: 'scale(.70)', opacity: .55, offset: 0.20 },
+    { transform: 'scale(1.76)', opacity: 1, offset: 0.42 },
+    { transform: 'scale(1)', opacity: 1 }
+  ], { duration: 1080, easing: ease });
+  if (rays && rays.animate) rays.animate([
+    { transform: 'scale(1) rotate(0deg)' },
+    { transform: 'scale(.84) rotate(-18deg)', offset: 0.20 },
+    { transform: 'scale(1.32) rotate(78deg)', offset: 0.46 },
+    { transform: 'scale(1) rotate(90deg)' }
+  ], { duration: 1080, easing: ease });
+  if (plasma && plasma.animate) plasma.animate([
+    { transform: 'scale(1) rotate(0deg)' },
+    { transform: 'scale(.80) rotate(28deg)', offset: 0.20 },
+    { transform: 'scale(1.38) rotate(-52deg)', offset: 0.44 },
+    { transform: 'scale(1.04) rotate(10deg)', offset: 0.76 },
+    { transform: 'scale(1) rotate(0deg)' }
+  ], { duration: 1080, easing: ease });
+
+  // Act II: Overcharged CME Eruption (220–920ms)
+  setTimeout(() => {
+    const wash = h('i', { class: 'sf-wash', 'aria-hidden': 'true' });
+    hero.append(wash);
+    const wa = wash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { duration: 760, easing: easeOut });
+    wa.onfinish = wa.oncancel = () => wash.remove();
+
+    const fl = addFx('sf-flash');
+    const fa = fl.animate([
+      { transform: 'scale(.48)', opacity: 0 },
+      { transform: 'scale(1.26)', opacity: 1, offset: 0.24 },
+      { transform: 'scale(1.72)', opacity: 0 }
+    ], { duration: 420, easing: ease });
+    fa.onfinish = fa.oncancel = () => fl.remove();
+
+    [32, 122].forEach((deg) => {
+      const bar = addFx('sf-flare-bar');
+      const ba = bar.animate([
+        { transform: `rotate(${deg}deg) scaleX(.06)`, opacity: 0 },
+        { transform: `rotate(${deg + 3}deg) scaleX(1.16)`, opacity: .95, offset: 0.24 },
+        { transform: `rotate(${deg + 6}deg) scaleX(.76)`, opacity: 0 }
+      ], { duration: 460, easing: easeOut });
+      ba.onfinish = ba.oncancel = () => bar.remove();
+    });
+
+    [['sf-wall', 3.25, 820, 1], ['sf-wall w2', 2.80, 880, .88], ['sf-wall w3', 2.30, 920, .74]].forEach(([cls, sc, dur, op], i) => {
+      setTimeout(() => {
+        const w = addFx(cls);
+        const wAnim = w.animate([
+          { transform: 'scale(.26)', opacity: op },
+          { transform: `scale(${sc})`, opacity: 0 }
+        ], { duration: dur, easing: easeOut });
+        wAnim.onfinish = wAnim.oncancel = () => w.remove();
+      }, i * 100);
+    });
+
+    // Double-Layer Parker Spiral SVG
+    const sp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    sp.setAttribute('class', 'sf-spiral');
+    sp.setAttribute('viewBox', '0 0 184 184');
+    sp.setAttribute('fill', 'none');
+    sp.setAttribute('aria-hidden', 'true');
+    sp.innerHTML =
+      '<path d="M92 58 Q126 54 152 84" stroke="#FF8A2B" stroke-width="3.2" stroke-opacity=".75" stroke-linecap="round"/>' +
+      '<path d="M92 58 Q126 54 152 84" stroke="#FFF6D4" stroke-width="1.3" stroke-opacity=".95" stroke-linecap="round"/>' +
+      '<path d="M126 92 Q130 126 100 152" stroke="#FF9E38" stroke-width="3.2" stroke-opacity=".72" stroke-linecap="round"/>' +
+      '<path d="M126 92 Q130 126 100 152" stroke="#FFF6D4" stroke-width="1.3" stroke-opacity=".95" stroke-linecap="round"/>' +
+      '<path d="M92 126 Q58 130 32 100" stroke="#FF8A2B" stroke-width="3.2" stroke-opacity=".75" stroke-linecap="round"/>' +
+      '<path d="M92 126 Q58 130 32 100" stroke="#FFF6D4" stroke-width="1.3" stroke-opacity=".95" stroke-linecap="round"/>' +
+      '<path d="M58 92 Q54 58 84 32" stroke="#FF7424" stroke-width="3.0" stroke-opacity=".70" stroke-linecap="round"/>' +
+      '<path d="M58 92 Q54 58 84 32" stroke="#FFF6D4" stroke-width="1.3" stroke-opacity=".92" stroke-linecap="round"/>';
+    sun.append(sp);
+    const sa = sp.animate([
+      { transform: 'scale(.38) rotate(-32deg)', opacity: 0 },
+      { transform: 'scale(1.06) rotate(14deg)', opacity: .96, offset: 0.30 },
+      { transform: 'scale(1.68) rotate(56deg)', opacity: 0 }
+    ], { duration: 880, easing: easeOut });
+    sa.onfinish = sa.oncancel = () => sp.remove();
+
+    // วงโคจร .o1–.o3 สะเทือนไล่เป็นระลอกรับคลื่นพายุสุริยะ
+    if (o1 && o1.animate) setTimeout(() => o1.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 640, easing: ease }), 60);
+    if (o2 && o2.animate) setTimeout(() => o2.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 700, easing: ease }), 125);
+    if (o3 && o3.animate) setTimeout(() => o3.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.045)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 760, easing: ease }), 190);
+    if (!fromMoon) sunMoonLink('up');
+  }, 220);
+
+  // Act III: Thermal Afterglow (760–1,480ms)
+  setTimeout(() => {
+    const ag = addFx('sf-afterglow');
+    const aa = ag.animate([
+      { transform: 'scale(1.42) rotate(0deg)', opacity: 0 },
+      { transform: 'scale(1.18) rotate(14deg)', opacity: .54, offset: 0.36 },
+      { transform: 'scale(.94) rotate(28deg)', opacity: 0 }
+    ], { duration: 720, easing: ease });
+    aa.onfinish = aa.oncancel = () => ag.remove();
+  }, 760);
 }
 
 // กระเป๋าเป็นบัตรเลื่อนแนวนอน สีตามประเภท

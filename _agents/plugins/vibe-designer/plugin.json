@@ -1,0 +1,11 @@
+{
+  "name": "vibe-designer",
+  "displayName": "Vibe Designer",
+  "version": "1.1.0",
+  "description": "All-in-one creative & product designer subagent (UI/UX, branding, SVG logos/icons, wireframes, landing pages, slides, banners) with built-in Anti-AI-Slop audit and cleanup.",
+  "suggestedPrompts": [
+    "แก้ AI slop ในหน้านี้ให้ดูเป็นงานคนออกแบบจริง ไม่ดูเหมือนเว็บ AI",
+    "ช่วยออกแบบแบรนด์ สี ฟอนต์ และโลโก้ SVG ให้โปรเจกต์นี้หน่อย",
+    "ออกแบบหน้าตา UI/UX หรือ Landing Page หน้านี้ให้ดูโปรและใช้งานง่าย"
+  ]
+}

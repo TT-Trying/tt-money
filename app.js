@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 60 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.12.2';
+const APP_VERSION = '2.12.3';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -2236,11 +2236,17 @@ function showEntryError(msg) {
   if (!rm) el.animate([{ opacity: 0, transform: 'translate3d(-8px, 0, 0) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3, 1.35, .6, 1)' });
   const sel = ERR_TARGET[msg];
   const sec = sel && $('#sheet ' + sel) && $('#sheet ' + sel).closest('.sec');
+  const sc = $('.sheet-scroll');
   if (sec) {
     sec.classList.remove('need'); void sec.offsetWidth; sec.classList.add('need');
     setTimeout(() => sec.classList.remove('need'), 1600);
-    const sc = $('.sheet-scroll'), sr = sec.getBoundingClientRect(), cr = sc.getBoundingClientRect();
-    if (sr.top < cr.top || sr.bottom > cr.bottom) sec.scrollIntoView({ block: 'nearest', behavior: rm ? 'auto' : 'smooth' });
+    if (sc) {
+      const sr = sec.getBoundingClientRect(), cr = sc.getBoundingClientRect();
+      if (sr.top < cr.top || sr.bottom > cr.bottom) sec.scrollIntoView({ block: 'nearest', behavior: rm ? 'auto' : 'smooth' });
+    }
+  } else if (sc) {
+    const er = el.getBoundingClientRect(), cr = sc.getBoundingClientRect();
+    if (er.top < cr.top || er.bottom > cr.bottom) el.scrollIntoView({ block: 'nearest', behavior: rm ? 'auto' : 'smooth' });
   }
   const d = sec || $('#amount-display');
   if (d && !rm) {

@@ -667,9 +667,10 @@ function savePresets_(a) {
   const last = sh.getLastRow();
   if (last >= 2) sh.getRange(2, 1, last - 1, 6).clearContent();
   if (rows.length) sh.getRange(2, 1, rows.length, 6).setValues(rows);
+  const un = function (v) { return str_(v).replace(/^'/, ''); };
   return {
     presets: rows.map(function (r) {
-      return { label: str_(r[0]), type: r[1], category: str_(r[2]), subCategory: str_(r[3]), amount: r[4] === '' ? null : r[4], wallet: str_(r[5]) };
+      return { label: un(r[0]), type: r[1], category: un(r[2]), subCategory: un(r[3]), amount: r[4] === '' ? null : r[4], wallet: un(r[5]) };
     })
   };
 }

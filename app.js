@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 60 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.13.0';
+const APP_VERSION = '2.13.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -38,17 +38,30 @@ const LS = {
   },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
 };
+const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const readBootCache = () => {
+  const b = LS.get('ttm_boot', null);
+  return isPlainObj(b) && Array.isArray(b.wallets) ? b : null;
+};
+const readQueueCache = () => {
+  const q = LS.get('ttm_queue', []);
+  return Array.isArray(q) ? q.filter((b) => isPlainObj(b) && typeof b.clientId === 'string' && Array.isArray(b.items)) : [];
+};
+const readHistCache = () => {
+  const h = LS.get('ttm_hist', null);
+  return isPlainObj(h) && isPlainObj(h.months) ? h : null;
+};
 const clone = (o) => (o == null ? o : (typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o))));
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) { /* ignore */ } };
 
 const S = {
   cfg: LS.get('ttm_cfg', null),          // { url, token }
-  server: LS.get('ttm_boot', null),      // ผล bootstrap ล่าสุดจาก server (ใช้ตอนออฟไลน์)
+  server: readBootCache(),               // ผล bootstrap ล่าสุดจาก server (ใช้ตอนออฟไลน์)
   serverEpoch: 0,
   lists: {},                             // { 'YYYY-MM': { data, epoch } } cache รายการรายเดือน
   listErr: {},
-  queue: Array.isArray(LS.get('ttm_queue', [])) ? LS.get('ttm_queue', []) : [],        // รายการที่ยังส่งไม่ได้ (ออฟไลน์)
+  queue: readQueueCache(),               // รายการที่ยังส่งไม่ได้ (ออฟไลน์)
   ops: [],                               // การเปลี่ยนแปลงที่ยังไม่สะท้อนในข้อมูล server
   epoch: 0,                              // นับเพิ่มทุกครั้งที่ server ยืนยัน op
   boot: null,                            // = server + ops (สิ่งที่โชว์จริง)
@@ -76,13 +89,17 @@ const S = {
   typeFilter: 'all',
   openWallets: new Set(),  // กระเป๋าที่กางอยู่ (คงไว้หลังรีเฟรช)
   drafts: {},              // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
-  notBill: Array.isArray(LS.get('ttm_notbill', [])) ? LS.get('ttm_notbill', []) : [],   // key รายการที่เจ้าของกด "ไม่ใช่บิล" (เก็บในเครื่องนี้)
-  hist: LS.get('ttm_hist', null),   // ประวัติ 12 เดือนย้อนหลัง (แบบย่อ) ให้ insight.js เรียนรู้ { cur, at, months: { 'YYYY-MM': [แถวย่อ] } }
+  notBill: Array.isArray(LS.get('ttm_notbill', [])) ? LS.get('ttm_notbill', []).filter((k) => typeof k === 'string') : [],   // key รายการที่เจ้าของกด "ไม่ใช่บิล" (เก็บในเครื่องนี้)
+  hist: readHistCache(),   // ประวัติ 12 เดือนย้อนหลัง (แบบย่อ) ให้ insight.js เรียนรู้ { cur, at, months: { 'YYYY-MM': [แถวย่อ] } }
   viewKey: {}, derivedSig: '', presetsLocal: null, presetsSaving: 0,
   q: '', searchScope: 'month', searchNear: 0, flipWallet: null, celebrateWallet: null,
-  closeWatcher: null, ignorePop: false
+  closeWatcher: null, ignorePop: false, popPending: false, sheetPrevFocus: null
 };
-for (const [m, data] of Object.entries(LS.get('ttm_lists', {}))) S.lists[m] = { data, epoch: 0 };
+if (S.cfg && (!isPlainObj(S.cfg) || typeof S.cfg.url !== 'string' || typeof S.cfg.token !== 'string')) S.cfg = null;
+const cachedLists = LS.get('ttm_lists', {});
+if (isPlainObj(cachedLists)) {
+  for (const [m, data] of Object.entries(cachedLists)) if (isPlainObj(data) && Array.isArray(data.items)) S.lists[m] = { data, epoch: 0 };
+}
 
 // ------------------------------------------------------------ helpers
 const $ = (s) => document.querySelector(s);
@@ -101,7 +118,7 @@ function h(tag, attrs, ...kids) {
 const pad = (n) => String(n).padStart(2, '0');
 const round2 = (n) => Math.round(n * 100) / 100;
 const NF_MONEY = new Intl.NumberFormat('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const money = (n) => NF_MONEY.format(Number(n || 0));
+const money = (n) => { const v = Number(n || 0); return NF_MONEY.format(Number.isFinite(v) ? v : 0); };
 const normDT = (s) => String(s || '').replace('T', ' ').slice(0, 16);
 const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 function nowLocal() {
@@ -128,17 +145,19 @@ const wallets = () => (S.boot && S.boot.wallets) || [];
 const walletNames = () => wallets().map((w) => w.name);
 
 // ------------------------------------------------------------ API
+const RETRYABLE_ERR_RE = /Could not obtain lock|timed out|Service invoked too many|Internal error|เซิร์ฟเวอร์กำลังยุ่ง/i;
 class ApiError extends Error { constructor(msg, offline) { super(msg); this.offline = !!offline; } }
-async function api(action, args) {
-  if (!S.cfg) throw new ApiError('ยังไม่ได้ตั้งค่าการเชื่อมต่อ');
+async function api(action, args, cfgOverride) {
+  const cfg = cfgOverride || S.cfg;
+  if (!cfg) throw new ApiError('ยังไม่ได้ตั้งค่าการเชื่อมต่อ');
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 25000);
   let res;
   try {
-    res = await fetch(S.cfg.url, {
+    res = await fetch(cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // ไม่ทำให้เกิด CORS preflight
-      body: JSON.stringify({ token: S.cfg.token, action, args: args || {} }),
+      body: JSON.stringify({ token: cfg.token, action, args: args || {} }),
       signal: ac.signal
     });
   } catch (e) {
@@ -150,7 +169,12 @@ async function api(action, args) {
   if (!res.ok) throw new ApiError(`เซิร์ฟเวอร์ตอบกลับผิดพลาด (${res.status})`, res.status >= 500 || res.status === 429 || res.status === 408);
   let body;
   try { body = await res.json(); } catch (e) { throw new ApiError('อ่านคำตอบไม่ได้ ตรวจว่า URL ลงท้ายด้วย /exec และ Deploy แบบ Anyone', true); }
-  if (!body.ok) throw new ApiError(body.error === 'unauthorized' ? 'Token ไม่ถูกต้อง แก้ได้ที่หน้ากระเป๋า > ตั้งค่าการเชื่อมต่อ' : body.error);
+  if (!isPlainObj(body)) throw new ApiError('คำตอบจากเซิร์ฟเวอร์ไม่ถูกต้อง', true);
+  if (!body.ok) {
+    const errText = String(body.error || 'เกิดข้อผิดพลาด');
+    const retryable = !!body.retryable || RETRYABLE_ERR_RE.test(errText);
+    throw new ApiError(errText === 'unauthorized' ? 'Token ไม่ถูกต้อง แก้ได้ที่หน้ากระเป๋า > ตั้งค่าการเชื่อมต่อ' : errText, retryable);
+  }
   return body.data;
 }
 
@@ -227,7 +251,12 @@ function deriveListFor(m) {
 }
 function confirmOp(op) {
   op.confirmed = ++S.epoch;
-  eachTx(op, (t) => { t.pending = false; t.queued = false; });
+  const cm = curMonth();
+  eachTx(op, (t) => {
+    t.pending = false; t.queued = false;
+    const m = normDT(t.dateTime).slice(0, 7);
+    if (S.hist && m && m < cm && !S.lists[m]) S.hist.at = 0;   // แก้เดือนเก่าที่ไม่ได้เปิด: ให้โหลดประวัติรอบหน้าใหม่
+  });
 }
 function dropOp(op) { S.ops = S.ops.filter((o) => o !== op); }
 // หลังได้ bootstrap ใหม่: ทิ้ง op ที่ server มีแล้ว (list ที่ cache ไว้เก่ากว่านั้น ให้ "อบ" op ลงไปเลยจะได้ไม่หาย)
@@ -278,11 +307,13 @@ function refresh(silent) {
       S.lastTry = Date.now();
       try {
         const boot = await api('bootstrap');
-        if (!S.server || JSON.stringify(boot) !== JSON.stringify(S.server)) S.server = boot;   // เหมือนเดิม = ใช้ object เดิม (หน้าไม่ต้องสร้างใหม่)
+        if (boot && typeof boot === 'object') delete boot.now;   // now เปลี่ยนทุกนาที: ตัดออกก่อนเทียบ ไม่งั้น view cache + ML พังทุก 60 วิ
+        const changed = !S.server || JSON.stringify(boot) !== JSON.stringify(S.server);
+        if (changed) { S.server = boot; LS.set('ttm_boot', boot); }
         if (S.presetsLocal && !S.presetsSaving && samePresets(boot.presets, S.presetsLocal)) S.presetsLocal = null;   // server มีปุ่มจดเร็วชุดใหม่แล้ว
         S.serverEpoch = ep; S.lastRefresh = Date.now();
-        LS.set('ttm_boot', boot);
         pruneOps();
+        if (S.epoch !== ep && S.sending === 0) refreshAgain = true;   // มี op ยืนยันระหว่างโหลด: ดึงซ้ำอีกรอบให้ snapshot ทันกัน
       } catch (e) {
         if (!silent) toast(e.message);
       }
@@ -313,11 +344,13 @@ function loadList(month, bg) {
   if (listLoading[month]) return listLoading[month];
   const ep = S.epoch;
   listLoading[month] = (async () => {
+    let stale = false;
     try {
       const r = await api('listTransactions', { month, limit: 500 });
+      stale = ep < S.epoch;
       const old = S.lists[month];
-      if (old && old.epoch === ep && !old.dirty && JSON.stringify(old.data) === JSON.stringify(r)) { /* ไม่เปลี่ยน: ใช้ของเดิม */ }
-      else S.lists[month] = { data: r, epoch: ep, dirty: ep < S.epoch };
+      if (old && old.epoch === ep && !old.dirty && !stale && JSON.stringify(old.data) === JSON.stringify(r)) { /* ไม่เปลี่ยน: ใช้ของเดิม */ }
+      else S.lists[month] = { data: r, epoch: ep, dirty: stale };
       delete S.listErr[month];
       saveLists();
     } catch (e) {
@@ -328,24 +361,29 @@ function loadList(month, bg) {
     }
     if (S.view === 'list' && S.month === month) render({ bg: true });
     else if (S.view === 'home' && month === curMonth()) render({ bg: true });   // งบวันนี้/คาดการณ์ใช้รายการเดือนนี้
+    if (stale && S.sending === 0 && (month === S.month || month === curMonth())) loadList(month, true);
   })();
   return listLoading[month];
 }
 
 let flushing = false;
 async function flushQueue() {
-  if (flushing || !S.queue.length || !S.cfg) return;
+  if (flushing || !S.queue.length || !S.cfg) return true;
   flushing = true;
   updateSync();
+  let aborted = false;
   try {
     while (S.queue.length) {
       const batch = S.queue[0];
       const op = S.ops.find((o) => o.key === batch.clientId);
       try {
-        await api('addTransactions', { clientId: batch.clientId, items: batch.items });
-        if (op) confirmOp(op);
+        const r = await api('addTransactions', { clientId: batch.clientId, items: batch.items });
+        if (op) {
+          if (r && Array.isArray(r.added)) op.items.forEach((t, i) => { if (r.added[i]) t.id = r.added[i]; });
+          confirmOp(op);
+        }
       } catch (e) {
-        if (e.offline || /Token ไม่ถูกต้อง|unauthorized/i.test(e.message)) break;
+        if (e.offline || /Token ไม่ถูกต้อง|unauthorized/i.test(e.message)) { aborted = true; break; }
         toast('ส่งรายการที่ค้างไม่สำเร็จ: ' + e.message);
         if (op) dropOp(op);
       }
@@ -357,8 +395,9 @@ async function flushQueue() {
     updateSync();
     render({ bg: true });
   }
+  return !aborted;
 }
-const syncNow = (silent) => flushQueue().then(() => refresh(silent));
+const syncNow = (silent) => flushQueue().then((ok) => (ok ? refresh(silent) : undefined));
 
 // ------------------------------------------------------------ toast
 let toastTimer = null, toastRaf = 0;
@@ -492,6 +531,7 @@ function moveMonth(k) {
 }
 
 function isEditingMain() {
+  if ($('#main .tx-del.arm')) return true;   // กำลังจะกดยืนยันลบ: เลื่อนวาดหน้าเบื้องหลังไปก่อน ปุ่ม "ลบ?" จะได้ไม่หายกลางคัน
   const a = document.activeElement;
   return !!(a && a !== document.body && $('#main').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName));
 }
@@ -631,20 +671,22 @@ function renderSetup() {
     if (t.length < 20) { err.textContent = 'Token สั้นเกินไป คัดลอกมาจาก Execution log ให้ครบ'; err.hidden = false; return; }
     btn.disabled = true; btn.textContent = 'กำลังเชื่อมต่อ…'; err.hidden = true;
     const prev = S.cfg;
-    S.cfg = { url: u, token: t };
+    const nextCfg = { url: u, token: t };
     try {
-      const boot = await api('bootstrap');
+      const boot = await api('bootstrap', {}, nextCfg);
+      if (boot && typeof boot === 'object') delete boot.now;
       if (prev && prev.url !== u) {
         S.lists = {}; S.listErr = {}; S.hist = null; S.ops = []; S.queue = [];
         S.presetsLocal = null; S.notBill = []; S.viewKey = {}; S.lastKey = '';
         ['ttm_lists', 'ttm_hist', 'ttm_queue', 'ttm_notbill', 'ttm_catWallet'].forEach((k) => LS.del(k));
       }
+      S.cfg = nextCfg;
       S.server = boot; S.serverEpoch = S.epoch; S.lastRefresh = S.lastTry = Date.now();
       LS.set('ttm_cfg', S.cfg); LS.set('ttm_boot', boot);
       S.view = 'home'; render(); updateSync(); toast('เชื่อมต่อแล้ว');
-      flushQueue();
+      if (S.queue.length) flushQueue().then((ok) => { if (ok) refresh(true); });
     } catch (ex) {
-      S.cfg = prev; err.textContent = ex.message; err.hidden = false;
+      err.textContent = ex.message; err.hidden = false;
       btn.disabled = false; btn.textContent = 'เชื่อมต่อ';
     }
   } },
@@ -909,8 +951,13 @@ function todayCard(ws, total, savings) {
 }
 // ดาว 4 วงโคจร + ดวงอาทิตย์ 3 ชั้น หมุนไปข้างหน้าทิศทางเดียวตลอดทั้งตอนเลื่อนลงและเลื่อนขึ้น (สะสม |ΔscrollY|, นิ่ง = 0 แบต)
 // พร้อมให้รัศมีแสงอาทิตย์บนดวงจันทร์ (.moon-reflex) หายใจสะท้อนรับจังหวะการหมุนของดวงอาทิตย์
-let orbitDist = 0, orbitRefs = null;
-const moonReflexEl = () => $('.o-home .moon-reflex');
+let orbitDist = 0, orbitRefs = null, moonDom = null, skyFxUntil = 0;
+function getMoonDom() {
+  if (moonDom && moonDom.mr && moonDom.mr.isConnected) return moonDom;
+  moonDom = { mr: $('.o-home .moon-reflex'), ring: $('#moon-halo-ring'), tide: $('#moon-tide-arcs') };
+  return moonDom;
+}
+const moonReflexEl = () => getMoonDom().mr;
 function applyOrbitAngles() {
   if (!orbitRefs || reduceMotion()) return;
   const d = orbitDist;
@@ -921,21 +968,20 @@ function applyOrbitAngles() {
   orbitRefs.rays.style.rotate = (d * 0.17).toFixed(2) + 'deg';
   orbitRefs.plasma.style.rotate = (-d * 0.26).toFixed(2) + 'deg';
   orbitRefs.gran.style.rotate = (d * 0.21).toFixed(2) + 'deg';
-  const mr = moonReflexEl();
-  if (mr) {
+  const md = getMoonDom();
+  if (md.mr) {
     const w = 0.5 - 0.5 * Math.cos(d * 0.022);
-    mr.style.opacity = (0.28 + 0.54 * w).toFixed(2);
-    mr.style.scale = (0.94 + 0.18 * w).toFixed(3);
+    md.mr.style.opacity = (0.28 + 0.54 * w).toFixed(2);
+    md.mr.style.scale = (0.94 + 0.18 * w).toFixed(3);
   }
-  const mRing = $('#moon-halo-ring'), mTide = $('#moon-tide-arcs');
-  if (mRing) mRing.style.rotate = (d * 0.14).toFixed(2) + 'deg';
-  if (mTide) mTide.style.rotate = (-d * 0.22).toFixed(2) + 'deg';
+  if (md.ring) md.ring.style.rotate = (d * 0.14).toFixed(2) + 'deg';
+  if (md.tide) md.tide.style.rotate = (-d * 0.22).toFixed(2) + 'deg';
 }
 // ปลุกพลังดวงจันทร์แบบ Tidal Gravity Implosion (3 องก์: ดูดแรงโน้มถ่วง → ซัดคลื่นกระแสน้ำ 3 ระลอก → คลื่นน้ำลงไหลคืน)
 function moonReflex() {
-  if (reduceMotion()) return;
-  const wrap = $('.o-home .moon-wrap'), moon = $('.o-home .moon'), mr = moonReflexEl();
-  const aura = $('#moon-aura'), ring = $('#moon-halo-ring'), tide = $('#moon-tide-arcs');
+  if (reduceMotion() || S.view !== 'home' || sheetOpen()) return;
+  const wrap = $('.o-home .moon-wrap'), moon = $('.o-home .moon'), md = getMoonDom();
+  const mr = md.mr, aura = $('#moon-aura'), ring = md.ring, tide = md.tide;
   const ease = 'cubic-bezier(.22, 1, .36, 1)', easeOut = 'cubic-bezier(.16, 1, .3, 1)';
   const addFx = (cls) => { const el = h('i', { class: cls }); wrap.append(el); return el; };
 
@@ -987,22 +1033,27 @@ function moonReflex() {
     { transform: 'scale(1.16) rotate(-162deg)', offset: 0.48 },
     { transform: 'scale(1) rotate(-180deg)' }
   ], { duration: 1000, easing: ease });
-  if (mr && mr.animate) mr.animate([
-    { transform: 'scale(1)', opacity: .34 },
-    { transform: 'scale(.84)', opacity: .24, offset: 0.22 },
-    { transform: 'scale(1.52)', opacity: 1, offset: 0.44 },
-    { transform: 'scale(1)', opacity: .34 }
-  ], { duration: 1000, easing: ease });
+  if (mr && mr.animate) {
+    const baseOp = parseFloat(mr.style.opacity) || 0.34;
+    mr.animate([
+      { transform: 'scale(1)', opacity: baseOp },
+      { transform: 'scale(.84)', opacity: Math.max(.2, baseOp * 0.7), offset: 0.22 },
+      { transform: 'scale(1.52)', opacity: 1, offset: 0.44 },
+      { transform: 'scale(1)', opacity: baseOp }
+    ], { duration: 1000, easing: ease });
+  }
 
   // Act II: Spring Tide Surge (220–700ms) — คลื่นกระแสน้ำทรงรี 3 ระลอกซ้อน
   if (wrap && wrap.animate) {
     setTimeout(() => {
+      if (S.view !== 'home' || sheetOpen() || !wrap.isConnected) return;
       ['ma-ripple', 'ma-ripple r2', 'ma-ripple r3'].forEach((cls, idx) => {
         setTimeout(() => {
+          if (S.view !== 'home' || sheetOpen() || !wrap.isConnected) return;
           const rp = addFx(cls);
           const ra = rp.animate([
             { transform: 'rotate(-18deg) scale(.45, .36)', opacity: .92 },
-            { transform: 'rotate(-18deg) scale(1.98, 1.56)', opacity: 0 }
+            { transform: 'rotate(-18deg) scale(1.85, 1.46)', opacity: 0 }
           ], { duration: 740, easing: easeOut });
           ra.onfinish = ra.oncancel = () => rp.remove();
         }, idx * 110);
@@ -1011,6 +1062,7 @@ function moonReflex() {
 
     // Act III: Ebb & Settle (700–1,450ms) — คลื่นสะท้อนบางๆ ไหลย้อนคืน
     setTimeout(() => {
+      if (S.view !== 'home' || sheetOpen() || !wrap.isConnected) return;
       const ec = addFx('ma-echo');
       const ea = ec.animate([
         { transform: 'scale(1.36) rotate(0deg)', opacity: 0 },
@@ -1023,7 +1075,7 @@ function moonReflex() {
 }
 // ลำแสงสะท้อนเชื่อมระหว่างดวงอาทิตย์ในการ์ด ↔ ดวงจันทร์บนท้องฟ้า (GPU transform/opacity ล้วน ลบเองหลังจบ)
 function sunMoonLink(dir) {
-  if (reduceMotion() || !document.body.animate) return;
+  if (reduceMotion() || !document.body.animate || S.view !== 'home' || sheetOpen()) return;
   const sunCore = $('#v-home .hero-sun .sun-core'), moon = $('.o-home .moon');
   if (!sunCore || !moon) return;
   const sr = sunCore.getBoundingClientRect(), mr = moon.getBoundingClientRect();
@@ -1059,6 +1111,7 @@ function sunMoonLink(dir) {
     ma.onfinish = ma.oncancel = () => m.remove();
   }
   setTimeout(() => {
+    if (S.view !== 'home' || sheetOpen()) return;
     const ring = h('i', { class: 'sm-ring', 'aria-hidden': 'true', style: `left:${x2.toFixed(1)}px;top:${y2.toFixed(1)}px` });
     document.body.append(ring);
     const ra = ring.animate([
@@ -1072,20 +1125,28 @@ function sunMoonLink(dir) {
   }, 160);
 }
 function moonToSun() {
-  if (reduceMotion()) return;
+  if (reduceMotion() || S.view !== 'home' || sheetOpen()) return;
+  const now = performance.now();
+  if (now < skyFxUntil) return;
+  skyFxUntil = now + 1100;
   buzz(6);
   moonReflex();
-  setTimeout(() => sunMoonLink('down'), 220);
+  setTimeout(() => { if (S.view === 'home' && !sheetOpen()) sunMoonLink('down'); }, 220);
 }
-// แตะดวงอาทิตย์ในการ์ดหลัก: พายุสุริยะปะทุแบบ Overcharged CME (บีบอัดสนามแม่เหล็ก → กำแพงพลาสมา 3 ระลอก + Parker Spiral + สะเทือนวงโคจร → ไอร้อนคืนแกน)
+// แตะดวงอาทิตย์ในการ์ดหลัก: พายุสุริยะปะทุแบบ Overcharged CME (บีบอัดสนามแม่เหล็ก → กำแพงพลาสมา + Parker Spiral + สะเทือนวงโคจร → ไอร้อนคืนแกน)
 function solarFlare(hero, fromMoon) {
-  if (reduceMotion() || !hero) return;
+  if (reduceMotion() || !hero || !hero.isConnected || S.view !== 'home' || sheetOpen()) return;
+  if (!fromMoon) {
+    const now = performance.now();
+    if (now < skyFxUntil) return;
+    skyFxUntil = now + 1100;
+  }
   const sun = hero.querySelector('.hero-sun');
   if (!sun || !sun.animate) return;
   if (!fromMoon) buzz(6);
   const aura = sun.querySelector('.sun-aura'), rays = sun.querySelector('.sun-rays');
   const plasma = sun.querySelector('.sun-plasma'), core = sun.querySelector('.sun-core');
-  const o1 = hero.querySelector('.o1'), o2 = hero.querySelector('.o2'), o3 = hero.querySelector('.o3');
+  const o1 = hero.querySelector('.o1'), o2 = hero.querySelector('.o2');
   const ease = 'cubic-bezier(.22, 1, .36, 1)', easeOut = 'cubic-bezier(.16, 1, .3, 1)';
   const addFx = (cls) => { const el = h('i', { class: cls, 'aria-hidden': 'true' }); sun.append(el); return el; };
 
@@ -1139,6 +1200,7 @@ function solarFlare(hero, fromMoon) {
 
   // Act II: Overcharged CME Eruption (220–920ms)
   setTimeout(() => {
+    if (S.view !== 'home' || sheetOpen() || !hero.isConnected || !sun.isConnected) return;
     const wash = h('i', { class: 'sf-wash', 'aria-hidden': 'true' });
     hero.append(wash);
     const wa = wash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { duration: 760, easing: easeOut });
@@ -1162,15 +1224,16 @@ function solarFlare(hero, fromMoon) {
       ba.onfinish = ba.oncancel = () => bar.remove();
     });
 
-    [['sf-wall', 3.25, 820, 1], ['sf-wall w2', 2.80, 880, .88], ['sf-wall w3', 2.30, 920, .74]].forEach(([cls, sc, dur, op], i) => {
+    [['sf-wall', 2.20, 820, 1], ['sf-wall w2', 1.85, 880, .86]].forEach(([cls, sc, dur, op], i) => {
       setTimeout(() => {
+        if (S.view !== 'home' || sheetOpen() || !sun.isConnected) return;
         const w = addFx(cls);
         const wAnim = w.animate([
           { transform: 'scale(.26)', opacity: op },
           { transform: `scale(${sc})`, opacity: 0 }
         ], { duration: dur, easing: easeOut });
         wAnim.onfinish = wAnim.oncancel = () => w.remove();
-      }, i * 100);
+      }, i * 110);
     });
 
     // Double-Layer Parker Spiral SVG
@@ -1192,19 +1255,19 @@ function solarFlare(hero, fromMoon) {
     const sa = sp.animate([
       { transform: 'scale(.38) rotate(-32deg)', opacity: 0 },
       { transform: 'scale(1.06) rotate(14deg)', opacity: .96, offset: 0.30 },
-      { transform: 'scale(1.68) rotate(56deg)', opacity: 0 }
+      { transform: 'scale(1.56) rotate(56deg)', opacity: 0 }
     ], { duration: 880, easing: easeOut });
     sa.onfinish = sa.oncancel = () => sp.remove();
 
-    // วงโคจร .o1–.o3 สะเทือนไล่เป็นระลอกรับคลื่นพายุสุริยะ
-    if (o1 && o1.animate) setTimeout(() => o1.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 640, easing: ease }), 60);
-    if (o2 && o2.animate) setTimeout(() => o2.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 700, easing: ease }), 125);
-    if (o3 && o3.animate) setTimeout(() => o3.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.045)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 760, easing: ease }), 190);
+    // วงโคจร .o1–.o2 สะเทือนไล่เป็นระลอกรับคลื่นพายุสุริยะ
+    if (o1 && o1.animate) setTimeout(() => { if (o1.isConnected && S.view === 'home') o1.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 640, easing: ease }); }, 60);
+    if (o2 && o2.animate) setTimeout(() => { if (o2.isConnected && S.view === 'home') o2.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.32 }, { transform: 'scale(1)' }], { duration: 700, easing: ease }); }, 125);
     if (!fromMoon) sunMoonLink('up');
   }, 220);
 
   // Act III: Thermal Afterglow (760–1,480ms)
   setTimeout(() => {
+    if (S.view !== 'home' || sheetOpen() || !sun.isConnected) return;
     const ag = addFx('sf-afterglow');
     const aa = ag.animate([
       { transform: 'scale(1.42) rotate(0deg)', opacity: 0 },
@@ -1229,7 +1292,7 @@ function walletRail(ws) {
     const bal = Number(w.balance || 0);
     const pct = posSum > 0 && bal > 0 ? Math.round((bal / posSum) * 100) : 0;
     return h('button', { type: 'button', class: 'wcard', style: `--wh:${lk.h};--wp:${Math.min(100, Math.max(pct, bal > 0 ? 4 : 0))}%`, 'data-flash': '',
-      onclick: () => { S.openWallets.add(w.name); S.flipWallet = w.name; go('wallets'); } },
+      onclick: () => { S.openWallets.add(w.name); S.flipWallet = w.name; if (S.viewKey) S.viewKey.wallets = null; go('wallets'); } },
       h('span', { class: 'wc-head' },
         h('span', { class: 'wc-ico', 'aria-hidden': 'true' }, svgIcon(lk.ico, 14)),
         pct > 0 ? h('span', { class: 'wc-pct num' }, pct + '%') : null),
@@ -1354,8 +1417,8 @@ function focusHomeCat(seg) {
 // ข้อมูลที่ใช้เรียน = เดือนนี้ (รวม op ที่ยังไม่ยืนยัน) + 12 เดือนก่อนหน้า (S.lists ถ้ามี ไม่งั้น S.hist ที่เก็บแบบย่อใน localStorage)
 const HIST_MONTHS = 12;
 const HIST_TTL = 6 * 3600e3;   // ดึงประวัติใหม่ทุก 6 ชม. (เดือนที่จบแล้วแทบไม่เปลี่ยน)
-const histPack = (t) => [t.id, normDT(t.dateTime), t.type, t.category || '', Number(t.amount) || 0, t.wallet || '', t.toWallet || '', t.note || ''];
-const histUnpack = (a) => ({ id: a[0], dateTime: a[1], type: a[2], category: a[3], amount: a[4], wallet: a[5], toWallet: a[6], note: a[7] });
+const histPack = (t) => [t.id, normDT(t.dateTime), t.type, t.category || '', Number(t.amount) || 0, t.wallet || '', t.toWallet || '', t.note || '', t.source === 'legacy' ? 1 : 0];
+const histUnpack = (a) => ({ id: a[0], dateTime: a[1], type: a[2], category: a[3], amount: a[4], wallet: a[5], toWallet: a[6], note: a[7], source: a[8] ? 'legacy' : '' });
 let histLoading = false;
 async function ensureHistory() {
   if (!S.cfg || histLoading || !navigator.onLine) return;
@@ -1375,27 +1438,40 @@ async function ensureHistory() {
     warmGuess();
   } catch (e) { /* ลองใหม่ตอนซิงค์รอบหน้า */ } finally { histLoading = false; }
 }
-// ลายเซ็นของข้อมูลที่การ์ดคาดการณ์ใช้ (ใส่ใน viewSig ของหน้าภาพรวม ไม่งั้นโหลดประวัติเสร็จแล้วหน้าไม่อัปเดต)
+// ลายเซ็นเฉพาะข้อมูลรายการที่ใช้เรียน (ไม่พ่วง S.month / presetsLocal / notBill เพื่อไม่ให้ rebuild ML โมเดลทิ้งเปล่า ๆ)
+function histDataSig(cm) {
+  const L0 = S.lists[cm];
+  const ops = S.ops.map((o) => oid(o) + ':' + o.kind + (o.confirmed || 0)).join(',');
+  const prev = Array.from({ length: HIST_MONTHS }, (_, i) => {
+    const L = S.lists[shiftMonth(cm, -(i + 1))];
+    return L ? oid(L.data) + ':' + L.epoch : '0';
+  }).join('.');
+  return [cm, oid(S.hist), L0 ? oid(L0.data) + ':' + L0.epoch : oid(S.server) + ':' + S.serverEpoch, ops, prev].join('|');
+}
+// ลายเซ็นของข้อมูลที่การ์ดคาดการณ์ใช้ (ใส่ใน viewSig ของหน้าภาพรวม ไม่งั้นโหลดประวัติหรือแก้เดือนเก่าเสร็จแล้วหน้าไม่อัปเดต)
 function homeDataSig() {
-  const L = S.lists[curMonth()];
-  return oid(S.hist) + '/' + (L ? oid(L.data) + ':' + L.epoch : '-') + '/' + ymdOf(new Date()) + '/' + S.notBill.join(',');
+  return histDataSig(curMonth()) + '/' + ymdOf(new Date()) + '/' + S.notBill.join(',');
 }
 // รายการทั้งหมดที่ใช้เรียน (เดือนนี้ + 12 เดือนก่อน) คืน array เดิมถ้าข้อมูลไม่เปลี่ยน (insight + ผู้ช่วยตอนจดใช้ร่วมกัน)
 let histMemo = { key: '', items: [] };
 function historyItems() {
   if (!S.boot) return [];
   const cm = curMonth();
-  const key = [dataSig(), homeDataSig(),
-    Array.from({ length: HIST_MONTHS }, (_, i) => { const L = S.lists[shiftMonth(cm, -(i + 1))]; return L ? oid(L.data) : 0; }).join('.')].join('|');
+  const key = histDataSig(cm);
   if (histMemo.key === key) return histMemo.items;
   const items = [];
   const cur = deriveListFor(cm);
   if (cur) items.push(...cur.items);
   else items.push(...(S.boot.recent || []).filter((t) => normDT(t.dateTime).slice(0, 7) === cm));
+  const ops = liveOps(0);
   for (let i = 1; i <= HIST_MONTHS; i++) {
     const m = shiftMonth(cm, -i);
     if (S.lists[m]) items.push(...deriveListFor(m).items);
-    else if (S.hist && S.hist.months && S.hist.months[m]) items.push(...S.hist.months[m].map(histUnpack));
+    else if (S.hist && S.hist.months && S.hist.months[m]) {
+      const box = { items: S.hist.months[m].map(histUnpack) };
+      for (const op of ops) eachTx(op, (t, s) => txIntoList(box, m, t, s));
+      items.push(...box.items);
+    }
   }
   histMemo = { key, items };
   return items;
@@ -1514,7 +1590,7 @@ function forecastCard(avail) {
 
 function recentSection(items) {
   const list = items.slice(0, 6);
-  const fchip = h('button', { type: 'button', class: 'tl-fchip', hidden: true, onclick: () => focusHomeCat(null) });
+  const fchip = h('button', { type: 'button', class: 'tl-fchip', 'aria-label': 'ล้างตัวกรองหมวด', hidden: true, onclick: () => focusHomeCat(null) });
   const noneRow = h('div', { class: 'tl-none', hidden: true },
     h('span', null, 'หมวดนี้ไม่มีใน 6 รายการล่าสุด'),
     h('button', { type: 'button', class: 'link', onclick: () => go('list') }, 'ดูในหน้ารายการ', uiIcon('chevR', 14)));
@@ -1540,6 +1616,7 @@ function tlItem(t) {
   if (t.type === 'Expense' && share(t) !== Number(t.amount)) meta.push(`ส่วนของฉัน ${money(share(t))}`);
   const timeStr = (t.dateTime && t.source !== 'legacy') ? normDT(t.dateTime).slice(11, 16) : '';
   const status = t.queued ? 'รอส่ง' : t.pending ? 'กำลังบันทึก' : null;
+  const pendCls = !t.queued && t.pending ? 'pend sending' : 'pend';
   const busy = t.pending || t.queued;
   const hue = t.type === 'Transfer' ? null : catHue(t.category);
   const kind = (t.type || '').toLowerCase();
@@ -1556,7 +1633,7 @@ function tlItem(t) {
   h('button', { type: 'button', class: 'tl-card', onclick: () => openEntry(t) },
     ico,
     h('span', { class: 'tl-t1' }, title),
-    h('span', { class: 'tl-t2' }, status ? h('span', { class: 'pend' }, status) : null, meta.filter(Boolean).join(' · ')),
+    h('span', { class: 'tl-t2' }, status ? h('span', { class: pendCls }, status) : null, meta.filter(Boolean).join(' · ')),
     h('span', { class: 'tl-r' },
       h('span', { class: 'tl-a num bal ' + cls }, sign + money(t.amount)),
       timeStr ? h('span', { class: 'tl-time num' }, timeStr) : null)));
@@ -1584,13 +1661,14 @@ function txItem(t, opts) {
   if (t.dateTime && t.source !== 'legacy') meta.push(normDT(t.dateTime).slice(11, 16));
   if (t.type === 'Expense' && share(t) !== Number(t.amount)) meta.push(`ส่วนของฉัน ${money(share(t))}`);
   const status = t.queued ? 'รอส่ง' : t.pending ? 'กำลังบันทึก' : null;
+  const pendCls = !t.queued && t.pending ? 'pend sending' : 'pend';
   const busy = t.pending || t.queued;
   const li = h('li', { class: (busy ? 'is-pending' : '') + (opts && opts.del ? ' has-del' : '') || null, 'data-txk': txKey(t) },
-    h('button', { class: 'tx', type: 'button', onclick: () => openEntry(t) },
+    h('button', { class: 'tx', type: 'button', onclick: () => { if (!li.classList.contains('removing')) openEntry(t); } },
       txBadge(t),
       h('span', { class: 't1' }, title),
       h('span', { class: 'a num bal ' + cls }, sign + money(t.amount)),
-      h('span', { class: 't2' }, status ? h('span', { class: 'pend' }, status) : null, meta.filter(Boolean).join(' · '))));
+      h('span', { class: 't2' }, status ? h('span', { class: pendCls }, status) : null, meta.filter(Boolean).join(' · '))));
   if (opts && opts.del && !busy && !String(t.id || '').startsWith('tmp-')) li.append(delButton(t, li));
   return li;
 }
@@ -1607,10 +1685,10 @@ function delButton(t, li) {
     if (!b.classList.contains('arm')) {
       buzz(8);
       b.classList.add('arm'); b.textContent = 'ลบ?'; b.setAttribute('aria-label', 'แตะอีกครั้งเพื่อยืนยันการลบ');
-      timer = setTimeout(() => { b.classList.remove('arm'); b.innerHTML = TRASH; b.setAttribute('aria-label', label); }, 3000);
+      timer = setTimeout(() => { b.classList.remove('arm'); b.innerHTML = TRASH; b.setAttribute('aria-label', label); if (S.deferRender && !isEditingMain()) render({ bg: true }); }, 3000);
       return;
     }
-    deleting = true; b.disabled = true;
+    deleting = true; b.disabled = true; b.classList.remove('arm');
     clearTimeout(timer);
     li.classList.add('removing');
     setTimeout(() => deleteTx(t), reduceMotion() ? 0 : 200);
@@ -1814,7 +1892,7 @@ async function loadSearchRange() {
   try {
     const r = await api('listTransactions', { months, limit: 500 });
     if (r && r.months) {
-      for (const m of months) if (r.months[m]) { S.lists[m] = { data: r.months[m], epoch: ep }; delete S.listErr[m]; }
+      for (const m of months) if (r.months[m]) { S.lists[m] = { data: r.months[m], epoch: ep, dirty: ep < S.epoch }; delete S.listErr[m]; }
       saveLists();
       rangeLoading = false;
       if (S.view === 'list' && S.q) fillListResults();
@@ -1976,7 +2054,7 @@ function renderWallets() {
   const dIn = (key, attrs, def) => h('input', { ...attrs, value: key in S.drafts ? S.drafts[key] : def,
     oninput: (e) => { S.drafts[key] = e.target.value; } });
 
-  const startInput = dIn('start', { class: 'input', type: 'date', id: 'start-date' }, b.startDate || '');
+  const startInput = dIn('start', { class: 'input', type: 'date', id: 'start-date', 'aria-label': 'วันเริ่มใช้แอพ' }, b.startDate || '');
   const startBtn = h('button', { class: 'btn ghost', type: 'button' }, 'บันทึก');
   startBtn.onclick = busy(startBtn, async () => {
     if (!startInput.value) throw new Error('เลือกวันที่ก่อน');
@@ -1984,13 +2062,13 @@ function renderWallets() {
   }, ['start']);
 
   const cards = ws.map((w, idx) => {
-    const opening = dIn(w.name + ':opening', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01' }, w.opening);
+    const opening = dIn(w.name + ':opening', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01', 'aria-label': 'ยอดตั้งต้น ' + w.name }, w.opening);
     const openBtn = h('button', { class: 'btn ghost', type: 'button' }, 'บันทึก');
     openBtn.onclick = busy(openBtn, async () => {
       if (opening.value === '' || !isFinite(Number(opening.value))) throw new Error('ใส่ยอดตั้งต้นเป็นตัวเลข');
       await api('setWalletOpening', { name: w.name, opening: Number(opening.value) }); toast('บันทึกยอดตั้งต้นแล้ว');
     }, [w.name + ':opening']);
-    const counted = dIn(w.name + ':counted', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01', placeholder: 'ยอดในแอพธนาคารตอนนี้' }, w.counted === null ? '' : w.counted);
+    const counted = dIn(w.name + ':counted', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01', placeholder: 'ยอดในแอพธนาคารตอนนี้', 'aria-label': 'ยอดจริงตอนนี้ ' + w.name }, w.counted === null ? '' : w.counted);
     const cntBtn = h('button', { class: 'btn ghost', type: 'button' }, 'เทียบ');
     cntBtn.onclick = busy(cntBtn, async () => {
       if (counted.value === '' || !isFinite(Number(counted.value))) throw new Error('ใส่ยอดจริงเป็นตัวเลข');
@@ -1998,7 +2076,7 @@ function renderWallets() {
       if (Math.abs(val - Number(w.balance || 0)) < 0.005) S.celebrateWallet = w.name;
       await api('setCounted', { name: w.name, counted: val });
     }, [w.name + ':counted']);
-    const newName = dIn(w.name + ':name', { class: 'input', type: 'text', maxlength: '30' }, w.name);
+    const newName = dIn(w.name + ':name', { class: 'input', type: 'text', maxlength: '30', 'aria-label': 'ชื่อกระเป๋า ' + w.name }, w.name);
     const renBtn = h('button', { class: 'btn ghost', type: 'button' }, 'เปลี่ยนชื่อ');
     renBtn.onclick = busy(renBtn, async () => {
       const to = newName.value.trim();
@@ -2069,8 +2147,8 @@ function renderWallets() {
     return det;
   });
 
-  const addName = dIn('add:name', { class: 'input', type: 'text', maxlength: '30', placeholder: 'เช่น SCB' }, '');
-  const addType = h('select', { class: 'input' }, ['Bank', 'E-wallet', 'Cash', 'Savings', 'Other'].map((t) => h('option', { value: t }, t)));
+  const addName = dIn('add:name', { class: 'input', type: 'text', maxlength: '30', placeholder: 'เช่น SCB', 'aria-label': 'ชื่อกระเป๋าใหม่' }, '');
+  const addType = h('select', { class: 'input', 'aria-label': 'ประเภทกระเป๋าใหม่' }, ['Bank', 'E-wallet', 'Cash', 'Savings', 'Other'].map((t) => h('option', { value: t }, t)));
   const addBtn = h('button', { class: 'btn', type: 'button' }, 'เพิ่มกระเป๋า');
   addBtn.onclick = busy(addBtn, async () => {
     if (!addName.value.trim()) throw new Error('ใส่ชื่อกระเป๋าก่อน');
@@ -2121,7 +2199,7 @@ function renderWallets() {
     h('section', { class: 'grav-list' }, cards),
     h('section', { class: 'grav-tools' }, startDrawer, addDrawer, warpCard),
     h('section', { class: 'grav-foot' },
-      S.installEvt ? h('button', { class: 'btn', type: 'button', onclick: async () => { S.installEvt.prompt(); S.installEvt = null; render(); } }, 'ติดตั้งเป็นแอพบนหน้าจอ') : null,
+      S.installEvt ? h('button', { class: 'btn', type: 'button', onclick: async () => { const ev = S.installEvt; S.installEvt = null; try { await ev.prompt(); } catch (e) { /* ignore */ } render(); } }, 'ติดตั้งเป็นแอพบนหน้าจอ') : null,
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { S.view = 'setup'; render(); } }, 'ตั้งค่าการเชื่อมต่อ'),
       h('p', { class: 'hint' }, `TT Money ${APP_VERSION}`))
   ];
@@ -2157,6 +2235,12 @@ function walletForCategory(cat, fallback) {
 
 let sheetTimer = null, sheetOpenTimer = null, coverTimer = null, voidSparkTimer = null, ignorePopTimer = null;
 const HAS_CW = typeof window.CloseWatcher === 'function';
+function setBgInert(on) {
+  for (const sel of ['#main', '.top', '.dock']) {
+    const el = $(sel);
+    if (el) el.inert = !!on;
+  }
+}
 function disarmSheetClose(fromPop) {
   if (S.closeWatcher) {
     const w = S.closeWatcher;
@@ -2165,8 +2249,9 @@ function disarmSheetClose(fromPop) {
   }
   if (!fromPop && history.state && history.state.ttmSheet) {
     S.ignorePop = true;
+    S.popPending = true;
     clearTimeout(ignorePopTimer);
-    ignorePopTimer = setTimeout(() => { S.ignorePop = false; }, 500);   // กันพลาดกรณี popstate ไม่ยิงจะได้ไม่ค้าง
+    ignorePopTimer = setTimeout(() => { S.ignorePop = false; S.popPending = false; }, 500);   // กันพลาดกรณี popstate ไม่ยิงจะได้ไม่ค้าง
     history.back();
   }
 }
@@ -2185,7 +2270,8 @@ function armSheetClose() {
       return;
     } catch (e) { /* fallback ไปใช้ history ด้านล่าง */ }
   }
-  if (history.state && history.state.ttmSheet) return;
+  if (!S.popPending && history.state && history.state.ttmSheet) return;
+  if (S.popPending) return;   // รอ popstate จาก history.back() เสร็จก่อน แล้ว popstate จะ push กลับให้ถ้าแผ่นยังเปิดอยู่
   try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ }
 }
 function clearVoid() {
@@ -2213,6 +2299,8 @@ const sheetOpen = () => !$('#sheet').hidden && !$('#sheet').classList.contains('
 function showSheet(opts) {
   opts = opts || {};
   const s = $('#sheet');
+  const wasClosed = s.hidden || s.classList.contains('closing');
+  if (wasClosed && document.activeElement && !s.contains(document.activeElement)) S.sheetPrevFocus = document.activeElement;
   clearTimeout(sheetTimer); clearTimeout(sheetOpenTimer); clearVoid();
   S.closeWait = false;
   s.style.transform = '';
@@ -2220,7 +2308,9 @@ function showSheet(opts) {
   s.classList.remove('closing', 'dragging', 'snap-back', 'uncover', 'grow');
   s.style.transformOrigin = ''; s.style.opacity = '';
   s.getAnimations().forEach((a) => a.cancel());
+  s.setAttribute('aria-label', S.sheetMode === 'presets' ? 'จัดการปุ่มจดเร็ว' : (S.form && S.form.editId ? 'แก้ไขรายการ' : 'จดรายการ'));
   s.hidden = false;
+  setBgInert(true);
   seasonApply(s);   // ธีมเทศกาล/ฤดู (days.js): สีเน้น + ของประดับนิ่ง
   document.body.style.overflow = 'hidden';
   document.body.classList.add('sheet-open');
@@ -2264,14 +2354,21 @@ function showSheet(opts) {
 function closeSheet(opts) {
   opts = opts || {};
   const s = $('#sheet');
-  if (s.hidden || s.classList.contains('closing') || S.closeWait) return;
+  if (s.hidden || s.classList.contains('closing') || S.closeWait || S.fxBusy) return;
   disarmSheetClose(opts.fromPop);
   clearTimeout(sheetOpenTimer);
   seasonClear();
   const covered = document.body.classList.contains('sheet-covered');
   setCover(false);
+  const restoreFocus = () => {
+    setBgInert(false);
+    const prev = S.sheetPrevFocus;
+    S.sheetPrevFocus = null;
+    if (prev && prev.isConnected && typeof prev.focus === 'function') {
+      try { prev.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+  };
   const go2 = () => {
-    if (!S.closeWait) return;
     S.closeWait = false;
     s.classList.remove('uncover');
     document.body.style.overflow = '';
@@ -2280,7 +2377,7 @@ function closeSheet(opts) {
     s.style.transform = '';
     s.classList.remove('dragging', 'snap-back', 'opening');
     clearVoid();
-    if (reduceMotion()) { s.hidden = true; s.classList.remove('grow'); if (S.swallow) spitTabs(); return; }
+    if (reduceMotion()) { s.hidden = true; s.classList.remove('grow'); if (S.swallow) spitTabs(); restoreFocus(); return; }
     clearTimeout(sheetTimer);
     const shrink = opts.burst && s.classList.contains('grow') && s.animate;
     if (!shrink) s.classList.remove('grow');   // ปิดแบบอื่น (บันทึก/ลากลง) = เลื่อนลงตามปกติ
@@ -2317,13 +2414,14 @@ function closeSheet(opts) {
       s.getAnimations().forEach((a) => a.cancel()); s.style.transformOrigin = '';
       if (S.swallow) spitTabs();   // หลุมดำพ่นบาร์เมนูกลับออกมา
       else if (opts.burst) fabPop();   // ปิดด้วย X/ย้อนกลับ: ปุ่ม + เด้งรับ
+      restoreFocus();
     }, dur);
   };
   if (!covered || reduceMotion()) { go2(); return; }
   // หน้าข้างหลังเพิ่งกลับมา: แผ่นจดโปร่งนิดเดียว (เบราว์เซอร์จะยอมวาดสิ่งที่อยู่ข้างหลัง) รอ 2 เฟรม แล้วค่อยเริ่มหดหลุมดำ/เลื่อนลง
   S.closeWait = true;
   s.classList.add('uncover');
-  requestAnimationFrame(() => requestAnimationFrame(go2));
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (S.closeWait) go2(); }));
 }
 
 function openEntry(tx, opts) {
@@ -2365,6 +2463,7 @@ function validate(f) {
   const amt = Number(f.amount);
   const names = walletNames();
   if (!(amt > 0) || !isFinite(amt)) return 'ใส่จำนวนเงินก่อน';
+  if (amt >= 1e10) return 'จำนวนเงินมากเกินไป';
   if (f.type !== 'Transfer' && !f.category.trim()) return 'เลือกหมวดก่อน';
   if (!(f.legacy && !f.wallet) && !names.includes(f.wallet)) return 'เลือกกระเป๋าก่อน';
   if (f.type === 'Transfer') {
@@ -2373,13 +2472,14 @@ function validate(f) {
   }
   if (f.type === 'Expense' && f.split) {
     const m = Number(f.myShare);
-    if (f.myShare === '' || !(m >= 0) || m > amt) return 'ส่วนของฉันต้องอยู่ระหว่าง 0 ถึงจำนวนเงิน';
+    if (f.myShare === '' || !(m >= 0) || !isFinite(m) || m > amt) return 'ส่วนของฉันต้องอยู่ระหว่าง 0 ถึงจำนวนเงิน';
   }
   if (f.type === 'Expense' && f.topup && !f.editId) {
     const ta = Number(f.topupAmount);
     if (!names.includes(f.topupFrom)) return 'เลือกกระเป๋าที่ถูกดึงเงินมาเติม';
     if (f.topupFrom === f.wallet) return 'กระเป๋าที่เติมต้องไม่ใช่กระเป๋าเดียวกับที่จ่าย';
-    if (!(ta > 0)) return 'ใส่ยอดที่ถูกเติม';
+    if (!(ta > 0) || !isFinite(ta)) return 'ใส่ยอดที่ถูกเติม';
+    if (ta >= 1e10) return 'ยอดที่ถูกเติมมากเกินไป';
   }
   if (!f.dateTime) return 'ใส่วันเวลา';
   return null;
@@ -2409,7 +2509,7 @@ function showEntryError(msg) {
   const sec = sel && $('#sheet ' + sel) && $('#sheet ' + sel).closest('.sec');
   const sc = $('.sheet-scroll');
   if (sec) {
-    sec.classList.remove('need'); void sec.offsetWidth; sec.classList.add('need');
+    sec.classList.add('need');
     setTimeout(() => sec.classList.remove('need'), 1600);
     if (sc) {
       const sr = sec.getBoundingClientRect(), cr = sc.getBoundingClientRect();
@@ -2639,15 +2739,17 @@ async function submitEntry() {
   toast(`จดแล้ว ${f.type === 'Income' ? '+' : f.type === 'Expense' ? '−' : ''}${money(f.amount)} ${f.note.trim() || f.category || ''}`);
   S.sending++; updateSync();
   try {
-    await api('addTransactions', batch);
+    const r = await api('addTransactions', batch);
+    if (r && Array.isArray(r.added)) op.items.forEach((t, i) => { if (r.added[i]) t.id = r.added[i]; });
     confirmOp(op);
     render({ bg: true });
   } catch (e) {
     if (e.offline) {
-      S.queue.push(batch); LS.set('ttm_queue', S.queue);
+      S.queue.push(batch);
+      const savedOk = LS.set('ttm_queue', S.queue);
       op.items.forEach((t) => { t.queued = true; });
       render({ bg: true });
-      toast('ยังไม่มีเน็ต เก็บรายการไว้ในเครื่องก่อน จะส่งให้เองเมื่อออนไลน์');
+      toast(savedOk ? 'ยังไม่มีเน็ต เก็บรายการไว้ในเครื่องก่อน จะส่งให้เองเมื่อออนไลน์' : 'ยังไม่มีเน็ต และเก็บลงเครื่องไม่ได้ อย่าเพิ่งปิดหน้านี้นะ');
     } else {
       dropOp(op); render();
       reopenWithError(saved, 'บันทึกไม่สำเร็จ: ' + e.message);
@@ -2666,22 +2768,28 @@ async function deleteEntry() {
 async function deleteTx(tx) {
   const id = tx.id;
   const op = { kind: 'delete', tx, confirmed: 0 };
+  let undone = false;
   S.ops.push(op); render();
   buzz(15);
+  S.sending++; updateSync();
   const done = api('deleteTransaction', { id }).then(() => { confirmOp(op); return true; }, (e) => {
     dropOp(op); render(); toast('ลบไม่สำเร็จ: ' + e.message); return false;
-  });
+  }).finally(() => { S.sending--; updateSync(); });
   toast('ลบรายการแล้ว', { label: 'เลิกทำ', fn: async () => {
+    undone = true;
+    const ok = await done;
+    if (!ok) return;
     const back = { kind: 'add', items: [{ ...tx, pending: true }], confirmed: 0 };
     S.ops.push(back); render();
+    S.sending++; updateSync();
     try {
-      if (!(await done)) { dropOp(back); render(); return; }
       await api('restoreTransaction', { id });
       confirmOp(back); toast('กู้คืนแล้ว');
     } catch (e) { dropOp(back); render(); toast(e.message); }
+    finally { S.sending--; updateSync(); }
     refresh(true);
   } });
-  if (await done) refresh(true);
+  if (await done && !undone) refresh(true);
 }
 
 function keyPress(k) {
@@ -2983,7 +3091,7 @@ function guessModel() {
 function formCtx(f) {
   const dt = f.timeNow ? nowLocal() : f.dateTime;
   const day = insDayNum(dt.slice(0, 10));
-  return { day, minute: +dt.slice(11, 13) * 60 + +dt.slice(14, 16), dow: (day + 4) % 7 };
+  return { day, minute: +dt.slice(11, 13) * 60 + +dt.slice(14, 16), dow: insDow(day) };
 }
 const GUESS_FILL = 0.6;   // มั่นใจ ≥60% ถึงกรอกให้ (เจ้าของอยากให้เดาน้อยแต่ชัวร์) ต่ำกว่านี้โชว์แค่ชิปให้แตะ
 function applyGuess(f, g, cur) {
@@ -3110,6 +3218,8 @@ function renderSheet() {
     Object.assign(f, patch);
     guessReact(f, patch);
     if (rerender) {
+      const sh = $('#sheet');
+      if (sh) sh.classList.remove('opening');   // กัน animation ตอนเปิดเล่นซ้ำถ้าผู้ใช้กดตัวเลือกเร็วกว่า 480ms
       S.sheetFx = anim || null;
       const y = $('.sheet-scroll') ? $('.sheet-scroll').scrollTop : 0;
       renderSheet();
@@ -3127,8 +3237,8 @@ function renderSheet() {
       onclick: () => { if (f.type !== t) { buzz(6); set({ type: t, category: '', subCategory: '', customCat: false, split: false, topup: false }, true, { type: t }); } }
     }, TYPE_LABEL[t])));
   const from = S.segPrev === null ? idx : S.segPrev;
-  seg.style.setProperty('--i', from);
-  if (from !== idx) {
+  if (from !== idx && !reduceMotion()) {
+    seg.style.setProperty('--i', from);
     requestAnimationFrame(() => requestAnimationFrame(() => seg.style.setProperty('--i', idx)));
     springEl(segBlob, [
       { transform: 'scale3d(1, 1, 1)' },
@@ -3136,6 +3246,8 @@ function renderSheet() {
       { transform: 'scale3d(.96, 1.03, 1)', offset: 0.78 },
       { transform: 'scale3d(1, 1, 1)' }
     ], 340);
+  } else {
+    seg.style.setProperty('--i', idx);
   }
   S.segPrev = idx;
 
@@ -3208,7 +3320,7 @@ function renderSheet() {
       f.showAllCats && all.length > TOP ? pill('ย่อลง', h('span', { class: 'ci-s' }, uiIcon('chevL', 14)), null, () => set({ showAllCats: false }), 'ghost') : null,
       pill('หมวดใหม่', catPillIcon('', 'plus'), !!f.customCat, () => set({ customCat: true, category: '', catBy: 'user' }, true, { panel: '#custom-cat-in' }), 'ghost'));
     body.push(section('หมวด', flow,
-      f.customCat ? h('input', { class: 'input', id: 'custom-cat-in', type: 'text', placeholder: 'พิมพ์ชื่อหมวดใหม่', value: f.category, oninput: (e) => { f.category = e.target.value; } }) : null));
+      f.customCat ? h('input', { class: 'input', id: 'custom-cat-in', type: 'text', maxlength: '50', 'aria-label': 'ชื่อหมวดใหม่', placeholder: 'พิมพ์ชื่อหมวดใหม่', value: f.category, oninput: (e) => { f.category = e.target.value; } }) : null));
     body.push(section(f.type === 'Income' ? 'เข้ากระเป๋า' : 'จ่ายจากกระเป๋า',
       f.legacy && !f.wallet ? h('p', { class: 'hint' }, 'ประวัติเดิมไม่มีข้อมูลกระเป๋า เลือกได้ถ้าจำได้') : null,
       walletChips(f.wallet, (n) => set({ wallet: n, walletTouched: true }, true, { wallet: n, wgroup: 'main' }), null, 'main')));
@@ -3249,7 +3361,7 @@ function renderSheet() {
       const subs = (S.boot.subCategories || []).filter((s) => s.type === f.type && s.category === f.category).map((s) => s.subCategory);
       body.push(h('div', { class: 'field sub-box', id: 'box-sub' }, h('label', { for: 'sub', class: 'lbl' }, 'หมวดย่อย'),
         subs.length ? h('div', { class: 'chips' }, subs.map((s) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(s === f.subCategory), onclick: () => set({ subCategory: s === f.subCategory ? '' : s }) }, s))) : null,
-        h('input', { class: 'input', id: 'sub', type: 'text', placeholder: 'หรือพิมพ์เอง', value: f.subCategory, oninput: (e) => { f.subCategory = e.target.value; } })));
+        h('input', { class: 'input', id: 'sub', type: 'text', maxlength: '50', placeholder: 'หรือพิมพ์เอง', value: f.subCategory, oninput: (e) => { f.subCategory = e.target.value; } })));
     }
     if (f.type === 'Expense' && f.split) {
       const amt = Number(f.amount || 0);
@@ -3608,7 +3720,12 @@ $('#btn-add').addEventListener('click', () => { buzz(8); openWithBurst(); });
 // ปุ่ม/ท่าย้อนกลับของมือถือ: ถ้าแผ่นจดเปิดอยู่ ให้ปิดแผ่นจดกลับเข้าหลุมดำ (ไม่ออกจากแอพ)
 if (history.state && history.state.ttmSheet) { try { history.replaceState(null, ''); } catch (e) { /* ignore */ } }
 window.addEventListener('popstate', () => {
-  if (S.ignorePop) { clearTimeout(ignorePopTimer); S.ignorePop = false; return; }
+  S.popPending = false;
+  if (S.ignorePop) {
+    clearTimeout(ignorePopTimer); S.ignorePop = false;
+    if (sheetOpen() && !S.closeWatcher) { try { history.pushState({ ttmSheet: 1 }, ''); } catch (e) { /* ignore */ } }
+    return;
+  }
   if (sheetOpen()) closeSheet({ burst: true, fromPop: true });
 });
 
@@ -3661,8 +3778,11 @@ function bhReflex(kind = 'soft') {
 // ============================================================ ปุ่มจดเร็ว
 // เก็บในแท็บ Presets ของ Sheet (ลำดับแถว = ลำดับปุ่ม) แก้ทั้งชุดผ่าน api('savePresets')
 // แก้แล้วเห็นทันที (S.presetsLocal ซ้อนบนข้อมูล server จนกว่า bootstrap รอบถัดไปจะมีชุดเดียวกัน)
-const normPreset = (p) => ({ label: String(p.label || '').trim(), type: p.type || 'Expense', category: String(p.category || '').trim(),
-  subCategory: String(p.subCategory || '').trim(), amount: Number(p.amount) > 0 ? Math.round(Number(p.amount) * 100) / 100 : null, wallet: String(p.wallet || '').trim() });
+const normPreset = (p) => {
+  const n = Number(p.amount);
+  return { label: String(p.label || '').trim(), type: p.type || 'Expense', category: String(p.category || '').trim(),
+    subCategory: String(p.subCategory || '').trim(), amount: Number.isFinite(n) && n > 0 && n < 1e9 ? Math.round(n * 100) / 100 : null, wallet: String(p.wallet || '').trim() };
+};
 const samePresets = (a, b) => JSON.stringify((a || []).map(normPreset)) === JSON.stringify((b || []).map(normPreset));
 const presetList = () => (S.boot && S.boot.presets) || [];
 const presetIcon = (p) => catIconKey(p.label) || catIconKey(p.category);   // ดูชื่อปุ่มก่อน ("น้ำ" ในหมวดอาหาร = แก้ว)
@@ -3673,24 +3793,51 @@ function applyPreset(target, p, f) {
   Object.assign(target, { type: p.type, category: p.category, subCategory: p.subCategory || '', note: p.label, customCat: false,
     amount: p.amount ? String(p.amount) : (f.amount || ''), wallet });
 }
-async function savePresetList(list, okMsg) {
-  const prev = S.presetsLocal;
+let presetSaveLoop = null, presetSaveNext = null, presetSaveRollback = null;
+function savePresetList(list, okMsg) {
+  if (!presetSaveLoop) presetSaveRollback = S.presetsLocal;
   const next = list.map(normPreset);
-  S.presetsLocal = next; S.presetsSaving = (S.presetsSaving || 0) + 1;
+  S.presetsLocal = next;
+  presetSaveNext = { next, okMsg };
   render({ bg: true });
   if (S.sheetMode === 'presets') renderPresetManager();
-  try {
-    const r = await api('savePresets', { presets: next });
-    if (r && Array.isArray(r.presets) && S.presetsLocal === next) S.presetsLocal = r.presets.map(normPreset);
-    if (okMsg && S.sheetMode !== 'presets') toast(okMsg);   // ในหน้าจัดการเห็นรายการเปลี่ยนอยู่แล้ว (แจ้งเตือนจะไปบังแถวบน)
-    return true;
-  } catch (e) {
-    if (S.presetsLocal === next) S.presetsLocal = prev;
-    toast(/unknown action/.test(e.message) ? 'ต้องอัปเดต backend (Code.gs) ก่อน ถึงจะแก้ปุ่มจดเร็วได้' : 'บันทึกปุ่มจดเร็วไม่ได้: ' + e.message);
-    render({ bg: true });
-    if (S.sheetMode === 'presets') renderPresetManager();
-    return false;
-  } finally { S.presetsSaving = Math.max(0, (S.presetsSaving || 1) - 1); }
+  if (presetSaveLoop) return presetSaveLoop;
+  presetSaveLoop = (async () => {
+    let ok = true;
+    S.presetsSaving = 1;
+    try {
+      while (presetSaveNext) {
+        const cur = presetSaveNext;
+        presetSaveNext = null;
+        try {
+          const r = await api('savePresets', { presets: cur.next });
+          const saved = r && Array.isArray(r.presets) ? r.presets.map(normPreset) : cur.next;
+          presetSaveRollback = saved;
+          if (S.server) { S.server = { ...S.server, presets: saved }; LS.set('ttm_boot', S.server); }
+          if (!presetSaveNext) {
+            S.presetsLocal = null;
+            render({ bg: true });
+            if (S.sheetMode === 'presets') renderPresetManager();
+            if (cur.okMsg && S.sheetMode !== 'presets') toast(cur.okMsg);
+          }
+          ok = true;
+        } catch (e) {
+          ok = false;
+          if (!presetSaveNext) {
+            S.presetsLocal = presetSaveRollback;
+            toast(/unknown action/.test(e.message) ? 'ต้องอัปเดต backend (Code.gs) ก่อน ถึงจะแก้ปุ่มจดเร็วได้' : 'บันทึกปุ่มจดเร็วไม่ได้: ' + e.message);
+            render({ bg: true });
+            if (S.sheetMode === 'presets') renderPresetManager();
+          }
+        }
+      }
+    } finally {
+      S.presetsSaving = 0;
+      presetSaveLoop = null;
+    }
+    return ok;
+  })();
+  return presetSaveLoop;
 }
 // ในแผ่นจด: เก็บรายการที่กำลังจดเป็นปุ่มจดเร็ว (ชื่อซ้ำ + ประเภทเดียวกัน = แทนที่ปุ่มเดิม)
 function keepAsPreset(f) {
@@ -3834,7 +3981,8 @@ function presetForm(pm, list) {
   const err = h('p', { class: 'err pm-err', role: 'alert', hidden: true });
   const save = () => {
     const p = normPreset({ ...f });
-    const bad = !p.label ? 'ใส่ชื่อปุ่มก่อน' : !p.category ? 'เลือกหมวดก่อน' : (f.amount && !(Number(f.amount) > 0)) ? 'จำนวนเงินไม่ถูกต้อง' : '';
+    const n = Number(f.amount);
+    const bad = !p.label ? 'ใส่ชื่อปุ่มก่อน' : !p.category ? 'เลือกหมวดก่อน' : (f.amount && (!Number.isFinite(n) || !(n > 0) || n >= 1e9)) ? 'จำนวนเงินไม่ถูกต้อง' : '';
     if (bad) { err.textContent = bad; err.hidden = false; return; }
     const next = list.slice();
     if (pm.edit >= 0) next[pm.edit] = p; else next.push(p);
@@ -3849,7 +3997,7 @@ function presetForm(pm, list) {
     field('หมวด', h('select', { class: 'input', onchange: (e) => { f.category = e.target.value; } },
       h('option', { value: '' }, '— เลือกหมวด —'), cats.map((c) => h('option', { value: c, selected: c === f.category ? '' : null }, c)))),
     h('div', { class: 'pm-two' },
-      field('จำนวนเงิน (ไม่ใส่ก็ได้)', h('input', { class: 'input num', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'เช่น 45', value: f.amount, oninput: (e) => { f.amount = e.target.value.replace(/[^0-9.]/g, ''); } })),
+      field('จำนวนเงิน (ไม่ใส่ก็ได้)', h('input', { class: 'input num', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'เช่น 45', value: f.amount, oninput: (e) => { f.amount = e.target.value.replace(/[^0-9.]/g, ''); if (e.target.value !== f.amount) e.target.value = f.amount; } })),
       field('กระเป๋า', h('select', { class: 'input', onchange: (e) => { f.wallet = e.target.value; } },
         h('option', { value: '' }, 'ตามหมวด/ล่าสุด'), walletNames().map((n) => h('option', { value: n, selected: n === f.wallet ? '' : null }, n))))),
     err,
@@ -3870,11 +4018,12 @@ function pmDragStart(e, handle, from) {
   const gap = rows.length > 1 ? tops[1] - tops[0] - hgt[0] : 8;
   const step = hgt[from] + gap;
   const y0 = e.clientY, s0 = scroller.scrollTop, sr = scroller.getBoundingClientRect();
-  let to = from, dy = 0, raf = 0, lastY = y0;
+  let to = from, dy = 0, raf = 0, lastY = y0, ended = false;
   row.classList.add('lift'); ul.classList.add('dragging');
   buzz(10);
   const paint = () => {
     raf = 0;
+    if (ended || !row.isConnected) { end(); return; }
     dy = lastY - y0 + (scroller.scrollTop - s0);
     row.style.transform = `translate3d(0, ${dy}px, 0) scale(1.03)`;
     const center = tops[from] + hgt[from] / 2 + dy;
@@ -3892,8 +4041,12 @@ function pmDragStart(e, handle, from) {
   };
   const move = (ev) => { lastY = ev.clientY; if (!raf) raf = requestAnimationFrame(paint); };
   const end = () => {
-    handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end);
+    if (ended) return;
+    ended = true;
+    handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end);
+    handle.removeEventListener('pointercancel', end); handle.removeEventListener('lostpointercapture', end);
     cancelAnimationFrame(raf);
+    if (!row.isConnected) return;
     const target = tops[to] - tops[from] + (to > from ? hgt[to] - hgt[from] : 0);
     const finish = () => {
       ul.classList.remove('dragging');
@@ -3915,6 +4068,7 @@ function pmDragStart(e, handle, from) {
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);
+  handle.addEventListener('lostpointercapture', end);
 }
 
 // ปุ่ม + รับกลับตอนปิดแผ่นจด
@@ -3981,6 +4135,7 @@ function swallowSparks(tr, cx, cy) {
   }
 }
 function swallowTabs(cx, cy) {
+  if (reduceMotion()) return;
   const tabs = $('#tabs');
   if (!tabs || tabs.hidden || !tabs.animate) return;
   const tr = tabs.getBoundingClientRect();
@@ -4157,6 +4312,7 @@ function ensureBhLens() {
 }
 function syncBhWarp() {
   if (S.bhWarp) ensureBhLens();
+  else { const svg = $('#bh-lens-svg'); if (svg) svg.remove(); }
   document.body.classList.toggle('bh-warp-on', !!S.bhWarp);
 }
 syncBhWarp();
@@ -4182,7 +4338,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (hadController) toast('มีเวอร์ชันใหม่ของแอพ', { label: 'โหลดใหม่', fn: () => location.reload() });
     hadController = true;
   });
-  navigator.serviceWorker.register('sw.js').then((reg) => {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
     reg.update().catch(() => {});      // เช็คทันทีตอนเปิด (ไม่รอเบราว์เซอร์ ซึ่งอาจเช็คช้าไปหนึ่งรอบ)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});

@@ -135,4 +135,61 @@ ok('ความเร็ว: ค้นแบบใกล้เคียง 6,00
   console.log(`   ${hay.length} รายการ เจอ ${n} ใช้ ${ms.toFixed(1)}ms`);
   assert.ok(n > 0 && ms < 60);
 });
+
+ok('gsTypicalMinute เวลาซ้ำเป๊ะ ๆ ไม่คืน spread: NaN และ gsUsualTime ทำงานได้', () => {
+  for (const hm of [8 * 60, 15 * 60, 21 * 60]) {
+    for (const count of [5, 10, 20]) {
+      const t = G.gsTypicalMinute(new Array(count).fill(hm));
+      assert.ok(t && t.minute === hm && t.spread === 0 && !Number.isNaN(t.spread), `${hm}x${count}: ${JSON.stringify(t)}`);
+    }
+  }
+  const same = [];
+  for (let i = 0; i < 16; i++) {
+    same.push({ id: 's' + i, dateTime: `${I.insNumYmd(tN - 20 + i)} 08:00`, type: 'Expense', amount: 55, category: 'กาแฟ', wallet: 'เงินสด', note: 'ลาเต้', source: 'app' });
+  }
+  const mSame = G.gsBuild(same);
+  assert.strictEqual(G.gsUsualTime(mSame, 'Expense', 'กาแฟ', 'ลาเต้'), '08:00');
+});
+
+ok('gsNorm รวมสระอำแบบแยก (นิคหิต+สระอา) ให้เท่ากับสระอำปกติ', () => {
+  assert.strictEqual(G.gsNorm('น้ำมัน'), G.gsNorm('น\u0E49\u0E4D\u0E32มัน'));
+  assert.strictEqual(G.gsNorm('น้ำมัน'), G.gsNorm('น\u0E4D\u0E49\u0E32มัน'));
+  assert.strictEqual(G.gsNorm('คำ'), G.gsNorm('ค\u0E4D\u0E32'));
+});
+
+ok('gsExample ปฏิเสธ Infinity และวันที่ไม่มีจริงในปฏิทิน', () => {
+  const base = { id: 'b', dateTime: '2026-12-01 09:00', type: 'Expense', amount: 50, category: 'อาหาร', wallet: 'เงินสด', note: 'ข้าว' };
+  assert.ok(G.gsExample(base));
+  assert.strictEqual(G.gsExample({ ...base, amount: Infinity }), null);
+  assert.strictEqual(G.gsExample({ ...base, amount: -Infinity }), null);
+  assert.strictEqual(G.gsExample({ ...base, amount: NaN }), null);
+  assert.strictEqual(G.gsExample({ ...base, dateTime: '2026-13-45 09:00' }), null);
+  assert.strictEqual(G.gsExample({ ...base, dateTime: '2026-02-31 09:00' }), null);
+  assert.strictEqual(G.gsExample({ ...base, dateTime: '2026-04-31 09:00' }), null);
+});
+
+ok('gsPredict รับ dow ติดลบและข้อมูลก่อนปี 1970 (day = -1) โดยไม่เกิด NaN', () => {
+  const neg = G.gsPredict(M, 'Expense', { day: tN, minute: 8 * 60 + 30, dow: -1 }, 3);
+  assert.ok(neg.length > 0 && neg.every((g) => Number.isFinite(g.prob) && g.prob > 0));
+  const pre70 = [];
+  for (let i = 0; i < 16; i++) {
+    pre70.push({ id: 'p' + i, dateTime: `${I.insNumYmd(-16 + i)} 08:30`, type: 'Expense', amount: 10, category: 'กาแฟ', wallet: 'เงินสด', note: 'กาแฟโบราณ', source: 'app' });
+  }
+  const mOld = G.gsBuild(pre70);
+  const L = [...mOld.labels.values()][0];
+  assert.strictEqual(L.days, 16);
+  const pred = G.gsPredict(mOld, 'Expense', { day: -1, minute: 8 * 60 + 30, dow: -4 }, 3);
+  assert.ok(pred.every((g) => Number.isFinite(g.prob)));
+});
+
+ok('gsAmountCheck ยอดปกติน้อยกว่า 1 บาท ไม่ปัดเหลือ 0', () => {
+  const tiny = [];
+  for (let i = 0; i < 6; i++) {
+    tiny.push({ id: 't' + i, dateTime: `${I.insNumYmd(tN - 10 + i)} 10:00`, type: 'Expense', amount: 0.25, category: 'ค่าธรรมเนียม', wallet: 'KBank', note: 'เศษสตางค์', source: 'app' });
+  }
+  const mTiny = G.gsBuild(tiny);
+  const chk = G.gsAmountCheck(mTiny, 'Expense', 'ค่าธรรมเนียม', 25);
+  assert.ok(chk && chk.high && chk.typical === 0.25, JSON.stringify(chk));
+});
+
 console.log(`\nผ่าน ${pass} ข้อ`);

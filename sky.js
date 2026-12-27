@@ -110,7 +110,7 @@ function sunTimes(date, loc = BKK) {
   const J = n - loc.lon / 360;
   const M = norm360(357.5291 + 0.98560028 * J);
   const C = 1.9148 * sinD(M) + 0.02 * sinD(2 * M) + 0.0003 * sinD(3 * M);
-  const lam = norm360(M + C + 180 + 102.9372);
+  const lam = norm360(280.4665 + 0.98564736 * J + C);
   const transit = 2451545.0 + J + 0.0053 * sinD(M) - 0.0069 * sinD(2 * lam);
   const dec = Math.asin(sinD(lam) * sinD(23.4397)) / RAD;
   const cosH = Math.max(-1, Math.min(1, (sinD(-0.833) - sinD(loc.lat) * sinD(dec)) / (cosD(loc.lat) * cosD(dec))));
@@ -298,22 +298,24 @@ function tideInfo(now) {
   const spring = Math.abs(cosD(m.elong));
   const king = spring > 0.85 && m.dist < SUPERMOON_KM + 4000;
   const kind = king ? 'น้ำเกิดแรงพิเศษ' : spring > 0.58 ? 'น้ำเกิด' : spring < 0.34 ? 'น้ำตาย' : 'น้ำปานกลาง';
-  const amp = 0.45 + 0.55 * spring;
-  // คำนวณระดับน้ำสัมพัทธ์ ณ ชั่วโมง h ของวันนี้ (จำลองวัฏจักร M2 12.42 ชม. + S2 12 ชม. จาก daysJ2000)
-  const baseDay = dayStart(now).getTime();
+  // คำนวณระดับน้ำสัมพัทธ์ ณ ชั่วโมง h ของวันนี้ตามเวลาไทย (UTC+7): ซิงก์เฟส S2 กับมุมห่างดวงจันทร์ (2·elong) ให้น้ำเกิดสูงกว่าน้ำตายเสมอ
+  const bkk = new Date(now.getTime() + 7 * 3600000);
+  const baseDay = Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), bkk.getUTCDate()) - 7 * 3600000;
+  const hrNow = bkk.getUTCHours() + bkk.getUTCMinutes() / 60 + bkk.getUTCSeconds() / 3600;
+  const amp = Math.hypot(0.72 + 0.28 * cosD(2 * m.elong), 0.28 * sinD(2 * m.elong));
   const levelAt = (h) => {
     const d = (baseDay + h * 3600000) / 86400000 - 10957.5;
-    const m2 = Math.sin(((d * 24) / 12.4206) * Math.PI * 2 + 1.1);
-    const s2 = Math.sin(((d * 24) / 12.0) * Math.PI * 2 + 0.35);
-    return (0.72 * m2 + 0.28 * s2) * amp;
+    const pM2 = ((d * 24) / 12.4206012) * Math.PI * 2 + 1.1;
+    const pS2 = pM2 + 2 * m.elong * RAD + ((h - hrNow) * (1 / 12 - 1 / 12.4206012)) * Math.PI * 2;
+    return 0.72 * Math.sin(pM2) + 0.28 * Math.sin(pS2);
   };
-  const hrNow = now.getHours() + now.getMinutes() / 60;
   const cur = levelAt(hrNow), next = levelAt(hrNow + 0.35);
   const rising = next >= cur;
   const state = cur > 0.68 * amp ? 'ใกล้ช่วงน้ำขึ้นสูงสุด' : cur < -0.68 * amp ? 'ใกล้ช่วงน้ำลงต่ำสุด' : (rising ? 'น้ำกำลังขึ้น' : 'น้ำกำลังลง');
   const pts = [];
   for (let h = 0; h <= 24; h += 1) pts.push([h, levelAt(h)]);
-  const fact = OCEAN_FACTS[(now.getFullYear() * 5 + dayOfYear(now)) % OCEAN_FACTS.length];
+  const bkkDoy = Math.round((Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), bkk.getUTCDate()) - Date.UTC(bkk.getUTCFullYear(), 0, 0)) / 86400000);
+  const fact = OCEAN_FACTS[(bkk.getUTCFullYear() * 5 + bkkDoy) % OCEAN_FACTS.length];
   return { kind, state, rising, hrNow, cur, pts, fact };
 }
 function tideSvg(tide) {
@@ -353,7 +355,8 @@ function updateAlmanacTheme(now, sun) {
 // ---------- สรุป "ท้องฟ้าคืนนี้" (จำไว้ทั้งวัน คำนวณใหม่เมื่อข้ามวัน) ----------
 let tonightMemo = null;
 function skyTonight(now) {
-  const key = now.toDateString() + ':' + (now.getHours() < 6 ? now.getHours() : 'eve');
+  const bkkDay = new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+  const key = now.toDateString() + ':' + bkkDay + ':' + (now.getHours() < 6 ? now.getHours() : 'eve');
   if (tonightMemo && tonightMemo.key === key) return tonightMemo.v;
   // "คืนนี้" = 3 ทุ่ม ถ้าเลยเที่ยงคืนแล้วแต่ยังไม่เช้า ใช้เวลาตอนนี้
   const ref = now.getHours() < 6 ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 21);
@@ -384,9 +387,13 @@ function skyTonight(now) {
 const setAttr = (el, k, v) => { if (el && el.getAttribute(k) !== v) el.setAttribute(k, v); };
 // ดวงจันทร์: ครึ่งวงกลมฝั่งโดนแดด + ขอบเงาเป็นครึ่งวงรีกว้าง |1 − 2·สว่าง| × รัศมี
 // ข้างขึ้นสว่างขวา ข้างแรมสว่างซ้าย เอียง 30° แบบเสี้ยวรูปเรือที่เห็นในไทย  ขนาดตามระยะห่างจริง (ใกล้ = ใหญ่)
+let moonMemo = null;
 function updateMoon(now) {
+  const key = Math.floor(now.getTime() / 600000);   // เฟสดวงจันทร์เปลี่ยนช้ามาก จำผลทุก 10 นาที ลด DOM/trig ในรอบ 5 วิ
+  if (moonMemo && moonMemo.key === key && moonMemo.el && moonMemo.el.isConnected) return;
   const path = document.getElementById('moon-lit-d');
   if (!path) return;
+  moonMemo = { key, el: path };
   const m = moonPhase(now), R = 21, cx = 40, top = 40 - R, bot = 40 + R;
   const rx = Math.max(0.01, Math.abs(1 - 2 * m.lit) * R).toFixed(2);
   const side = m.waxing ? 1 : 0, gibbous = m.lit > 0.5;
@@ -412,13 +419,18 @@ function updateMoon(now) {
 // ระบบสุริยะหน้ารายการ: มองจากด้านบน หมุนกรอบให้โลกอยู่กลางมุมที่เห็น (135°) ดาวดวงอื่นอยู่ตามมุมจริงเทียบกับโลก
 // (ดาวที่อยู่อีกฝั่งของดวงอาทิตย์จะเลยขอบจอไป เห็นครบทุกดวงในการ์ด "ท้องฟ้าคืนนี้")
 const ORBIT_R = { mercury: 40, venus: 62, earth: 88, mars: 118, jupiter: 162, saturn: 210 };
+let planetsMemo = null;
 function updatePlanets(hel) {
+  if (planetsMemo && planetsMemo.hel === hel && planetsMemo.el && planetsMemo.el.isConnected) return;
+  let firstEl = null;
   for (const k of Object.keys(ORBIT_R)) {
     const g = document.getElementById('pl-' + k);
     if (!g) continue;
+    if (!firstEl) firstEl = g;
     const th = (135 - (hel[k].lon - hel.earth.lon)) * RAD;
     setAttr(g, 'transform', `translate(${(240 + ORBIT_R[k] * Math.cos(th)).toFixed(1)} ${(ORBIT_R[k] * Math.sin(th)).toFixed(1)})`);
   }
+  if (firstEl) planetsMemo = { hel, el: firstEl };
 }
 // แสงขอบฟ้าตอนพระอาทิตย์ตก/ขึ้น: เข้มสุดตอนพระอาทิตย์ตกพอดี จางหายใน ~70 นาที
 function updateDusk(now, sun) {

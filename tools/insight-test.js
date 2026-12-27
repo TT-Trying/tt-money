@@ -141,4 +141,83 @@ ok('ความเร็ว: ประวัติ 12 เดือน < 50ms', 
   assert.ok(ms < 50);
 });
 
+ok('insCleanName ไม่ตัดชื่อร้านที่ขึ้นต้นเหมือนชื่อเดือน แต่ยังตัดชื่อเดือนจริง', () => {
+  assert.strictEqual(I.insCleanName('Market'), 'Market');
+  assert.strictEqual(I.insCleanName('Decathlon'), 'Decathlon');
+  assert.strictEqual(I.insCleanName('Maybelline'), 'Maybelline');
+  assert.strictEqual(I.insCleanName('Junior'), 'Junior');
+  assert.strictEqual(I.insCleanName('Novel'), 'Novel');
+  assert.strictEqual(I.insCleanName('Decathlon Jan 2026'), 'Decathlon');
+  assert.strictEqual(I.insCleanName('Market March'), 'Market');
+  assert.strictEqual(I.insCleanName('Novel ธ.ค.'), 'Novel');
+});
+
+ok('insRows ปฏิเสธ Infinity และวันที่ไม่มีจริงในปฏิทิน', () => {
+  const bad = [
+    { id: '1', dateTime: '2026-12-01 12:00', type: 'Expense', amount: Infinity, category: 'อาหาร', wallet: 'เงินสด', note: '' },
+    { id: '2', dateTime: '2026-12-01 12:00', type: 'Expense', amount: -Infinity, category: 'อาหาร', wallet: 'เงินสด', note: '' },
+    { id: '3', dateTime: '2026-12-01 12:00', type: 'Expense', amount: NaN, category: 'อาหาร', wallet: 'เงินสด', note: '' },
+    { id: '4', dateTime: '2026-13-45 12:00', type: 'Expense', amount: 100, category: 'อาหาร', wallet: 'เงินสด', note: '' },
+    { id: '5', dateTime: '2026-02-31 12:00', type: 'Expense', amount: 100, category: 'อาหาร', wallet: 'เงินสด', note: '' },
+    { id: '6', dateTime: '2026-04-31 12:00', type: 'Expense', amount: 100, category: 'อาหาร', wallet: 'เงินสด', note: '' },
+    { id: '7', dateTime: '2026-12-02 12:00', type: 'Expense', amount: 100, category: 'อาหาร', wallet: 'เงินสด', note: 'ถูกต้อง' }
+  ];
+  const r = I.insRows(bad, []);
+  assert.strictEqual(r.length, 1);
+  assert.strictEqual(r[0].id, '7');
+});
+
+ok('จดห่าง ๆ (sparse logger): insCap ไม่ยุบเป็น 0 และคาดการณ์ไม่เป็น 0', () => {
+  const tN = I.insDayNum(today);
+  const sparse = [];
+  for (let i = 0; i < 4; i++) {
+    sparse.push({ id: 'sp' + i, dateTime: ymd(tN - 28 + i * 9) + ' 12:00', type: 'Expense', amount: 500, category: 'ของใช้', wallet: 'เงินสด', note: 'ซื้อของ' });
+  }
+  const sRows = I.insRows(sparse, []);
+  const x = I.insDaily(sRows, new Set(), tN - 28, tN);
+  assert.ok(I.insCap(x, 28) > 0);
+  const f = I.insForecast(sRows, today, 5000);
+  assert.ok(!f.learning && f.disc > 0, JSON.stringify({ learning: f.learning, disc: f.disc }));
+});
+
+ok('หยุดจดเกิน 21 วันล่าสุด = เข้าโหมดกำลังเรียนรู้', () => {
+  const stale = person(2, '2026-11-10', 11);
+  const f = I.insForecast(I.insRows(stale, ['เงินเก็บ']), today, 10000);   // ห่าง 29 วัน
+  assert.strictEqual(f.learning, true);
+  assert.strictEqual(f.days, 0);
+});
+
+ok('รายการประจำที่ความมั่นใจ 0.5–0.6 (ยังไม่เชื่อเต็มที่) ยังนับในใช้จ่ายทั่วไปและไม่หักใน billPaidToday', () => {
+  const tN = I.insDayNum(today);
+  const baseItems = [];
+  for (let d = tN - 40; d <= tN; d++) {
+    baseItems.push({ id: 'd' + d, dateTime: ymd(d) + ' 12:00', type: 'Expense', amount: 100, category: 'อาหาร', wallet: 'เงินสด', note: 'ข้าว' });
+  }
+  // จ่าย 2 เดือนที่แล้ว (ต.ค. วันที่ 8, พ.ย. วันที่ 10 → conf ≈ 0.57 อยู่ระหว่าง 0.5–0.6) และจ่ายวันนี้ด้วย
+  const shaky = [
+    { id: 'u1', dateTime: '2026-10-08 12:00', type: 'Expense', amount: 600, category: 'ช้อปปิ้ง', wallet: 'KBank', note: 'ซื้อของใช้' },
+    { id: 'u2', dateTime: '2026-11-10 12:00', type: 'Expense', amount: 600, category: 'ช้อปปิ้ง', wallet: 'KBank', note: 'ซื้อของใช้' },
+    { id: 'u3', dateTime: today + ' 12:00', type: 'Expense', amount: 600, category: 'ช้อปปิ้ง', wallet: 'KBank', note: 'ซื้อของใช้' }
+  ];
+  const rowsWith = I.insRows(baseItems.concat(shaky), []);
+  const rShaky = I.insRecurring(rowsWith, today).find((r) => r.cat === 'ช้อปปิ้ง');
+  assert.ok(rShaky && rShaky.conf >= 0.5 && rShaky.conf < I.INS_TRUST, 'expected 0.5 <= conf < 0.6, got ' + (rShaky && rShaky.conf));
+  const f1 = I.insForecast(rowsWith, today, 10000);
+  const fNotBill = I.insForecast(rowsWith, today, 10000, [rShaky.key]);
+  assert.strictEqual(f1.billPaidToday, 0);
+  assert.strictEqual(f1.billsSum, 0);
+  assert.strictEqual(f1.disc, fNotBill.disc);   // ยังนับอยู่ใน insDaily เหมือนใช้จ่ายทั่วไป ไม่หายไปทั้งสองทาง
+});
+
+ok('บิลวันที่ 1 ที่จ่ายก่อนกำหนดวันที่ 30 ยังทายวันครบกำหนดเป็นวันที่ 1 (ไม่เพี้ยนเป็น 31)', () => {
+  const rent = [
+    { id: 'r1', dateTime: '2026-08-01 09:00', type: 'Expense', amount: 4500, category: 'ค่าห้อง', wallet: 'KBank', note: 'ค่าเช่า' },
+    { id: 'r2', dateTime: '2026-09-01 09:00', type: 'Expense', amount: 4500, category: 'ค่าห้อง', wallet: 'KBank', note: 'ค่าเช่า' },
+    { id: 'r3', dateTime: '2026-10-01 09:00', type: 'Expense', amount: 4500, category: 'ค่าห้อง', wallet: 'KBank', note: 'ค่าเช่า' },
+    { id: 'r4', dateTime: '2026-11-30 09:00', type: 'Expense', amount: 4500, category: 'ค่าห้อง', wallet: 'KBank', note: 'ค่าเช่า' }
+  ];
+  const recRent = I.insRecurring(I.insRows(rent, []), today).find((r) => r.cat === 'ค่าห้อง');
+  assert.ok(recRent && recRent.dom === 1 && recRent.dueYmd === '2026-12-01', JSON.stringify(recRent));
+});
+
 console.log(`\nผ่าน ${pass} ข้อ`);

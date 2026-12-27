@@ -1,10 +1,15 @@
 // วัดงบเลเยอร์ของการ์ดจอ: นับเลเยอร์ + พื้นที่รวม (เท่าของจอ) ในแต่ละหน้า ที่ DPR 3 แบบมือถือ
 // ใช้:  python3 tools/build-demo.py && node tools/layer-check.js "$PWD/demo.html"
 // 2.0.1 (ก่อนมีท้องฟ้า) ~3 เท่า, 2.3.1 ~6 เท่า (หน้าภาพรวมยาวกว่าเลยมากกว่า) เคยขึ้นถึง 10-15 เท่าแล้วมือถือจริงเลื่อนกระตุก
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
 const file = process.argv[2] || path.resolve(__dirname, '..', 'demo.html');
+if (!fs.existsSync(file)) {
+  console.error(`ไม่พบไฟล์ ${file}\nกรุณารัน python3 tools/build-demo.py เพื่อสร้าง demo.html ก่อน`);
+  process.exit(1);
+}
+const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch();
   try {

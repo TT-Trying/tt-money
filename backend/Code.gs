@@ -39,6 +39,11 @@ function setup() {
   [1, 4, 5, 8, 9, 10, 11, 12, 13].forEach(function (c) {
     tx.getRange(2, c, tx.getMaxRows() - 1, 1).setNumberFormat('@');
   });
+  const wl = ss_().getSheetByName(SHEETS.WL);
+  if (wl) {
+    wl.getRange(WL_FIRST, 1, WL_COUNT, 2).setNumberFormat('@');
+    wl.getRange(WL_FIRST, 7, WL_COUNT, 1).setNumberFormat('@');
+  }
   const cat = ss_().getSheetByName(SHEETS.CAT);
   if (cat && cat.getMaxRows() > 1) cat.getRange(2, 1, cat.getMaxRows() - 1, 2).setNumberFormat('@');
   const ps = ss_().getSheetByName(SHEETS.PS);
@@ -46,7 +51,17 @@ function setup() {
     ps.getRange(2, 1, ps.getMaxRows() - 1, 4).setNumberFormat('@');
     ps.getRange(2, 6, ps.getMaxRows() - 1, 1).setNumberFormat('@');
   }
-  Logger.log('ตั้งค่าเสร็จ. เขตเวลาของสคริปต์ = ' + Session.getScriptTimeZone() + ' (ควรเป็น Asia/Bangkok)');
+  const scriptTz = Session.getScriptTimeZone();
+  const sheetTz = ss_().getSpreadsheetTimeZone();
+  if (sheetTz !== scriptTz) {
+    try {
+      ss_().setSpreadsheetTimeZone(scriptTz);
+      Logger.log('ปรับเขตเวลาของ Sheet จาก ' + sheetTz + ' เป็น ' + scriptTz + ' ให้ตรงกับสคริปต์แล้ว');
+    } catch (err) {
+      Logger.log('คำเตือน: เขตเวลาของ Sheet (' + sheetTz + ') ไม่ตรงกับสคริปต์ (' + scriptTz + ') และปรับอัตโนมัติไม่สำเร็จ: ' + err);
+    }
+  }
+  Logger.log('ตั้งค่าเสร็จ. เขตเวลาของสคริปต์ = ' + scriptTz + ', เขตเวลาของ Sheet = ' + ss_().getSpreadsheetTimeZone() + ' (ควรเป็น Asia/Bangkok)');
   Logger.log(created ? 'TOKEN ของคุณ (คัดลอกเก็บไว้): ' + props.getProperty('TOKEN')
                      : 'มี TOKEN อยู่แล้ว (ไม่สร้างใหม่). ถ้าลืม ให้รัน showToken() หรือ resetToken()');
 }
@@ -63,7 +78,10 @@ function resetToken() {
 /** ทดสอบว่าอ่านชีตได้ถูกต้อง */
 function selfTest() {
   const w = readWallets_();
-  Logger.log('timezone: ' + Session.getScriptTimeZone());
+  const scriptTz = Session.getScriptTimeZone();
+  const sheetTz = ss_().getSpreadsheetTimeZone();
+  Logger.log('timezone (script): ' + scriptTz + ' | (sheet): ' + sheetTz);
+  if (sheetTz !== scriptTz) Logger.log('คำเตือน: เขตเวลาของ Sheet ไม่ตรงกับสคริปต์ ควรรัน setup() หรือปรับให้ตรงกัน');
   Logger.log('กระเป๋า: ' + w.map(function (x) { return x.name; }).join(', '));
   Logger.log('จำนวนรายการ: ' + readTx_().length);
 }
@@ -90,6 +108,8 @@ function ensureStructure_() {
     sh.getRange('B2').setNumberFormat('yyyy-mm-dd');
     sh.getRange(4, 1, 1, 7).setValues([['Wallet', 'Type', 'Opening balance', 'Calculated balance', 'Counted (ยอดจริง)', 'Difference', 'หมายเหตุ']])
       .setFontWeight('bold');
+    sh.getRange(WL_FIRST, 1, WL_COUNT, 2).setNumberFormat('@');
+    sh.getRange(WL_FIRST, 7, WL_COUNT, 1).setNumberFormat('@');
     const sum = function (type, col, r) {
       return 'SUMIFS(Transactions!$F:$F,Transactions!$C:$C,"' + type + '",Transactions!$' + col + ':$' + col + ',$A' + r +
         ',Transactions!$M:$M,"<>Y",Transactions!$B:$B,">="&N($B$2))';
@@ -209,6 +229,15 @@ function newToken_() {
   return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40);
 }
 
+/** เทียบสตริงแบบใช้เวลาคงที่ (ลด timing side-channel สำหรับ token) */
+function constEq_(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const len = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < len; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
 // ------------------------------------------------------------------ web entry
 function doGet() {
   return out_({ ok: true, name: 'TT Money API', note: 'ใช้ POST พร้อม token' });
@@ -223,27 +252,38 @@ function doPost(e) {
   }
   if (!req || typeof req !== 'object' || Array.isArray(req)) return out_({ ok: false, error: 'bad json' });
   const token = PropertiesService.getScriptProperties().getProperty('TOKEN');
-  if (!token || typeof req.token !== 'string' || req.token !== token) return out_({ ok: false, error: 'unauthorized' });
+  if (!token || !token.trim() || typeof req.token !== 'string' || !constEq_(req.token, token)) {
+    return out_({ ok: false, error: 'unauthorized' });
+  }
   // เช็คว่าเป็นคำสั่งที่เราประกาศไว้จริง (กันชื่ออย่าง "constructor" ที่ object ทุกตัวมี)
   if (typeof req.action !== 'string' || !Object.prototype.hasOwnProperty.call(ACTIONS, req.action)) {
     return out_({ ok: false, error: 'unknown action' });
   }
+  if (Array.isArray(req.args)) return out_({ ok: false, error: 'args ต้องเป็น object' });
   const fn = ACTIONS[req.action];
   const isWrite = WRITE_ACTIONS.indexOf(req.action) >= 0;
   const args = req.args && typeof req.args === 'object' ? req.args : {};
-  let lock = null, locked = false;
+  let lock = null, locked = false, ranWrite = false;
   try {
     if (isWrite) {
       lock = LockService.getScriptLock();
-      lock.waitLock(15000);
+      if (!lock.tryLock(15000)) {
+        return out_({ ok: false, error: 'เซิร์ฟเวอร์กำลังยุ่ง ลองใหม่อีกครั้ง', retryable: true });
+      }
       locked = true;
+      ranWrite = true;
     }
     const data = fn(args);
-    if (isWrite) { SpreadsheetApp.flush(); bumpRev_(); }
+    if (isWrite) { SpreadsheetApp.flush(); bumpRev_(); ranWrite = false; }
     return out_({ ok: true, data: data });
   } catch (err) {
-    return out_({ ok: false, error: String(err && err.message ? err.message : err) });
+    const msg = String(err && err.message ? err.message : err);
+    const retryable = /Could not obtain lock|timed out|Service invoked too many|Internal error/i.test(msg);
+    return out_(retryable ? { ok: false, error: msg, retryable: true } : { ok: false, error: msg });
   } finally {
+    if (ranWrite) {
+      try { SpreadsheetApp.flush(); bumpRev_(); } catch (_) {}
+    }
     memo_ = {};
     if (locked) lock.releaseLock();
   }
@@ -261,7 +301,10 @@ const ACTIONS = {
     return b;
   },
   listTransactions: function (a) { return cached_('list:' + JSON.stringify(a), function () { return listTransactions_(a); }); },
-  summary: summary_,
+  summary: function (a) {
+    const m = a && a.month ? str_(a.month) : month_(new Date());
+    return cached_('sum:' + m, function () { return summary_(a); });
+  },
   addTransactions: addTransactions_,
   updateTransaction: updateTransaction_,
   deleteTransaction: function (a) { return setDeleted_(a.id, 'Y'); },
@@ -297,10 +340,17 @@ function fmt_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-MM-dd HH:mm'); }
 function month_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-MM'); }
 function round2_(n) { return Math.round(n * 100) / 100; }
 function str_(v) { return v === null || v === undefined ? '' : String(v).trim(); }
+function unguard_(v) { return str_(v).replace(/^'(?=[=+\-@])/, ''); }
 function safeText_(v, max) {
   const s = str_(v);
   if (max && s.length > max) throw new Error('ข้อความยาวเกิน ' + max + ' ตัวอักษร');
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;   // กัน note ที่ขึ้นต้นด้วย = ถูกตีเป็นสูตร
+}
+function idTag_(clientId) {
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(clientId), Utilities.Charset.UTF_8);
+  let hex = '';
+  for (let i = 0; i < 4; i++) hex += ('0' + (digest[i] & 0xff).toString(16)).slice(-2);
+  return 'c' + hex;
 }
 
 function parseDateTime_(v) {
@@ -338,15 +388,21 @@ function readTx_() {
   const sh = sh_(SHEETS.TX);
   const last = sh.getLastRow();
   if (last < 2) return (memo_.tx = []);
-  memo_.tx = sh.getRange(2, 1, last - 1, TX_NCOLS).getValues().map(function (r, i) {
-    return {
-      row: i + 2, id: str_(r[0]), dt: r[1] instanceof Date ? r[1] : null, type: str_(r[2]),
-      category: str_(r[3]), subCategory: str_(r[4]), amount: Number(r[5]) || 0,
+  const vals = sh.getRange(2, 1, last - 1, TX_NCOLS).getValues();
+  const out = [];
+  for (let i = 0; i < vals.length; i++) {
+    const r = vals[i];
+    const id = str_(r[0]), type = str_(r[2]);
+    if (!id && !type) continue;
+    out.push({
+      row: i + 2, id: id, dt: r[1] instanceof Date ? r[1] : null, type: type,
+      category: unguard_(r[3]), subCategory: unguard_(r[4]), amount: Number(r[5]) || 0,
       myShare: r[6] === '' ? Number(r[5]) || 0 : Number(r[6]) || 0,
-      wallet: str_(r[7]), toWallet: str_(r[8]), note: str_(r[9]), rentForMonth: str_(r[10]),
+      wallet: str_(r[7]), toWallet: str_(r[8]), note: unguard_(r[9]), rentForMonth: str_(r[10]),
       source: str_(r[11]), deleted: str_(r[12]) === 'Y'
-    };
-  });
+    });
+  }
+  memo_.tx = out;
   return memo_.tx;
 }
 
@@ -365,6 +421,7 @@ function toRow_(n, id, source, deleted) {
 
 /** ตรวจและจัดรูปรายการ (throw ถ้าไม่ถูกต้อง) */
 function normalize_(t, walletNames, allowNoWallet) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) throw new Error('ข้อมูลรายการไม่ถูกต้อง');
   const type = str_(t.type);
   if (TYPES.indexOf(type) < 0) throw new Error('type ต้องเป็น Income, Expense หรือ Transfer');
   const amount = round2_(Number(t.amount));
@@ -403,18 +460,18 @@ function bootstrap_() {
   const cl = catSh.getLastRow();
   const categories = cl < 2 ? [] : catSh.getRange(2, 1, cl - 1, 2).getValues()
     .filter(function (r) { return r[0] && r[1]; })
-    .map(function (r) { return { type: str_(r[0]), category: str_(r[1]) }; });
+    .map(function (r) { return { type: str_(r[0]), category: unguard_(r[1]) }; });
   const subSet = {};
   live.forEach(function (t) {
     if (t.subCategory) subSet[t.type + '|' + t.category + '|' + t.subCategory] = { type: t.type, category: t.category, subCategory: t.subCategory };
   });
-  const psSh = sh_(SHEETS.PS);
-  const pl = psSh.getLastRow();
-  const presets = pl < 2 ? [] : psSh.getRange(2, 1, pl - 1, 6).getValues()
+  const psSh = ss_().getSheetByName(SHEETS.PS);
+  const pl = psSh ? psSh.getLastRow() : 0;
+  const presets = !psSh || pl < 2 ? [] : psSh.getRange(2, 1, pl - 1, 6).getValues()
     .filter(function (r) { return r[0] && r[1]; })
     .map(function (r) {
-      return { label: str_(r[0]), type: str_(r[1]), category: str_(r[2]), subCategory: str_(r[3]),
-        amount: r[4] === '' ? null : Number(r[4]), wallet: str_(r[5]) };
+      return { label: unguard_(r[0]), type: str_(r[1]), category: unguard_(r[2]), subCategory: unguard_(r[3]),
+        amount: r[4] === '' ? null : Number(r[4]), wallet: unguard_(r[5]) };
     });
   const startRaw = sh_(SHEETS.WL).getRange('B2').getValue();
   return {
@@ -486,32 +543,54 @@ function summary_(a) {
 function addTransactions_(a) {
   const items = a.items;
   if (!Array.isArray(items) || !items.length || items.length > 20) throw new Error('items ต้องมี 1-20 รายการ');
-  // กันรายการซ้ำ: ถ้าแอพส่งชุดเดิมซ้ำ (เน็ตหลุดตอนรอคำตอบ) จะไม่บันทึกซ้ำภายใน 6 ชั่วโมง
+  // กันรายการซ้ำ: เช็ค CacheService ก่อน (6 ชั่วโมง) ถ้าพลาดค่อยสแกน ID ท้ายแท็บ Transactions เป็น fallback ถาวร
   const cache = CacheService.getScriptCache();
-  const cid = a.clientId ? 'cid_' + String(a.clientId).slice(0, 80) : null;
-  if (cid && cache.get(cid)) return { added: [], duplicate: true };
+  const rawCid = str_(a.clientId);
+  const cid = rawCid ? 'cid_' + rawCid.slice(0, 80) : null;
+  const tag = rawCid ? idTag_(rawCid) : null;
+  if (cid) {
+    let hit = null;
+    try { hit = cache.get(cid); } catch (_) { hit = null; }
+    if (hit) return { added: [], duplicate: true };
+  }
+  const sh = sh_(SHEETS.TX);
+  if (tag) {
+    const last = sh.getLastRow();
+    if (last >= 2) {
+      const tailStart = Math.max(2, last - 249);
+      const tailIds = sh.getRange(tailStart, 1, last - tailStart + 1, 1).getValues();
+      const marker = '-' + tag + '-';
+      for (let i = tailIds.length - 1; i >= 0; i--) {
+        if (str_(tailIds[i][0]).indexOf(marker) >= 0) {
+          try { cache.put(cid, '1', 21600); } catch (_) {}
+          return { added: [], duplicate: true };
+        }
+      }
+    }
+  }
   const names = walletNames_();
   const normalized = items.map(function (t) { return normalize_(t, names); });   // ตรวจครบก่อนค่อยเขียน
   normalized.forEach(function (n) { ensureCategory_(n.type, n.category); });
-  const sh = sh_(SHEETS.TX);
   const stamp = Utilities.formatDate(new Date(), tz_(), 'yyyyMMddHHmmss');
-  const base = Utilities.getUuid().slice(0, 6);
+  const base = tag ? (tag + '-') : Utilities.getUuid().slice(0, 6);
   const rows = normalized.map(function (n, i) { return toRow_(n, 'A' + stamp + '-' + base + i, 'app', 'N'); });
   const start = sh.getLastRow() + 1;
   sh.getRange(start, 1, rows.length, TX_NCOLS).setValues(rows);
-  if (cid) cache.put(cid, '1', 21600);
+  if (cid) {
+    try { cache.put(cid, '1', 21600); } catch (_) {}
+  }
   return { added: rows.map(function (r) { return r[0]; }) };
 }
 
 /** ถ้าใช้หมวดใหม่ที่ยังไม่มีในแท็บ Categories ให้เพิ่มต่อท้ายอัตโนมัติ */
 function ensureCategory_(type, category) {
-  const clean = str_(category).replace(/^'/, '');
+  const clean = unguard_(category);
   const sh = sh_(SHEETS.CAT);
   if (!memo_.cats) {
     const last = sh.getLastRow();
     const vals = last < 2 ? [] : sh.getRange(2, 1, last - 1, 2).getValues();
     memo_.cats = { last: last, set: {} };
-    for (let i = 0; i < vals.length; i++) memo_.cats.set[str_(vals[i][0]) + '|' + str_(vals[i][1])] = true;
+    for (let i = 0; i < vals.length; i++) memo_.cats.set[str_(vals[i][0]) + '|' + unguard_(vals[i][1])] = true;
   }
   const key = type + '|' + clean;
   if (memo_.cats.set[key]) return;
@@ -530,15 +609,18 @@ function findRow_(id) {
 }
 
 function updateTransaction_(a) {
+  if (!a.fields || typeof a.fields !== 'object' || Array.isArray(a.fields)) {
+    throw new Error('fields ต้องเป็น object');
+  }
   const row = findRow_(a.id);
   const sh = sh_(SHEETS.TX);
   const cur = sh.getRange(row, 1, 1, TX_NCOLS).getValues()[0];
   const old = {
     dateTime: cur[1] instanceof Date ? Utilities.formatDate(cur[1], tz_(), "yyyy-MM-dd'T'HH:mm") : '',
-    type: cur[2], category: cur[3], subCategory: cur[4], amount: cur[5], myShare: cur[6],
-    wallet: cur[7], toWallet: cur[8], note: cur[9], rentForMonth: cur[10]
+    type: cur[2], category: unguard_(cur[3]), subCategory: unguard_(cur[4]), amount: cur[5], myShare: cur[6],
+    wallet: cur[7], toWallet: cur[8], note: unguard_(cur[9]), rentForMonth: cur[10]
   };
-  const f = a.fields || {};
+  const f = a.fields;
   const merged = {};
   const has = Object.prototype.hasOwnProperty;
   Object.keys(old).forEach(function (k) { merged[k] = has.call(f, k) ? f[k] : old[k]; });
@@ -561,7 +643,8 @@ function cleanName_(v) {
   const s = str_(v);
   if (!s) throw new Error('ต้องระบุชื่อกระเป๋า');
   if (s.length > 30) throw new Error('ชื่อกระเป๋ายาวเกิน 30 ตัวอักษร');
-  if (/^[=+\-@]/.test(s)) throw new Error('ชื่อกระเป๋าห้ามขึ้นต้นด้วย = + - @');
+  if (/^[=+\-@']/.test(s)) throw new Error("ชื่อกระเป๋าห้ามขึ้นต้นด้วย = + - @ '");
+  if (/[*?~]/.test(s)) throw new Error('ชื่อกระเป๋าห้ามมีอักขระ * ? ~');
   return s;
 }
 
@@ -579,7 +662,10 @@ function addWallet_(a) {
   }
   if (free < 0) throw new Error('ช่องกระเป๋าเต็ม (สูงสุด ' + WL_COUNT + ')');
   const r = WL_FIRST + free;
+  sh.getRange(r, 1, 1, 2).setNumberFormat('@');
   sh.getRange(r, 1, 1, 3).setValues([[name, type, round2_(op)]]);
+  sh.getRange(r, 5).clearContent();
+  sh.getRange(r, 7).clearContent();
   return { added: name };
 }
 
@@ -590,8 +676,9 @@ function walletRow_(name) {
 }
 
 function setWalletOpening_(a) {
+  if (a.opening === '' || a.opening === null || a.opening === undefined) throw new Error('ยอดตั้งต้นต้องเป็นตัวเลข');
   const v = Number(a.opening);
-  if (!isFinite(v)) throw new Error('ยอดตั้งต้นต้องเป็นตัวเลข');
+  if (!isFinite(v) || Math.abs(v) >= 1e10) throw new Error('ยอดตั้งต้นไม่ถูกต้อง');
   sh_(SHEETS.WL).getRange(walletRow_(a.name), 3).setValue(round2_(v));
   return { name: a.name, opening: round2_(v) };
 }
@@ -600,7 +687,7 @@ function setCounted_(a) {
   const cell = sh_(SHEETS.WL).getRange(walletRow_(a.name), 5);
   if (a.counted === null || a.counted === '' || a.counted === undefined) { cell.clearContent(); return { name: a.name, counted: null }; }
   const v = Number(a.counted);
-  if (!isFinite(v)) throw new Error('ยอดจริงต้องเป็นตัวเลข');
+  if (!isFinite(v) || Math.abs(v) >= 1e10) throw new Error('ยอดจริงไม่ถูกต้อง');
   cell.setValue(round2_(v));
   return { name: a.name, counted: round2_(v) };
 }
@@ -622,8 +709,8 @@ function renameWallet_(a) {
     });
     if (changed > 0) rng.setValues(vals);
   }
-  const ps = sh_(SHEETS.PS);
-  const psLast = ps.getLastRow();
+  const ps = ss_().getSheetByName(SHEETS.PS);
+  const psLast = ps ? ps.getLastRow() : 0;
   if (psLast >= 2) {
     const pRng = ps.getRange(2, 6, psLast - 1, 1);
     const pVals = pRng.getValues();
@@ -631,12 +718,14 @@ function renameWallet_(a) {
     pVals.forEach(function (r) { if (str_(r[0]) === from) { r[0] = to; pChanged++; } });
     if (pChanged > 0) pRng.setValues(pVals);
   }
-  sh_(SHEETS.WL).getRange(row, 1).setValue(to);
+  sh_(SHEETS.WL).getRange(row, 1).setNumberFormat('@').setValue(to);
   return { from: from, to: to, transactionsUpdated: changed };
 }
 
 function setStartDate_(a) {
-  const d = parseDateTime_(a.date);
+  const raw = str_(a.date);
+  if (!raw) throw new Error('ต้องระบุวันเริ่มใช้แอพ');
+  const d = parseDateTime_(raw);
   sh_(SHEETS.WL).getRange('B2').setValue(new Date(d.getFullYear(), d.getMonth(), d.getDate()));
   return { startDate: Utilities.formatDate(d, tz_(), 'yyyy-MM-dd') };
 }
@@ -665,12 +754,15 @@ function savePresets_(a) {
   });
   const sh = sh_(SHEETS.PS);
   const last = sh.getLastRow();
-  if (last >= 2) sh.getRange(2, 1, last - 1, 6).clearContent();
-  if (rows.length) sh.getRange(2, 1, rows.length, 6).setValues(rows);
-  const un = function (v) { return str_(v).replace(/^'/, ''); };
+  if (rows.length) {
+    sh.getRange(2, 1, rows.length, 6).setValues(rows);
+    if (last - 1 > rows.length) sh.getRange(2 + rows.length, 1, last - 1 - rows.length, 6).clearContent();
+  } else if (last >= 2) {
+    sh.getRange(2, 1, last - 1, 6).clearContent();
+  }
   return {
     presets: rows.map(function (r) {
-      return { label: un(r[0]), type: r[1], category: un(r[2]), subCategory: un(r[3]), amount: r[4] === '' ? null : r[4], wallet: un(r[5]) };
+      return { label: unguard_(r[0]), type: r[1], category: unguard_(r[2]), subCategory: unguard_(r[3]), amount: r[4] === '' ? null : r[4], wallet: unguard_(r[5]) };
     })
   };
 }

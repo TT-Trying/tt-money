@@ -5,6 +5,8 @@ try { Object.keys(localStorage).filter((k) => k.startsWith('ttm_')).forEach((k) 
 window.DEMO = { offline: false, latency: 1000 };
 (function () {
   const p = (n) => String(n).padStart(2, '0');
+  const fmt = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const round2 = (n) => Math.round(n * 100) / 100;
   const ago = (days, hm) => {
     const d = new Date(); d.setDate(d.getDate() - days);
     if (days === 0) {   // รายการของวันนี้ห้ามเป็นเวลาในอนาคต (ไม่งั้นจะเรียงอยู่บนรายการที่เพิ่งจด)
@@ -16,7 +18,9 @@ window.DEMO = { offline: false, latency: 1000 };
   const now = new Date();
   const month = `${now.getFullYear()}-${p(now.getMonth() + 1)}`;
   const db = {
-    startDate: `${month}-01`, n: 100,
+    startDate: `${month}-01`, n: 100, cids: new Set(),
+    categories: ['อาหาร', 'กาแฟ', 'เดินทาง', 'Subscriptions', 'ของใช้', 'เกม', 'ชานม', 'ค่าห้องรายเดือน', 'หูฟัง', 'ค่าเทอม', 'ค่าโทรศัพท์', 'ชาบู', 'ยา', 'ของขวัญ', 'แมว', 'ปาร์ตี้', 'อื่น ๆ'].map((c) => ({ type: 'Expense', category: c }))
+      .concat([{ type: 'Income', category: 'เงินเดือน' }, { type: 'Income', category: 'รายได้เสริม' }, { type: 'Transfer', category: 'โอนย้าย' }]),
     presets: [
       { type: 'Expense', label: 'กาแฟ', category: 'กาแฟ', subCategory: '', amount: 55, wallet: '' },
       { type: 'Expense', label: 'ข้าวเที่ยง', category: 'อาหาร', subCategory: '', amount: 60, wallet: '' },
@@ -24,10 +28,10 @@ window.DEMO = { offline: false, latency: 1000 };
       { type: 'Expense', label: 'วิน', category: 'เดินทาง', subCategory: '', amount: 20, wallet: '' }
     ],
     wallets: [
-      { name: 'เงินสด', type: 'Cash', opening: 1500, counted: null },
-      { name: 'KBank', type: 'Bank', opening: 18200, counted: null },
-      { name: 'TrueMoney', type: 'E-wallet', opening: 350, counted: null },
-      { name: 'เงินเก็บ', type: 'Savings', opening: 42000, counted: null }
+      { name: 'เงินสด', type: 'Cash', opening: 1500, counted: null, note: '' },
+      { name: 'KBank', type: 'Bank', opening: 18200, counted: null, note: '' },
+      { name: 'TrueMoney', type: 'E-wallet', opening: 350, counted: null, note: '' },
+      { name: 'เงินเก็บ', type: 'Savings', opening: 42000, counted: null, note: '' }
     ],
     tx: [
       ['Expense', 65, 'อาหาร', 'เงินสด', 'ข้าวมันไก่', 0, '12:15'],
@@ -46,14 +50,14 @@ window.DEMO = { offline: false, latency: 1000 };
       ['Expense', 60, 'กาแฟ', 'เงินสด', 'ลาเต้', now.getDate() + 40, '09:10'],
       ['Expense', 210, 'เดินทาง', 'KBank', 'Grab ไปสนามบิน', now.getDate() + 75, '05:40'],
       ['Income', 8000, 'เงินเดือน', 'KBank', 'เงินจากที่บ้าน', now.getDate() + 28, '09:00'],
-    ]).map((r, i) => ({ id: 'd' + i, type: r[0], amount: r[1], myShare: r[1], category: r[2], subCategory: '', wallet: r[3], toWallet: '', note: r[4], dateTime: ago(r[5], r[6]), source: 'app' }))
+    ]).map((r, i) => ({ id: 'd' + i, type: r[0], amount: r[1], myShare: r[1], category: r[2], subCategory: '', wallet: r[3], toWallet: '', note: r[4], rentForMonth: '', dateTime: ago(r[5], r[6]), source: 'app', deleted: false }))
   };
   // demo.html#heavy : เติมรายการย้อนหลัง ~150 รายการ (ใกล้การใช้งานจริง) ไว้วัดความเร็ว
   if (/heavy/.test(location.hash)) {
     const cats = [['อาหาร', 'เงินสด', 'ข้าวมันไก่'], ['กาแฟ', 'เงินสด', 'ลาเต้'], ['เดินทาง', 'KBank', 'Grab'], ['ของใช้', 'KBank', 'Shopee'], ['ชานม', 'TrueMoney', 'ชาไทย']];
     for (let i = 0; i < 150; i++) {
       const c = cats[i % cats.length], d = Math.floor(i / 3);
-      db.tx.push({ id: 'h' + i, type: 'Expense', amount: 20 + (i * 37) % 300, myShare: 20 + (i * 37) % 300, category: c[0], subCategory: '', wallet: c[1], toWallet: '', note: c[2] + ' ' + (i + 1), dateTime: ago(d, p(8 + (i % 13)) + ':' + p((i * 7) % 60)), source: 'app' });
+      db.tx.push({ id: 'h' + i, type: 'Expense', amount: 20 + (i * 37) % 300, myShare: 20 + (i * 37) % 300, category: c[0], subCategory: '', wallet: c[1], toWallet: '', note: c[2] + ' ' + (i + 1), rentForMonth: '', dateTime: ago(d, p(8 + (i % 13)) + ':' + p((i * 7) % 60)), source: 'app', deleted: false });
     }
   }
   // ประวัติ 5 เดือนก่อนเดือนนี้ (ก่อนวันเริ่มใช้ จึงไม่กระทบยอดกระเป๋า) ไว้ให้ insight.js เรียน: บิลประจำ + เสาร์อาทิตย์ใช้เยอะ
@@ -66,7 +70,7 @@ window.DEMO = { offline: false, latency: 1000 };
     // เวลาเป็นนิสัย (กาแฟเช้า ข้าวเที่ยง ชาบูเย็น) ไว้ให้ผู้ช่วยตอนจด (guess.js) เดา
     const at = (h0, spread) => { const m = Math.max(0, Math.min(1439, h0 * 60 + Math.round((r() - 0.5) * 2 * spread))); return `${p(Math.floor(m / 60))}:${p(m % 60)}`; };
     const add = (d, type, amount, category, wallet, note, toWallet, hm) => db.tx.push({ id: 'p' + k++, type, amount: Math.round(amount), myShare: Math.round(amount), category, subCategory: '',
-      wallet, toWallet: toWallet || '', note, dateTime: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm || at(14, 300)}`, source: 'app' });
+      wallet, toWallet: toWallet || '', note, rentForMonth: '', dateTime: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm || at(14, 300)}`, source: 'app', deleted: false });
     for (const d = new Date(first); d < end; d.setDate(d.getDate() + 1)) {
       const wk = d.getDay() === 0 || d.getDay() === 6, dom = d.getDate();
       if (r() < 0.85) add(d, 'Expense', 40 + r() * 40, 'อาหาร', 'เงินสด', ['ข้าวมันไก่', 'ก๋วยเตี๋ยว', 'กะเพรา'][Math.floor(r() * 3)], '', at(12.2, 25));
@@ -81,8 +85,23 @@ window.DEMO = { offline: false, latency: 1000 };
     }
   }
   const sortDesc = (a) => [...a].sort((x, y) => y.dateTime.localeCompare(x.dateTime));
+  const ensureCat = (type, category) => {
+    if (!type || !category) return;
+    if (!db.categories.some((c) => c.type === type && c.category === category)) db.categories.push({ type, category });
+  };
+  function makeSummary(a) {
+    const m = (a && a.month) || month;
+    const exp = {}, inc = {};
+    let e = 0, iTotal = 0;
+    for (const t of db.tx) if (t.dateTime.startsWith(m)) {
+      if (t.type === 'Expense') { e += t.myShare; exp[t.category] = round2((exp[t.category] || 0) + t.myShare); }
+      if (t.type === 'Income') { iTotal += t.amount; inc[t.category] = round2((inc[t.category] || 0) + t.amount); }
+    }
+    const toList = (o) => Object.entries(o).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
+    return { month: m, expenseTotal: round2(e), incomeTotal: round2(iTotal), expenseByCategory: toList(exp), incomeByCategory: toList(inc) };
+  }
   function boot() {
-    const ws = db.wallets.map((w) => {
+    const ws = db.wallets.map((w, i) => {
       let b = w.opening;
       for (const t of db.tx) {
         if (t.dateTime.slice(0, 10) < db.startDate) continue;
@@ -90,46 +109,91 @@ window.DEMO = { offline: false, latency: 1000 };
         if (t.type === 'Income' && t.wallet === w.name) b += t.amount;
         if (t.type === 'Transfer') { if (t.wallet === w.name) b -= t.amount; if (t.toWallet === w.name) b += t.amount; }
       }
-      return { ...w, balance: Math.round(b * 100) / 100, difference: w.counted === null ? null : Math.round((w.counted - b) * 100) / 100 };
+      return { row: 5 + i, ...w, note: w.note || '', balance: round2(b), difference: w.counted === null ? null : round2(w.counted - b) };
     });
-    const by = {}; let e = 0, inc = 0;
-    for (const t of db.tx) if (t.dateTime.startsWith(month)) {
-      if (t.type === 'Expense') { e += t.myShare; by[t.category] = (by[t.category] || 0) + t.myShare; }
-      if (t.type === 'Income') inc += t.amount;
+    const subSet = {};
+    for (const t of db.tx) {
+      if (t.subCategory) subSet[`${t.type}|${t.category}|${t.subCategory}`] = { type: t.type, category: t.category, subCategory: t.subCategory };
     }
     return {
-      startDate: db.startDate, wallets: ws,
-      summary: { month, expenseTotal: e, incomeTotal: inc, expenseByCategory: Object.entries(by).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount) },
-      recent: sortDesc(db.tx).slice(0, 8),
-      categories: ['อาหาร', 'กาแฟ', 'เดินทาง', 'Subscriptions', 'ของใช้', 'เกม', 'ชานม', 'ค่าห้องรายเดือน', 'หูฟัง', 'ค่าเทอม', 'ค่าโทรศัพท์', 'ชาบู', 'ยา', 'ของขวัญ', 'แมว', 'ปาร์ตี้', 'อื่น ๆ'].map((c) => ({ type: 'Expense', category: c }))
-        .concat([{ type: 'Income', category: 'เงินเดือน' }, { type: 'Income', category: 'รายได้เสริม' }]),
-      subCategories: [],
-      presets: JSON.parse(JSON.stringify(db.presets))
+      timezone: 'Asia/Bangkok',
+      now: fmt(new Date()),
+      startDate: db.startDate,
+      wallets: ws,
+      categories: db.categories.map((c) => ({ ...c })),
+      subCategories: Object.values(subSet),
+      presets: JSON.parse(JSON.stringify(db.presets)),
+      recent: sortDesc(db.tx).slice(0, 30),
+      summary: makeSummary({})
     };
   }
-  function handle(action, a) {
+  function handle(action, a = {}) {
     switch (action) {
+      case 'ping': return { time: fmt(new Date()) };
       case 'bootstrap': return boot();
-      case 'listTransactions':
-        if (Array.isArray(a.months) && !window.DEMO.oldBackend) { const o = {}; a.months.forEach((m) => { const it = sortDesc(db.tx.filter((t) => t.dateTime.startsWith(m))); o[m] = { total: it.length, items: it }; }); return { months: o }; }
-        return { items: sortDesc(db.tx.filter((t) => t.dateTime.startsWith(a.month || ''))) };
-      case 'addTransactions': a.items.forEach((it) => db.tx.push({ ...it, id: 'd' + (db.n++), source: 'app', dateTime: it.dateTime.replace('T', ' ') })); return {};
-      case 'updateTransaction': { const t = db.tx.find((x) => x.id === a.id); if (t) Object.assign(t, a.fields, a.fields && a.fields.dateTime ? { dateTime: a.fields.dateTime.replace('T', ' ') } : {}); return { updated: a.id }; }
-      case 'deleteTransaction': { const i = db.tx.findIndex((x) => x.id === a.id); if (i >= 0) { db.deleted = db.deleted || {}; db.deleted[a.id] = db.tx[i]; db.tx.splice(i, 1); } return {}; }
-      case 'restoreTransaction': { if (db.deleted && db.deleted[a.id]) { db.tx.push(db.deleted[a.id]); delete db.deleted[a.id]; } return {}; }
-      case 'setStartDate': db.startDate = a.date; return {};
+      case 'summary': return makeSummary(a);
+      case 'listTransactions': {
+        if (Array.isArray(a.months) && !window.DEMO.oldBackend) {
+          const lim = Math.max(1, Math.min(Number(a.limit) || 500, 500));
+          const o = {};
+          a.months.slice(0, 24).forEach((m) => { const it = sortDesc(db.tx.filter((t) => t.dateTime.startsWith(m))); o[m] = { total: it.length, items: it.slice(0, lim) }; });
+          return { months: o };
+        }
+        let list = a.includeDeleted
+          ? db.tx.concat(Object.values(db.deleted || {}).map((t) => ({ ...t, deleted: true })))
+          : db.tx.slice();
+        if (a.month) list = list.filter((t) => t.dateTime.startsWith(a.month));
+        if (a.wallet) list = list.filter((t) => t.wallet === a.wallet || t.toWallet === a.wallet);
+        const limit = Math.max(1, Math.min(Number(a.limit) || 100, 500));
+        const offset = Math.max(0, Number(a.offset) || 0);
+        const sorted = sortDesc(list);
+        return { total: sorted.length, items: sorted.slice(offset, offset + limit) };
+      }
+      case 'addTransactions': {
+        if (a.clientId) {
+          if (db.cids.has(a.clientId)) return { added: [], duplicate: true };
+          db.cids.add(a.clientId);
+        }
+        const ids = [];
+        (a.items || []).forEach((it) => {
+          const id = 'd' + (db.n++);
+          const dt = it.dateTime ? String(it.dateTime).replace('T', ' ') : fmt(new Date());
+          const amt = round2(Number(it.amount) || 0);
+          const myShare = it.type === 'Expense' && it.myShare !== undefined && it.myShare !== null && it.myShare !== '' ? round2(Number(it.myShare)) : amt;
+          const cat = it.category || (it.type === 'Transfer' ? 'โอนย้าย' : '');
+          ensureCat(it.type, cat);
+          db.tx.push({
+            ...it, id, category: cat, subCategory: it.subCategory || '', amount: amt, myShare,
+            toWallet: it.toWallet || '', note: it.note || '', rentForMonth: it.rentForMonth || '',
+            source: 'app', deleted: false, dateTime: dt
+          });
+          ids.push(id);
+        });
+        return { added: ids };
+      }
+      case 'updateTransaction': {
+        const t = db.tx.find((x) => x.id === a.id);
+        if (t && a.fields) {
+          Object.assign(t, a.fields, a.fields.dateTime ? { dateTime: String(a.fields.dateTime).replace('T', ' ') } : {});
+          ensureCat(t.type, t.category);
+        }
+        return { updated: a.id };
+      }
+      case 'deleteTransaction': { const i = db.tx.findIndex((x) => x.id === a.id); if (i >= 0) { db.deleted = db.deleted || {}; db.deleted[a.id] = { ...db.tx[i], deleted: true }; db.tx.splice(i, 1); } return { id: a.id, deleted: true }; }
+      case 'restoreTransaction': { if (db.deleted && db.deleted[a.id]) { db.tx.push({ ...db.deleted[a.id], deleted: false }); delete db.deleted[a.id]; } return { id: a.id, deleted: false }; }
+      case 'setStartDate': db.startDate = a.date; return { startDate: db.startDate };
       case 'savePresets':
         if (window.DEMO.oldBackend) return { __unknown: true };
         db.presets = a.presets.map((p) => ({ label: p.label, type: p.type, category: p.category, subCategory: p.subCategory || '', amount: p.amount ? Number(p.amount) : null, wallet: p.wallet || '' }));
         return { presets: db.presets };
-      case 'setWalletOpening': { const w = db.wallets.find((x) => x.name === a.name); if (w) w.opening = a.opening; return {}; }
-      case 'setCounted': { const w = db.wallets.find((x) => x.name === a.name); if (w) w.counted = a.counted; return {}; }
-      case 'addWallet': db.wallets.push({ name: a.name, type: a.type, opening: a.opening || 0, counted: null }); return {};
+      case 'setWalletOpening': { const w = db.wallets.find((x) => x.name === a.name); const v = round2(Number(a.opening)); if (w) w.opening = v; return { name: a.name, opening: v }; }
+      case 'setCounted': { const w = db.wallets.find((x) => x.name === a.name); const v = (a.counted === null || a.counted === '' || a.counted === undefined) ? null : round2(Number(a.counted)); if (w) w.counted = v; return { name: a.name, counted: v }; }
+      case 'addWallet': db.wallets.push({ name: a.name, type: a.type, opening: round2(Number(a.opening) || 0), counted: null, note: '' }); return { added: a.name };
       case 'renameWallet': {
         let c = 0; const w = db.wallets.find((x) => x.name === a.from); if (w) w.name = a.to;
         db.tx.forEach((t) => { if (t.wallet === a.from) { t.wallet = a.to; c++; } if (t.toWallet === a.from) { t.toWallet = a.to; c++; } });
         db.presets.forEach((p) => { if (p.wallet === a.from) p.wallet = a.to; });
-        return { transactionsUpdated: c };
+        return { from: a.from, to: a.to, transactionsUpdated: c };
       }
     }
     return { __err: 'unknown action' };

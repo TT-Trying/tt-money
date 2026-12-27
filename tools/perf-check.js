@@ -2,10 +2,15 @@
 // ใช้: python3 tools/build-demo.py && node tools/perf-check.js "$PWD/demo.html" 4
 //   ตัวเลขท้าย = หน่วง CPU กี่เท่า (4 ≈ มือถือ Android ระดับกลาง)  ต้องมี Playwright
 // อ่านผล: janky>25ms ควรเป็น 0-1 ต่อฉาก, รายการ "ไม่ได้วิ่งบน compositor" ควรว่างหรือมีแค่ของเล็ก ๆ
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
 const [file, thr] = [process.argv[2] || path.resolve(__dirname, '..', 'demo.html'), Number(process.argv[3] || 1)];
+if (!fs.existsSync(file)) {
+  console.error(`ไม่พบไฟล์ ${file}\nกรุณารัน python3 tools/build-demo.py เพื่อสร้าง demo.html ก่อน`);
+  process.exit(1);
+}
+const { chromium } = require('playwright');
 const SCEN = [
   ['เปิดแอพ (หน้าแรกเข้า)', async (p) => { await p.reload(); await p.waitForTimeout(2600); await p.evaluate(() => { const d = document.querySelector('.demo-bar'); if (d) d.remove(); }); }],
   ['สลับแท็บ รายการ', async (p) => { await p.click('[data-view="list"]'); await p.waitForTimeout(1400); }],

@@ -45,8 +45,9 @@
 
 ## ความเร็ว
 - ภายในคำขอเดียว เปิดไฟล์และอ่านแต่ละแท็บแค่ครั้งเดียว (`memo_`)
-- ผลการอ่าน (`bootstrap`, `listTransactions`) จำไว้ใน CacheService 10 นาที โดยผูกกับเลข `REV` ใน Script Properties
-  ซึ่งเปลี่ยนทุกครั้งที่มีการเขียนผ่านแอพ หรือมีคนแก้ใน Sheet เอง (simple trigger `onEdit`) แคชเก่าจึงไม่ถูกใช้
+- ผลการอ่าน (`bootstrap`, `listTransactions`, `summary`) จำไว้ใน CacheService 10 นาที โดยผูกกับเลข `REV` ใน Script Properties
+  ซึ่งเปลี่ยนทุกครั้งที่มีการเขียนผ่านแอพ หรือมีคนแก้ค่าใน Sheet เอง (simple trigger `onEdit`) แคชเก่าจึงไม่ถูกใช้
+  *(หมายเหตุ: การลบทั้งแถวโดยตรงใน Google Sheet จะไม่เรียก `onEdit` แคชจะหมดอายุเองภายใน 10 นาที หรืออัปเดตทันทีเมื่อมีการแก้ช่องใด ๆ / เขียนผ่านแอพ)*
 - `listTransactions` รับ `months: [...]` เพื่อขอหลายเดือนในคำขอเดียว (ใช้ตอนค้นหาย้อนหลัง)
 
 ## ให้เพื่อนใช้ (แต่ละคนมี Sheet ของตัวเอง)
@@ -58,14 +59,15 @@
 3. เพื่อนใช้หน้าแอพลิงก์เดียวกับเรา แต่ใส่ URL และ token ของตัวเอง ข้อมูลจึงแยกกันคนละ Sheet
 
 ## API
-ส่ง `POST` เป็น `text/plain` ที่มี JSON `{ token, action, args }` ตอบกลับเป็น `{ ok, data }` หรือ `{ ok: false, error }`
+ส่ง `POST` เป็น `text/plain` ที่มี JSON `{ token, action, args }` ตอบกลับเป็น `{ ok, data }` หรือ `{ ok: false, error }` (หากเป็นความผิดพลาดชั่วคราว เช่น เซิร์ฟเวอร์ติดล็อกหรือหมดเวลา จะแนบ `retryable: true` มาด้วยเพื่อให้แอพลองใหม่ได้)
 
 | action | ใช้ทำอะไร |
 |---|---|
+| `ping` | ทดสอบการเชื่อมต่อและ token (ตอบ `{ time }`) |
 | `bootstrap` | ข้อมูลตั้งต้นทั้งหมด: กระเป๋า หมวด ปุ่มจดเร็ว 30 รายการล่าสุด สรุปเดือนนี้ |
-| `listTransactions` | รายการของเดือน (`month`, `limit` สูงสุด 500, `offset`, `wallet`) หรือหลายเดือน (`months` สูงสุด 24 → ตอบเป็น `{ months: { 'yyyy-MM': { total, items } } }`) |
+| `listTransactions` | รายการของเดือน (`month`, `limit` สูงสุด 500, `offset`, `wallet`, `includeDeleted`) หรือหลายเดือน (`months` สูงสุด 24 → ตอบเป็น `{ months: { 'yyyy-MM': { total, items } } }`) |
 | `summary` | สรุปรายรับรายจ่ายของเดือน |
-| `addTransactions` | เพิ่ม 1-20 รายการ กันส่งซ้ำด้วย `clientId` (6 ชั่วโมง) |
+| `addTransactions` | เพิ่ม 1-20 รายการ กันส่งซ้ำด้วย `clientId` (6 ชั่วโมงในแคช + สแกน ID ท้ายตารางสำรอง) |
 | `updateTransaction` / `deleteTransaction` / `restoreTransaction` | แก้ / ลบ (soft delete) / กู้คืน |
 | `addWallet` / `renameWallet` / `setWalletOpening` / `setCounted` / `setStartDate` | จัดการกระเป๋าและวันเริ่มใช้ |
 | `savePresets` | บันทึกปุ่มจดเร็วทั้งชุดตามลำดับ (`presets: [{ label, type, category, subCategory, amount, wallet }]` สูงสุด 40) เขียนทับแท็บ `Presets` |

@@ -22,7 +22,7 @@ function insMedian(a) {
 const INS_MONTH_WORDS = new RegExp([
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
   'ม\\.ค\\.?', 'ก\\.พ\\.?', 'มี\\.ค\\.?', 'เม\\.ย\\.?', 'พ\\.ค\\.?', 'มิ\\.ย\\.?', 'ก\\.ค\\.?', 'ส\\.ค\\.?', 'ก\\.ย\\.?', 'ต\\.ค\\.?', 'พ\\.ย\\.?', 'ธ\\.ค\\.?',
-  '\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\b', 'เดือน', 'งวด', 'รอบ'
+  '\\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b', 'เดือน', 'งวด', 'รอบ'
 ].join('|'), 'gi');
 function insNoteKey(s) {
   return String(s || '').toLowerCase().replace(INS_MONTH_WORDS, '')
@@ -43,8 +43,10 @@ function insRows(items, savingNames) {
     if (!t || t.deleted === true || t.deleted === 'Y') continue;
     const dt = String(t.dateTime || '').replace('T', ' ');
     if (!/^\d{4}-\d{2}-\d{2}/.test(dt)) continue;
-    const amt = Number(t.amount) || 0;
-    if (amt <= 0) continue;
+    const yr = +dt.slice(0, 4), mo = +dt.slice(5, 7), dd = +dt.slice(8, 10);
+    if (mo < 1 || mo > 12 || dd < 1 || dd > insDim(yr, mo)) continue;
+    const amt = Number(t.amount);
+    if (!Number.isFinite(amt) || amt <= 0) continue;
     let delta = 0;
     if (t.type === 'Expense') delta = sav.has(t.wallet) ? 0 : -amt;
     else if (t.type === 'Income') delta = sav.has(t.wallet) ? 0 : amt;
@@ -91,12 +93,14 @@ function insRecurring(rows, today) {
     if (past.length < 2) continue;
     if (g.length / mis.length > 1.5) continue;   // มาบ่อยกว่าเดือนละครั้ง = นิสัยใช้จ่าย (กาแฟ ข้าว) ไม่ใช่บิล
 
-    // วันที่ในเดือน: 30 กับ 1 ห่างกันแค่ 1-2 วัน (จ่ายสิ้นเดือน/ต้นเดือนสลับกัน) จึงเทียบรอบวันล่าสุด ±15 วัน
+    // วันที่ในเดือน: 30 กับ 1 ห่างกันแค่ 1-2 วัน (จ่ายสิ้นเดือน/ต้นเดือนสลับกัน) จึงหาค่าอ้างอิงแบบวงกลมรอบ 31 วันแล้วคลี่ ±15.5 วัน
     const firsts = past.map((mi) => byM.get(mi)[0]);
-    const ref = +firsts[firsts.length - 1].ymd.slice(8, 10);
+    let sx = 0, sy = 0;
+    for (const r of firsts) { const a = ((+r.ymd.slice(8, 10) - 1) / 31) * 2 * Math.PI; sx += Math.cos(a); sy += Math.sin(a); }
+    const ref = Math.hypot(sx, sy) > 1e-6 ? 1 + (((Math.atan2(sy, sx) / (2 * Math.PI)) % 1 + 1) % 1) * 31 : +firsts[firsts.length - 1].ymd.slice(8, 10);
     const doms = firsts.map((r) => {
       let d = +r.ymd.slice(8, 10);
-      if (d - ref > 15) d -= 30; else if (ref - d > 15) d += 30;
+      if (d - ref > 15.5) d -= 31; else if (ref - d > 15.5) d += 31;
       return d;
     });
     const dom = insMedian(doms);
@@ -116,7 +120,7 @@ function insRecurring(rows, today) {
 
     const dim = insDim(tY, tM);
     let rd = Math.round(dom);
-    if (rd <= 0) rd += 30; else if (rd > 31) rd -= 30;
+    if (rd <= 0) rd += 31; else if (rd > 31) rd -= 31;
     const dueD = Math.max(1, Math.min(dim, rd));
     const dueYmd = `${tY}-${String(tM).padStart(2, '0')}-${String(dueD).padStart(2, '0')}`;
     const cur = byM.get(tMi) || null;
@@ -148,9 +152,12 @@ function insDaily(rows, skipKeys, start, end) {
 //   ข้อมูลน้อย → ทุกวันเท่ากันหมด, ข้อมูลเยอะ → เห็นเองว่าเสาร์อาทิตย์ใช้เยอะกว่า
 // วันที่ซื้อของก้อนใหญ่นาน ๆ ครั้ง (หูฟัง ของขวัญ) ถูกตัดยอดไว้ที่เปอร์เซ็นไทล์ 95 ไม่ให้ดึงค่าเฉลี่ยทั้งเดือน
 function insCap(x, n) {
-  if (n <= 0) return 0;
-  const s = Array.from(x.subarray(0, n)).sort((a, b) => a - b);
-  return s[Math.floor((n - 1) * 0.95)];
+  if (n <= 0) return Infinity;
+  const pos = [];
+  for (let i = 0; i < n; i++) if (x[i] > 0) pos.push(x[i]);
+  if (pos.length < 10) return Infinity;
+  pos.sort((a, b) => a - b);
+  return pos[Math.floor((pos.length - 1) * 0.95)];
 }
 function insFit(x, n, start, H, A, cap) {
   if (n <= 0) return null;
@@ -231,19 +238,19 @@ function insForecast(rows, today, avail, notBill) {
   const bills = trusted.filter((r) => r.sign < 0 && r.daysUntil >= -10);    // เลยกำหนดมานานแล้ว = เดือนนี้อาจไม่จ่าย
   const incomes = trusted.filter((r) => r.sign > 0 && r.daysUntil >= -3);
   const sum = (a) => Math.round(a.reduce((s, r) => s + r.amount, 0) * 100) / 100;
-  const recKeys = new Set(rec.map((r) => r.key));
-  const billPaidToday = rows.filter((r) => r.day === tN && r.type === 'Expense' && recKeys.has(r.key)).reduce((s, r) => s - r.delta, 0);
+  const trustedKeys = new Set(rec.filter((r) => r.conf >= INS_TRUST).map((r) => r.key));
+  const billPaidToday = rows.filter((r) => r.day === tN && r.type === 'Expense' && trustedKeys.has(r.key)).reduce((s, r) => s - r.delta, 0);
   const base = { rec, hidden, bills, incomes, billsSum: sum(bills), incomeSum: sum(incomes), billPaidToday };
 
   const past = rows.filter((r) => r.day <= tN);
-  if (!past.length) return { ...base, learning: true, days: 0 };
+  if (!past.length || tN - past[past.length - 1].day > 21) return { ...base, learning: true, days: 0 };
   // เริ่มนับจากช่วงที่จดต่อเนื่องล่าสุด: เคยหายไปไม่จดเกิน 3 สัปดาห์ ข้อมูลก่อนหน้านั้นไม่เอามาเฉลี่ย (วันว่าง ๆ จะดึงค่าเฉลี่ยต่ำเกินจริง)
   let start = past[0].day;
   for (let i = 1; i < past.length; i++) if (past[i].day - past[i - 1].day > 21) start = past[i].day;
   const days = tN - start;   // วันที่จบแล้ว (ไม่นับวันนี้)
   if (days < INS_MIN_DAYS) return { ...base, learning: true, days };
 
-  const x = insDaily(past, recKeys, start, tN);
+  const x = insDaily(past, trustedKeys, start, tN);
   const tune = insTune(x, start, tN);
   const fit = insFit(x, days, start, tune.H, tune.A);
   const y = +today.slice(0, 4), m = +today.slice(5, 7);
@@ -261,5 +268,5 @@ function insForecast(rows, today, avail, notBill) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { insCleanName, insDayNum, insNumYmd, insDow, insNoteKey, insRows, insRecurring, insDaily, insFit, insTune, insForecast, INS_TRUST };
+  module.exports = { insCleanName, insDayNum, insNumYmd, insDow, insDim, insNoteKey, insRows, insRecurring, insDaily, insCap, insFit, insTune, insForecast, INS_TRUST };
 }

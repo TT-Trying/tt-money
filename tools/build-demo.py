@@ -14,10 +14,58 @@ def read_utf8(p):
 css=read_utf8(os.path.join(root, 'style.css'))
 js='\n'.join(read_utf8(os.path.join(root, f)) for f in ('sky.js', 'days.js', 'insight.js', 'guess.js', 'app.js'))
 html=read_utf8(os.path.join(root, 'index.html'))
-# theme contract: guard all dark :root blocks (UI + sky) under data-theme
-dark_pat = re.compile(r'@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}', re.S)
-assert dark_pat.search(css)
-css = dark_pat.sub(lambda m: '@media (prefers-color-scheme: dark) {\n  :root:not([data-theme="light"]) {' + m.group(1) + '\n  }\n}\n:root[data-theme="dark"] {' + m.group(1) + '\n}', css)
+# theme contract: guard all dark @media blocks (:root and non-:root rules like .w-sheen) under data-theme
+def rewrite_dark_media(src):
+  marker = '@media (prefers-color-scheme: dark) {'
+  out, pos, found = [], 0, 0
+  while True:
+    idx = src.find(marker, pos)
+    if idx < 0:
+      out.append(src[pos:])
+      break
+    out.append(src[pos:idx])
+    i = idx + len(marker)
+    depth = 1
+    while i < len(src) and depth > 0:
+      if src[i] == '{': depth += 1
+      elif src[i] == '}': depth -= 1
+      i += 1
+    assert depth == 0, 'unclosed @media (prefers-color-scheme: dark) block'
+    inner = src[idx + len(marker):i - 1]
+    found += 1
+    def scope_rules(body, root_sel, prefix):
+      res, j = [], 0
+      while j < len(body):
+        b = body.find('{', j)
+        if b < 0:
+          res.append(body[j:])
+          break
+        c = body.find('}', b)
+        assert c >= 0, 'unclosed rule in dark media block'
+        head, decls = body[j:b], body[b:c + 1]
+        m = re.match(r'^(\s*(?:/\*.*?\*/\s*)*)(.*?)(\s*)$', head, re.S)
+        lead, sel_text, trail = m.group(1), m.group(2), m.group(3)
+        if sel_text.strip().startswith('@'):
+          res.append(head + decls)
+        else:
+          parts = []
+          for s in sel_text.split(','):
+            st = s.strip()
+            if not st: continue
+            if st == ':root': parts.append(root_sel)
+            elif st.startswith(':root'): parts.append(root_sel + st[5:])
+            else: parts.append(prefix + st)
+          res.append(lead + ', '.join(parts) + trail + decls)
+        j = c + 1
+      return ''.join(res)
+    media_inner = scope_rules(inner, ':root:not([data-theme="light"])', ':root:not([data-theme="light"]) ')
+    forced_inner = scope_rules(inner, ':root[data-theme="dark"]', ':root[data-theme="dark"] ')
+    out.append(f'@media (prefers-color-scheme: dark) {{{media_inner}}}\n{forced_inner.strip()}')
+    pos = i
+  assert found > 0, 'no @media (prefers-color-scheme: dark) block found'
+  return ''.join(out)
+
+css = rewrite_dark_media(css)
 css+='''
 /* ---------- demo bar ---------- */
 .demo-bar { background: var(--warn-bg); color: var(--warn-text); font-size: 13.5px;
@@ -37,7 +85,7 @@ assert sw_pat.search(js), 'serviceWorker block not found'
 js = sw_pat.sub('', js)
 assert 'serviceWorker.register' not in js
 ver_m = re.search(r"const APP_VERSION = '([^']+)';", js)
-app_ver = ver_m.group(1) if ver_m else '2.12.0'
+app_ver = ver_m.group(1) if ver_m else '2.13.1'
 body=html[html.index('<body>')+6:html.index('<script src="sky.js">')]
 bar=f'''<div class="demo-bar"><div class="in">
   <div><b>โหมดสาธิต (v{app_ver})</b> ข้อมูลปลอมทั้งหมด ไม่ได้ต่อกับ Sheet จริง (ตอบช้า ~1 วิเหมือนจริง)</div>
@@ -86,7 +134,8 @@ page=f'''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TT Money Demo</title>
-<meta name="theme-color" content="#F1F2EE">
+<meta name="theme-color" content="#F1F2EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#080B1C" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">

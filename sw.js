@@ -1,6 +1,6 @@
 // Service worker: เก็บไฟล์หน้าแอพไว้ในเครื่อง เปิดได้แม้ไม่มีเน็ต
 // เวลาแก้โค้ดแล้วอัปโหลดใหม่ ให้เปลี่ยนเลขเวอร์ชันด้านล่าง
-const CACHE = 'ttm-v41';
+const CACHE = 'ttm-v42';
 const FONT_CACHE = 'ttm-fonts';
 const SHELL = ['./', 'index.html', 'style.css', 'sky.js', 'days.js', 'insight.js', 'guess.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
@@ -38,9 +38,10 @@ self.addEventListener('fetch', (e) => {
 
   // ไฟล์ของแอพ: เปิดจากของในเครื่องทันที (เร็ว แม้เน็ตช้า) แล้วโหลดเวอร์ชันใหม่เก็บไว้เบื้องหลัง
   // เวอร์ชันใหม่จะเห็นตอนเปิดแอพครั้งถัดไป
-  e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }).then((hit) => {
-    const net = fresh(e.request.url).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; });
+  const cleanKey = url.origin + url.pathname;
+  e.respondWith(caches.open(CACHE).then((c) => c.match(cleanKey, { ignoreSearch: true }).then((hit) => {
+    const net = fresh(cleanKey).then((res) => { if (res.ok) c.put(cleanKey, res.clone()); return res; });
     if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
-    return net.catch(() => c.match('index.html'));
+    return net.catch(() => (e.request.mode === 'navigate' ? c.match('index.html') : Response.error()));
   })));
 });

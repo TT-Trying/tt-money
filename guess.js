@@ -11,7 +11,7 @@
 // ตัดวรรณยุกต์/ไม้ไต่คู้/การันต์ + เว้นวรรค/เครื่องหมาย: "แม็คโคร" = "แมคโคร", "Grab Food" = "grabfood"
 const GS_MARKS = /[็-๎]/g;
 const GS_PUNCT = /[\s.,:;!?'"()[\]{}\-_/\\#*+=~|<>@%&^$]/g;
-const gsNorm = (s) => String(s || '').toLowerCase().normalize('NFC').replace(GS_MARKS, '').replace(GS_PUNCT, '');
+const gsNorm = (s) => String(s || '').toLowerCase().normalize('NFC').replace(/\u0E4D([่-๋]?)\u0E32/g, '$1\u0E33').replace(GS_MARKS, '').replace(GS_PUNCT, '');
 
 // ระยะแก้คำที่น้อยที่สุดระหว่าง q กับ "ส่วนใดส่วนหนึ่ง" ของ t (Sellers + สลับตัวอักษรติดกัน นับ 1)
 // เกิน maxD = คืน Infinity (หยุดคำนวณกลางทาง)
@@ -68,7 +68,7 @@ function gsTypicalMinute(mins) {
   if (R < 1e-6) return null;
   let mean = Math.atan2(sy, sx) / (2 * Math.PI) * 1440;
   if (mean < 0) mean += 1440;
-  const spread = Math.sqrt(-2 * Math.log(R)) / (2 * Math.PI) * 1440;   // ส่วนเบี่ยงเบนมาตรฐานแบบวงกลม (นาที)
+  const spread = R >= 1 - 1e-12 ? 0 : Math.sqrt(Math.max(0, -2 * Math.log(Math.min(1, R)))) / (2 * Math.PI) * 1440;   // ส่วนเบี่ยงเบนมาตรฐานแบบวงกลม (นาที)
   return { minute: Math.round(mean / 5) * 5 % 1440, spread };
 }
 const gsHM = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -85,8 +85,10 @@ function gsExample(t) {
   const dt = String(t.dateTime || '').replace('T', ' ');
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(dt)) return null;
   if (/^เติมเงินเพื่อจ่าย/.test(t.note || '')) return null;
-  const amount = Number(t.amount) || 0;
-  if (amount <= 0) return null;
+  const amount = Number(t.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const yr = +dt.slice(0, 4), mo = +dt.slice(5, 7), dd = +dt.slice(8, 10);
+  if (mo < 1 || mo > 12 || dd < 1 || dd > insDim(yr, mo)) return null;
   const hh = +dt.slice(11, 13), mm = +dt.slice(14, 16);
   if (hh > 23 || mm > 59) return null;
   const day = insDayNum(dt.slice(0, 10)), minute = hh * 60 + mm;
@@ -118,7 +120,7 @@ function gsLearn(M, e) {
   const w = Math.exp(Math.max(-500, Math.min(500, (e.day - M.dayRef) / GS_TAU)));
   let L = M.labels.get(e.key);
   if (!L) {
-    L = { key: e.key, type: e.t.type, cat: e.t.category.trim(), note: '', w: 0, hb: new Float64Array(12), dw: new Float64Array(7), n: 0, days: 0, lastDay: -1, amounts: [], wallets: [], mins: [] };
+    L = { key: e.key, type: e.t.type, cat: e.t.category.trim(), note: '', w: 0, hb: new Float64Array(12), dw: new Float64Array(7), n: 0, days: 0, lastDay: null, amounts: [], wallets: [], mins: [] };
     M.labels.set(e.key, L);
   }
   L.w += w; L.hb[e.hb] += w; L.dw[e.dow] += w; L.n++;
@@ -134,7 +136,7 @@ function gsLearn(M, e) {
   // ความถี่ทั้งหมวด: ข้าวเที่ยงจดไปแล้ว (เมนูไหนก็ได้) ไม่ต้องเดาข้าวอีกจาน ถ้าปกติจดหมวดนี้วันละครั้ง
   const ck = 'c:' + e.t.type + '|' + e.t.category.trim();
   let F = M.catFreq.get(ck);
-  if (!F) { F = { n: 0, days: 0, lastDay: -1 }; M.catFreq.set(ck, F); }
+  if (!F) { F = { n: 0, days: 0, lastDay: null }; M.catFreq.set(ck, F); }
   F.n++; if (F.lastDay !== e.day) { F.days++; F.lastDay = e.day; }
   D.set(ck, (D.get(ck) || 0) + 1);
 }
@@ -154,7 +156,9 @@ function gsLearnStats(M, e) {
 function gsPredict(M, type, ctx, k) {
   if (!M || M.n < GS_MIN_TRAIN) return [];
   const wNow = Math.exp(Math.max(-500, Math.min(500, (ctx.day - M.dayRef) / GS_TAU)));
-  const hb = Math.floor(ctx.minute / 120) % 12;
+  const hb = ((Math.floor(ctx.minute / 120) % 12) + 12) % 12;
+  const rawDow = Number(ctx.dow);
+  const dow = Number.isFinite(rawDow) ? ((Math.floor(rawDow) % 7) + 7) % 7 : 0;
   const today = M.byDay.get(ctx.day);
   const out = [];
   let max = -Infinity;
@@ -163,7 +167,7 @@ function gsPredict(M, type, ctx, k) {
     // ช่วงเวลาข้างเคียงนับครึ่งหนึ่ง (จ่าย 11:50 กับ 12:10 ก็เรื่องเดียวกัน) + ค่าตั้งต้นเล็ก ๆ กันศูนย์ (Laplace)
     const near = L.hb[hb] + 0.5 * (L.hb[(hb + 11) % 12] + L.hb[(hb + 1) % 12]);
     const pH = (near + 0.3 * wNow) / (L.w * 2 + 3.6 * wNow);
-    const pD = (L.dw[ctx.dow] + 1 * wNow) / (L.w + 7 * wNow);
+    const pD = (L.dw[dow] + 1 * wNow) / (L.w + 7 * wNow);
     // วันนี้จดป้ายนี้ครบตามปกติแล้ว (ปกติวันละครั้ง แล้ววันนี้จดแล้ว) ไม่เดาซ้ำ: กาแฟเช้าไม่เดาสองรอบ
     const done = today && !ctx.cat ? today.get(L.key) || 0 : 0;
     if (done && done >= Math.max(1, Math.round(L.n / L.days))) continue;
@@ -277,10 +281,10 @@ function gsAmountCheck(M, type, category, amount) {
   const typical = Math.exp(med);
   const ratio = amount / typical;
   const tens = Math.log10(ratio);
-  return { typical: typical >= 100 ? Math.round(typical / 10) * 10 : Math.round(typical), high: ratio > 1,
+  return { typical: typical >= 100 ? Math.round(typical / 10) * 10 : typical < 1 ? Math.round(typical * 100) / 100 : Math.round(typical), high: ratio > 1,
     zeros: Math.abs(tens - Math.round(tens)) < 0.35 && Math.abs(Math.round(tens)) >= 1 };   // ห่างกัน 10/100 เท่าพอดี = น่าจะพิมพ์ศูนย์เกิน/ขาด
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { gsNorm, gsFuzzyDist, gsMatch, gsWords, gsTypicalMinute, gsBuild, gsPredict, gsUsualTime, gsLabelInfo, gsCatFromNote, gsAmountCheck, GS_MIN_TRAIN };
+  module.exports = { gsNorm, gsFuzzyDist, gsMatch, gsWords, gsTypicalMinute, gsExample, gsBuild, gsPredict, gsUsualTime, gsLabelInfo, gsCatFromNote, gsAmountCheck, GS_MIN_TRAIN };
 }

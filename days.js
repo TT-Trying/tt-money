@@ -247,7 +247,7 @@ function tdBurst(L, emoji, W) {
         { transform: `translate3d(${cx}px, ${cy}px, 0) scale(1)`, opacity: 1 },
         { transform: `translate3d(${(cx + Math.cos(a) * r * 0.8).toFixed(1)}px, ${(cy + Math.sin(a) * r * 0.8).toFixed(1)}px, 0) scale(1)`, opacity: 1, offset: 0.55 },
         { transform: `translate3d(${(cx + Math.cos(a) * r).toFixed(1)}px, ${(cy + Math.sin(a) * r + 26).toFixed(1)}px, 0) scale(.3)`, opacity: 0 }
-      ], { duration: 1100, delay: delay + 500, easing: 'cubic-bezier(.1, .7, .3, 1)', fill: 'backwards' });
+      ], { duration: 1100, delay: delay + 500, easing: 'cubic-bezier(.1, .7, .3, 1)' });
       sa.onfinish = sa.oncancel = () => sp.remove();
     }
   }
@@ -274,7 +274,7 @@ function dayFly(now) {
   }
 }
 // ต้อนรับตอนเปิดแอพ: รอให้หน้าวาดเสร็จและดาวตกผ่านไปก่อน
-function dayFlyWelcome() { setTimeout(() => dayFly(new Date()), 2600); }
+function dayFlyWelcome() { setTimeout(() => { if (!document.body.classList.contains('sheet-open')) dayFly(new Date()); }, 2600); }
 
 // ================= ธีมเทศกาล/ฤดูของแผ่นจด =================
 // ตั้ง #sheet[data-season] (CSS ใส่สีเน้น + ของประดับนิ่ง ๆ ผ่าน ::before/::after ซึ่งไม่ถูกลบตอน renderSheet วาดใหม่)
@@ -295,15 +295,18 @@ const SZ_THEMES = {
 };
 // ตรุษจีนเลื่อนทุกปีตามจันทรคติจีน จึงใช้ตารางวันจริง (เดือนเริ่มที่ 1)
 const SZ_CNY = { 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23], 2032: [2, 11], 2033: [1, 31], 2034: [2, 19], 2035: [2, 8] };
-// ลอยกระทง = คืนเพ็ญเดือน 12 ใช้คืนพระจันทร์เต็มดวงของเดือนพฤศจิกายน (คำนวณจาก moonPhase ใน sky.js คลาดได้ ±1 วัน จึงเปิดธีมช่วงก่อน-หลังหลายวัน)
+// ลอยกระทง = คืนเพ็ญเดือน 12 ใช้คืนพระจันทร์เต็มดวงช่วง 25 ต.ค.–30 พ.ย. ตามเวลา 21:00 กรุงเทพฯ (14:00 UTC) คำนวณจาก moonPhase ใน sky.js
 const szFullMoonNov = {};
 function szLoyDay(y) {
   if (szFullMoonNov[y] == null) {
-    let best = 1, bestLit = -1;
-    for (let d = 1; d <= 30; d++) { const l = moonPhase(new Date(y, 10, d, 21)).lit; if (l > bestLit) { bestLit = l; best = d; } }
+    let best = [10, 1], bestLit = -1;
+    for (let t = Date.UTC(y, 9, 25, 14), end = Date.UTC(y, 10, 30, 14); t <= end; t += 86400000) {
+      const dt = new Date(t), l = moonPhase(dt).lit;
+      if (l > bestLit) { bestLit = l; best = [dt.getUTCMonth(), dt.getUTCDate()]; }
+    }
     szFullMoonNov[y] = best;
   }
-  return new Date(y, 10, szFullMoonNov[y]);
+  return new Date(y, szFullMoonNov[y][0], szFullMoonNov[y][1]);
 }
 const szDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const szIn = (now, from, to) => { const t = szDay(now); return t >= from && t <= to; };

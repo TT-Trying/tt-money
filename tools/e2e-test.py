@@ -425,9 +425,263 @@ def main():
                     ctx.close()
             run_test("v2.13.0 Solar CME cooldown, view-switch cleanup & seasonal sheet themes", _v213_fx_and_seasons)
 
-            # 10. CDP GPU Layer Budget Assertion (settled views, DPR 3)
+            # 10. v2.14.0 Home Income toggle + category bar highlights Income row
+            def _v214_home_income_toggle():
+                ctx, page, errs, cerrs = open_app(browser, color_scheme="dark")
+                try:
+                    sec = page.locator("#v-home .vellum.month")
+                    assert sec.get_attribute("data-mode") == "Expense", f"Expected Expense mode, got {sec.get_attribute('data-mode')}"
+                    btn = sec.locator(".m-mode-btn")
+                    assert btn.get_attribute("aria-pressed") == "false", f"Expected aria-pressed=false, got {btn.get_attribute('aria-pressed')}"
+                    assert "รับ +" in btn.inner_text().replace("\n", " "), f"Expected 'รับ +' in {btn.inner_text()!r}"
+                    btn.click()
+                    page.wait_for_timeout(120)
+                    assert sec.get_attribute("data-mode") == "Income", f"Expected Income mode, got {sec.get_attribute('data-mode')}"
+                    assert "is-income" in (sec.get_attribute("class") or ""), "Expected .is-income class on month card"
+                    assert btn.get_attribute("aria-pressed") == "true", f"Expected aria-pressed=true, got {btn.get_attribute('aria-pressed')}"
+                    assert "จ่าย " in btn.inner_text().replace("\n", " "), f"Expected 'จ่าย ' in {btn.inner_text()!r}"
+                    assert sec.locator(".m-big-all .pos").count() == 1, f"Expected .m-big-all .pos, count={sec.locator('.m-big-all .pos').count()}"
+                    # Tap side income bar -> highlights matching Income row in .recent-tl
+                    bar = sec.locator('.m-pil[data-seg="รายได้เสริม"]')
+                    assert bar.count() == 1, "Expected รายได้เสริม bar in Home Income mode"
+                    bar.click()
+                    page.wait_for_timeout(100)
+                    assert sec.get_attribute("data-focus") == "รายได้เสริม", f"Expected focus=รายได้เสริม, got {sec.get_attribute('data-focus')}"
+                    matched = page.locator('#v-home .recent-tl .tl-row.is-match')
+                    assert matched.count() >= 1, "Expected matching Income row highlighted"
+                    assert matched.first.get_attribute("data-type") == "Income", f"Expected matched type Income, got {matched.first.get_attribute('data-type')}"
+                    # Toggle back to Expense
+                    btn.click()
+                    page.wait_for_timeout(120)
+                    assert sec.get_attribute("data-mode") == "Expense", "Expected toggle back to Expense"
+                    assert "is-income" not in (sec.get_attribute("class") or ""), "Expected .is-income removed"
+                    assert_clean(errs, cerrs)
+                finally:
+                    ctx.close()
+            run_test("v2.14.0 Home Income toggle & category highlight", _v214_home_income_toggle)
+
+            # 10b. v2.14.0 Regression: older backend omitting summary.incomeByCategory + optimistic Income ADD/DELETE
+            def _v214_income_fallback_optimistic():
+                ctx, page, errs, cerrs = open_app(browser, color_scheme="light", reduced_motion="reduce")
+                try:
+                    # Simulate older backend omitting summary.incomeByCategory and open Home Income mode
+                    setup = page.evaluate("""async () => {
+                        const m = S.server.summary.month;
+                        await loadList(m, true);
+                        delete S.server.summary.incomeByCategory;
+                        S.boot = derive();
+                        S.homeMonthMode = 'Income';
+                        render();
+                        const pils = [...document.querySelectorAll('#v-home .m-stage .m-pil')].map(el => el.dataset.seg);
+                        return { m, total: S.boot.summary.incomeTotal, pils };
+                    }""")
+                    assert "เงินเดือน" in setup["pils"] and "รายได้เสริม" in setup["pils"], f"Baseline fallback categories missing: {setup}"
+
+                    # Optimistic ADD -> ALL categories (existing + new) must remain rendered with matching incomeTotal
+                    after_add = page.evaluate("""() => {
+                        const m = S.server.summary.month;
+                        const dt = S.boot.now ? S.boot.now.slice(0, 16) : (m + '-15T12:00');
+                        const tx = {
+                            id: 'tmp-inc-fallback',
+                            type: 'Income',
+                            dateTime: dt,
+                            amount: 777,
+                            category: 'โบนัสทดสอบ',
+                            wallet: 'KBank',
+                            note: 'ทดสอบ fallback',
+                        };
+                        S.ops.push({ kind: 'add', items: [tx], confirmed: 0 });
+                        S.boot = derive();
+                        render();
+                        const pils = [...document.querySelectorAll('#v-home .m-stage .m-pil')].map(el => el.dataset.seg);
+                        const bigTxt = (document.querySelector('#v-home .vellum.month .m-big-all .pos') || {}).textContent || '';
+                        return {
+                            hasField: Array.isArray(S.boot.summary.incomeByCategory),
+                            total: S.boot.summary.incomeTotal,
+                            bigTxt,
+                            pils,
+                        };
+                    }""")
+                    assert after_add["hasField"] is False, f"txIntoBoot must not fabricate incomeByCategory array: {after_add}"
+                    expected_add_total = round(setup["total"] + 777, 2)
+                    assert after_add["total"] == expected_add_total, f"Expected incomeTotal {expected_add_total}, got {after_add}"
+                    for cat in ["เงินเดือน", "รายได้เสริม", "โบนัสทดสอบ"]:
+                        assert cat in after_add["pils"], f"Category {cat} wiped on optimistic ADD: {after_add}"
+                    assert f"{int(expected_add_total):,}" in after_add["bigTxt"], f"UI total mismatch after ADD: {after_add}"
+
+                    # Optimistic DELETE of an existing income tx -> remaining categories must remain rendered
+                    after_del = page.evaluate("""() => {
+                        const m = S.server.summary.month;
+                        const L = deriveListFor(m);
+                        const target = (L && L.items || []).find(x => x.type === 'Income' && x.category === 'รายได้เสริม');
+                        if (!target) return { error: 'target not found' };
+                        S.ops.push({ kind: 'delete', tx: target, confirmed: 0 });
+                        S.boot = derive();
+                        render();
+                        const pils = [...document.querySelectorAll('#v-home .m-stage .m-pil')].map(el => el.dataset.seg);
+                        const bigTxt = (document.querySelector('#v-home .vellum.month .m-big-all .pos') || {}).textContent || '';
+                        return {
+                            deletedAmt: Number(target.amount),
+                            hasField: Array.isArray(S.boot.summary.incomeByCategory),
+                            total: S.boot.summary.incomeTotal,
+                            bigTxt,
+                            pils,
+                        };
+                    }""")
+                    assert "error" not in after_del, f"Delete setup failed: {after_del}"
+                    assert after_del["hasField"] is False, f"txIntoBoot must not fabricate incomeByCategory array on DELETE: {after_del}"
+                    expected_del_total = round(expected_add_total - after_del["deletedAmt"], 2)
+                    assert after_del["total"] == expected_del_total, f"Expected incomeTotal {expected_del_total}, got {after_del}"
+                    for cat in ["เงินเดือน", "โบนัสทดสอบ"]:
+                        assert cat in after_del["pils"], f"Category {cat} wiped on optimistic DELETE: {after_del}"
+                    assert "รายได้เสริม" not in after_del["pils"], f"Deleted category still shown: {after_del}"
+                    assert f"{int(expected_del_total):,}" in after_del["bigTxt"], f"UI total mismatch after DELETE: {after_del}"
+                    assert_clean(errs, cerrs)
+                finally:
+                    ctx.close()
+            run_test("v2.14.0 Regression: incomeByCategory fallback survives optimistic ADD/DELETE", _v214_income_fallback_optimistic)
+
+            # 11. v2.14.0 List Income dayBars + day header .day-inc + all tab compact summary
+            def _v214_list_income():
+                ctx, page, errs, cerrs = open_app(browser, color_scheme="light")
+                try:
+                    page.click('.tab[data-view="list"]')
+                    page.wait_for_selector("#v-list .dream-garden", timeout=4000)
+                    # 'all' tab shows compact income summary in .db-meta and .day-inc in day header
+                    meta_txt = page.locator("#v-list .dream-garden .db-meta").inner_text()
+                    assert "รับ +฿" in meta_txt, f"Expected compact income summary in .db-meta, got {meta_txt!r}"
+                    day_inc_txt = page.locator("#v-list .day-inc").first.inner_text()
+                    assert "รับ +" in day_inc_txt, f"Expected รับ + in .day-inc, got {day_inc_txt!r}"
+                    # Switch to Income tab
+                    page.click('#v-list .tf-chip:has-text("รายรับ")')
+                    page.wait_for_timeout(120)
+                    garden = page.locator("#v-list .dream-garden.is-income")
+                    assert garden.count() == 1, "Expected .dream-garden.is-income on Income tab"
+                    assert "รับทั้งเดือน" in garden.inner_text()
+                    assert page.locator("#v-list .day-inc").count() >= 1
+                    assert_clean(errs, cerrs)
+                finally:
+                    ctx.close()
+            run_test("v2.14.0 List Income dayBars, day-inc & all-tab summary", _v214_list_income)
+
+            # 12. v2.14.0 Wallet & Category filters (including Transfer wallet/toWallet) + Clear
+            def _v214_list_subfilters():
+                ctx, page, errs, cerrs = open_app(browser, color_scheme="light")
+                try:
+                    # Add a Transfer from KBank -> TrueMoney so we verify both wallet & toWallet matching
+                    page.click("#btn-add")
+                    page.wait_for_selector("#sheet:not([hidden])", timeout=3000)
+                    page.click('#sheet .seg button:has-text("โอนย้าย")')
+                    for ch in "250":
+                        page.click(f'#sheet .keypad button:has-text("{ch}")')
+                    page.click('#sheet [data-wgroup="from"] .chip:has-text("KBank")')
+                    page.click('#sheet [data-wgroup="to"] .chip:has-text("TrueMoney")')
+                    page.fill("#note", "โอนทดสอบตัวกรอง")
+                    page.locator("#note").blur()
+                    page.click("#entry-save")
+                    wait_sheet_closed(page)
+
+                    page.click('.tab[data-view="list"]')
+                    page.wait_for_selector("#v-list .list-subfilters", timeout=4000)
+                    page.wait_for_selector("#list-results .dream-day", timeout=4000)
+                    sf_style = page.evaluate("""() => {
+                        const cs = getComputedStyle(document.querySelector('#v-list .list-subfilters'));
+                        return { pos: cs.position, z: cs.zIndex };
+                    }""")
+                    assert sf_style["pos"] == "relative" and sf_style["z"] == "1", f"Bad subfilters style: {sf_style}"
+
+                    clr = page.locator("#v-list .sf-clear")
+                    assert clr.is_hidden(), "Clear button should be hidden initially"
+
+                    # Filter by Transfer + source wallet (KBank)
+                    page.click('#v-list .tf-chip:has-text("โอนย้าย")')
+                    page.select_option('#v-list [data-sf="wallet"]', "KBank")
+                    page.wait_for_timeout(120)
+                    assert clr.is_visible(), "Clear button should be visible after selecting wallet"
+                    t1 = page.locator("#list-results").inner_text()
+                    assert "KBank ไป TrueMoney" in t1, f"Transfer missing for source wallet KBank: {t1!r}"
+
+                    # Filter by Transfer + destination wallet (TrueMoney)
+                    page.select_option('#v-list [data-sf="wallet"]', "TrueMoney")
+                    page.wait_for_timeout(120)
+                    t2 = page.locator("#list-results").inner_text()
+                    assert "KBank ไป TrueMoney" in t2, f"Transfer missing for dest wallet TrueMoney: {t2!r}"
+
+                    # Filter by Transfer + unrelated wallet (เงินสด) -> empty
+                    page.select_option('#v-list [data-sf="wallet"]', "เงินสด")
+                    page.wait_for_timeout(120)
+                    t3 = page.locator("#list-results").inner_text()
+                    assert "KBank ไป TrueMoney" not in t3, f"Transfer should not match เงินสด: {t3!r}"
+
+                    # Category filter on 'all'
+                    clr.click()
+                    page.wait_for_timeout(120)
+                    assert clr.is_hidden(), "Clear button should hide after clear"
+                    page.click('#v-list .tf-chip:has-text("ทั้งหมด")')
+                    page.select_option('#v-list [data-sf="cat"]', "รายได้เสริม")
+                    page.wait_for_timeout(120)
+                    assert clr.is_visible(), "Clear button should be visible after selecting category"
+                    res_txt = page.locator("#list-results").inner_text()
+                    assert "สอนพิเศษ" in res_txt and "ข้าวมันไก่" not in res_txt, f"Bad category filter result: {res_txt!r}"
+
+                    # Clear resets both selects
+                    clr.click()
+                    page.wait_for_timeout(120)
+                    assert page.locator('#v-list [data-sf="wallet"]').input_value() == "", "Wallet select not cleared"
+                    assert page.locator('#v-list [data-sf="cat"]').input_value() == "", "Category select not cleared"
+                    assert clr.is_hidden(), "Clear button should hide after second clear"
+                    assert_clean(errs, cerrs)
+                finally:
+                    ctx.close()
+            run_test("v2.14.0 List wallet/category filters, Transfer matching & clear", _v214_list_subfilters)
+
+            # 13. v2.14.0 Save & Add Another (+ จดต่อ)
+            def _v214_save_and_add_another():
+                ctx, page, errs, cerrs = open_app(browser, color_scheme="dark")
+                try:
+                    page.click("#btn-add")
+                    page.wait_for_selector("#sheet:not([hidden])", timeout=3000)
+                    more_btn = page.locator("#entry-save-more")
+                    assert more_btn.is_visible(), "Expected #entry-save-more on new entry"
+                    page.click('#sheet .seg button:has-text("รายรับ")')
+                    page.click('#sheet [data-wgroup="main"] .chip:has-text("TrueMoney")')
+                    page.click('#sheet .cat-flow .cat-pill[data-cat="รายได้เสริม"]')
+                    for ch in "123":
+                        page.click(f'#sheet .keypad button:has-text("{ch}")')
+                    page.fill("#note", "จดต่อรายการหนึ่ง")
+                    page.locator("#note").blur()
+                    more_btn.click()
+                    page.wait_for_timeout(150)
+
+                    # Sheet MUST stay open and keep type/wallet while clearing note/amount
+                    assert page.evaluate("() => !document.getElementById('sheet').hidden"), "Sheet should stay open after + จดต่อ"
+                    assert page.get_attribute("#sheet", "data-type") == "Income"
+                    assert page.locator('#sheet [data-wgroup="main"] .chip[aria-pressed="true"]').inner_text().strip() == "TrueMoney"
+                    assert page.input_value("#note") == ""
+
+                    # Enter second entry and close with #entry-save
+                    page.click('#sheet .cat-flow .cat-pill[data-cat="รายได้เสริม"]')
+                    for ch in "456":
+                        page.click(f'#sheet .keypad button:has-text("{ch}")')
+                    page.fill("#note", "จดต่อรายการสอง")
+                    page.locator("#note").blur()
+                    page.click("#entry-save")
+                    wait_sheet_closed(page)
+
+                    # Verify both entries appear in List view
+                    page.click('.tab[data-view="list"]')
+                    page.wait_for_selector("#list-results .dream-day", timeout=4000)
+                    txt = page.locator("#list-results").inner_text()
+                    assert "จดต่อรายการหนึ่ง" in txt and "จดต่อรายการสอง" in txt, "Expected both + จดต่อ entries in List"
+                    assert_clean(errs, cerrs)
+                finally:
+                    ctx.close()
+            run_test("v2.14.0 + จดต่อ saves 2 entries without closing sheet", _v214_save_and_add_another)
+
+            # 14. CDP GPU Layer Budget Assertion (settled views, DPR 3)
+            # Note: home restored to 12.5x budget (with .hero z-index:2 + tighter shadow, .sky z-index:0, body::before z-index:1, main z-index:2, all 11 GPU scroll-driven animations active)
             def _gpu_layer_budget():
-                for view, max_area in [("home", 14.0), ("list", 8.0), ("wallets", 8.0)]:
+                for view, max_area in [("home", 12.5), ("list", 8.0), ("wallets", 8.0)]:
                     ctx = browser.new_context(
                         viewport={"width": 390, "height": 844},
                         color_scheme="dark",

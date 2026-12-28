@@ -85,7 +85,7 @@ assert sw_pat.search(js), 'serviceWorker block not found'
 js = sw_pat.sub('', js)
 assert 'serviceWorker.register' not in js
 ver_m = re.search(r"const APP_VERSION = '([^']+)';", js)
-app_ver = ver_m.group(1) if ver_m else '2.13.1'
+app_ver = ver_m.group(1) if ver_m else '2.14.0'
 body=html[html.index('<body>')+6:html.index('<script src="sky.js">')]
 bar=f'''<div class="demo-bar"><div class="in">
   <div><b>โหมดสาธิต (v{app_ver})</b> ข้อมูลปลอมทั้งหมด ไม่ได้ต่อกับ Sheet จริง (ตอบช้า ~1 วิเหมือนจริง)</div>

@@ -264,7 +264,7 @@ body.hide-bal .hero.over .t-amt.bal { text-shadow: 0 0 9px var(--coral); }
 .icon-btn[aria-pressed="true"] { background: var(--ink-soft); color: var(--ink); }
 .icon-btn:active, .icon-btn.is-pressed { background: var(--soft); transform: scale(.9); }
 
-main { max-width: 560px; margin: 0 auto; padding: 0 16px 120px; overflow-x: clip; }
+main { position: relative; z-index: 2; max-width: 560px; margin: 0 auto; padding: 0 16px 120px; overflow-x: clip; }
 .view > * + * { margin-top: 16px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -309,7 +309,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 
 /* ---------- การ์ดวันนี้: การ์ดอวกาศโปร่งแสง + ดวงอาทิตย์มีชีวิต + แถบวัดแสงสุริยะ + เส้นเย็บสมุดฝากสีทอง ---------- */
 .hero {
-  position: relative; overflow: hidden; isolation: isolate;
+  position: relative; z-index: 2; overflow: hidden; isolation: isolate;
   border-radius: 26px; color: var(--hero-text);
   border: 1px solid transparent;
   background-image:
@@ -319,7 +319,7 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
     linear-gradient(225deg, rgba(255, 224, 154, .36) 0%, rgba(186, 208, 255, .14) 48%, rgba(255, 255, 255, .07) 100%);
   background-origin: padding-box, padding-box, padding-box, border-box;
   background-clip: padding-box, padding-box, padding-box, border-box;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 204, .14), var(--shadow-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 204, .14), 0 8px 20px rgba(15, 28, 56, .20);
 }
 /* ดวงอาทิตย์มีชีวิต 4 ชั้น (ออร่า + รัศมีเข็มทิศดาราศาสตร์ + เปลวแม่เหล็กโค้ง + ผิวโฟโตสเฟียร์หมุนวน) + เส้นทางดาว 4 ชั้น */
 .hero-orbits {
@@ -531,12 +531,24 @@ h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--text); let
 .m-big-wrap { margin-top: 2px; }
 .vellum.is-focused .m-big-all { display: none; }
 .vellum:not(.is-focused) .m-big-one { display: none; }
-.m-inc-pill {
+.m-mode-btn {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
-  padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  min-height: 36px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
   color: var(--muted); background: var(--ink-soft); border: 1px solid var(--vellum-line);
+  white-space: nowrap;
 }
-.m-inc-pill .pos { font-weight: 700; }
+.m-mode-btn:active, .m-mode-btn.is-pressed { transform: scale(.96); }
+.m-mode-btn .pos, .m-mode-btn .m-mode-val { font-weight: 700; }
+.m-mode-btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--green) 36%, var(--vellum-line));
+  background: var(--green-soft);
+  color: var(--text);
+}
+.vellum.month.is-income .m-big { color: var(--green); }
+.vellum.month.is-income .m-big small { color: color-mix(in srgb, var(--green) 78%, var(--muted)); }
+.vellum.month.is-income .m-col:not(.rest) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--green) 88%, #fff 12%) 0%, var(--green) 100%);
+}
 .m-clear {
   margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
   border: 1px solid var(--vellum-line); background: var(--ink-soft); color: var(--text);
@@ -735,7 +747,9 @@ button.fb-row:active { transform: scale(.985); }
   font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
   background: var(--dream-surf); border: 1px solid var(--dream-line); color: var(--muted);
 }
+.day-sums { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .day-exp { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.day-inc { font-size: 12.5px; font-weight: 600; color: var(--green); }
 .type-filters {
   position: relative; z-index: 1;   /* ดู .rail: กันไม่ให้ #list-results ด้านล่างถูกแยกเป็น Overlap GPU layer ยาวทั้งหน้า */
   display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
@@ -752,6 +766,34 @@ button.fb-row:active { transform: scale(.985); }
   border-color: var(--dock-pill-border);
   color: var(--dock-active); box-shadow: 0 3px 10px rgba(8, 14, 34, .22);
 }
+.list-subfilters {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+  overflow-x: auto; scrollbar-width: none; padding: 2px 0;
+}
+.list-subfilters::-webkit-scrollbar { display: none; }
+.sf-sel {
+  flex: 1 1 0; min-width: 112px; min-height: 36px; padding: 0 28px 0 11px;
+  border-radius: 999px; border: 1px solid var(--dream-line);
+  background-color: var(--dream-surf); color: var(--text);
+  font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-xs);
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 15px, calc(100% - 9px) 15px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+.sf-sel.is-active {
+  border-color: color-mix(in srgb, var(--pig) 48%, var(--dream-line));
+  background-color: color-mix(in srgb, var(--pig) 12%, var(--dream-surf));
+}
+.sf-clear {
+  flex: none; min-height: 36px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid var(--dream-line); background: var(--ink-soft); color: var(--text);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.sf-clear:active, .sf-clear.is-pressed { transform: scale(.95); }
 /* ---------- ลำธารความฝันและธรรมชาติรายวัน (กรอบออร์แกนิกขอบแสงออโรรา ไร้ mask/backdrop-filter = ลื่น 120Hz) ---------- */
 .dream-stream {
   position: relative; display: grid; gap: 18px; padding-left: 20px;
@@ -846,6 +888,26 @@ button.fb-row:active { transform: scale(.985); }
   opacity: .78;
 }
 .db-axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 5px; padding: 0 1px; }
+.dream-garden.is-income {
+  border-color: color-mix(in srgb, var(--green) 32%, var(--dream-line));
+}
+.dream-garden.is-income .m-big { color: var(--green); }
+.dream-garden.is-income .m-big small { color: color-mix(in srgb, var(--green) 78%, var(--muted)); }
+.dream-garden.is-income .db:not(.zero):not(.today) i {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--green) 78%, #fff 22%) 0%, var(--green) 100%);
+}
+.dream-garden.is-income .db:not(.zero):not(.today) i::after {
+  background: color-mix(in srgb, var(--green) 42%, #fff 58%);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--green) 72%, transparent);
+}
+.dream-garden.is-income .dg-water {
+  background: linear-gradient(90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--green) 68%, transparent) 25%,
+    color-mix(in srgb, var(--green) 88%, #fff 12%) 55%,
+    color-mix(in srgb, var(--green) 62%, transparent) 82%,
+    transparent 100%);
+}
 
 .link {
   display: inline-flex; align-items: center; gap: 3px;
@@ -1579,6 +1641,16 @@ body.sheet-open .fab .bh-warp { display: none; }
 }
 .keypad .save small { font-size: 12.5px; font-weight: 600; opacity: .82; }
 .keypad .save:disabled { opacity: .45; }
+.keypad.has-more .save-more {
+  grid-column: 4; grid-row: 1;
+  min-height: 52px; padding: 0 8px; border-radius: 16px;
+  font-size: 14px; font-weight: 700; white-space: nowrap;
+  color: var(--pig);
+  border-color: color-mix(in srgb, var(--pig) 34%, var(--border-card));
+  background: color-mix(in srgb, var(--pig) 10%, var(--surface-2));
+  box-shadow: 0 1px 0 var(--line);
+}
+.keypad.has-more .save { grid-column: 4; grid-row: 2 / span 3; }
 .sheet.typing .keypad { display: none; }
 .sheet.typing .amount-display { font-size: 32px; min-height: 40px; }
 
@@ -1678,7 +1750,7 @@ body.sheet-anim #main, body.sheet-open #main { will-change: transform, opacity; 
 }
 
 body::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; background: #000; opacity: 0; pointer-events: none;
+  content: ""; position: fixed; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none;
 }
 body.sheet-open::before { opacity: 1; }
 body.sheet-open.sheet-covered .sky, body.sheet-open.sheet-covered #main { opacity: 0; }
@@ -1918,7 +1990,7 @@ body.sheet-open.sheet-covered.via-fab .dock { opacity: 0; visibility: hidden; po
 }
 /* พื้นฟ้า + ดาวไกล + ทางช้างเผือก = เลเยอร์นิ่งชั้นเดียว (วาดครั้งเดียว) ชั้นที่ขยับมีแค่ดาวใกล้ (.sky-near) กับของเล็ก ๆ
    งบเลเยอร์: ท้องฟ้าทั้งหมดรวม ~2.5 เท่าของจอ (เคยมี 4 ชั้นดาวสูงกว่าจอ รวม ~7 เท่า มือถือจริงเลื่อนกระตุก) วัดด้วย LayerTree ก่อนเพิ่มชั้นใหม่ */
-.sky { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 /* พื้นฟ้านิ่งแยกเป็นเลเยอร์ของตัวเอง (will-change) ห้ามมีของที่เปลี่ยนอยู่ในนี้: ถ้าอยู่เลเยอร์เดียวกับของประจำหน้า/ดาวตก
    ทุกครั้งที่ของพวกนั้นจางเข้าออก การ์ดจอต้องวาดพื้นฟ้าทั้งจอใหม่ (วัดได้ ~330ms ตอนสลับไปหน้ากระเป๋า มือถือสลับแท็บกระตุก) */
 .sky-base { position: absolute; inset: 0; overflow: hidden; will-change: transform; background: var(--img-far) 0 0 / 300px 300px repeat, var(--sky-bg); }
@@ -2062,7 +2134,30 @@ body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="
     body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="wallets"] .o-wallets {
       animation-name: sky-rise; animation-timeline: scroll(root block); animation-timing-function: linear; animation-fill-mode: both; animation-range: 0px 1400px;
     }
-    /* หลุมดำ (วงโฟตอน + พลาสมา + จาน 3D + เกลียวแสงดาวดูด + แสงสะท้อนขอบบาร์) หมุนไปข้างหน้าทิศทางเดียวตลอดใน scrollChrome() ของ app.js */
+    /* หลุมดำ/ดวงอาทิตย์/วงโคจร o1–o3/ดวงจันทร์ หมุนด้วย GPU scroll-driven animation (ส่วนที่ไม่รองรับจะ fallback ไปใช้ JS ใน scrollChrome()/applyOrbitAngles(), ไม่หมุน .o4) */
+    .bh-ring, .bh-lensing, .bhole .bh-swirl,
+    .hero-sun .sun-rays, .sun-plasma, .sun-gran,
+    .hero-orbits .o1, .hero-orbits .o2, .hero-orbits .o3,
+    #moon-halo-ring, #moon-tide-arcs {
+      animation-timeline: scroll(root block);
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-range: 0px 48000px;
+    }
+    .bh-ring { animation-name: spin-cw; animation-iteration-count: 100; }
+    .bh-lensing { animation-name: spin-ccw; animation-iteration-count: 45; }
+    .bhole .bh-swirl { animation-name: swirl-ccw; animation-iteration-count: 75; }
+    .hero-sun .sun-rays { animation-name: spin-cw; animation-iteration-count: 23; }
+    .sun-plasma { animation-name: spin-ccw; animation-iteration-count: 35; }
+    .sun-gran { animation-name: spin-cw; animation-iteration-count: 28; }
+    .hero-orbits .o1 { animation-name: spin-cw; animation-iteration-count: 45; }
+    .hero-orbits .o2 { animation-name: spin-cw; animation-iteration-count: 29; }
+    .hero-orbits .o3 { animation-name: spin-cw; animation-iteration-count: 19; }
+    #moon-halo-ring { animation-name: spin-cw; animation-iteration-count: 19; }
+    #moon-tide-arcs { animation-name: spin-ccw; animation-iteration-count: 29; }
+    @keyframes spin-cw { from { rotate: 0deg; } to { rotate: 360deg; } }
+    @keyframes spin-ccw { from { rotate: 0deg; } to { rotate: -360deg; } }
+    @keyframes swirl-ccw { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
     /* คลื่นน้ำทะเลในบาร์เมนูไหลสวนทางกันตามการเลื่อนจอ (วนทุก 1 คาบ 180px เนียนไร้รอยต่อ) */
     .dock-tide .dt-w1 { animation-name: tide-a; animation-range: 0px 48000px; animation-iteration-count: 110; }
     .dock-tide .dt-w2 { animation-name: tide-b; animation-range: 0px 48000px; animation-iteration-count: 165; }

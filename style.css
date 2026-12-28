@@ -2134,30 +2134,7 @@ body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="
     body[data-view="home"] .o-home, body[data-view="list"] .o-list, body[data-view="wallets"] .o-wallets {
       animation-name: sky-rise; animation-timeline: scroll(root block); animation-timing-function: linear; animation-fill-mode: both; animation-range: 0px 1400px;
     }
-    /* หลุมดำ/ดวงอาทิตย์/วงโคจร o1–o3/ดวงจันทร์ หมุนด้วย GPU scroll-driven animation (ส่วนที่ไม่รองรับจะ fallback ไปใช้ JS ใน scrollChrome()/applyOrbitAngles(), ไม่หมุน .o4) */
-    .bh-ring, .bh-lensing, .bhole .bh-swirl,
-    .hero-sun .sun-rays, .sun-plasma, .sun-gran,
-    .hero-orbits .o1, .hero-orbits .o2, .hero-orbits .o3,
-    #moon-halo-ring, #moon-tide-arcs {
-      animation-timeline: scroll(root block);
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-range: 0px 48000px;
-    }
-    .bh-ring { animation-name: spin-cw; animation-iteration-count: 100; }
-    .bh-lensing { animation-name: spin-ccw; animation-iteration-count: 45; }
-    .bhole .bh-swirl { animation-name: swirl-ccw; animation-iteration-count: 75; }
-    .hero-sun .sun-rays { animation-name: spin-cw; animation-iteration-count: 23; }
-    .sun-plasma { animation-name: spin-ccw; animation-iteration-count: 35; }
-    .sun-gran { animation-name: spin-cw; animation-iteration-count: 28; }
-    .hero-orbits .o1 { animation-name: spin-cw; animation-iteration-count: 45; }
-    .hero-orbits .o2 { animation-name: spin-cw; animation-iteration-count: 29; }
-    .hero-orbits .o3 { animation-name: spin-cw; animation-iteration-count: 19; }
-    #moon-halo-ring { animation-name: spin-cw; animation-iteration-count: 19; }
-    #moon-tide-arcs { animation-name: spin-ccw; animation-iteration-count: 29; }
-    @keyframes spin-cw { from { rotate: 0deg; } to { rotate: 360deg; } }
-    @keyframes spin-ccw { from { rotate: 0deg; } to { rotate: -360deg; } }
-    @keyframes swirl-ccw { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+    /* หลุมดำ (วงโฟตอน + พลาสมา + จาน 3D + เกลียวแสงดาวดูด + แสงสะท้อนขอบบาร์) + ดวงอาทิตย์/วงโคจร/วงแหวนดวงจันทร์ หมุนไปข้างหน้าทิศทางเดียวตลอดใน scrollChrome() ของ app.js */
     /* คลื่นน้ำทะเลในบาร์เมนูไหลสวนทางกันตามการเลื่อนจอ (วนทุก 1 คาบ 180px เนียนไร้รอยต่อ) */
     .dock-tide .dt-w1 { animation-name: tide-a; animation-range: 0px 48000px; animation-iteration-count: 110; }
     .dock-tide .dt-w2 { animation-name: tide-b; animation-range: 0px 48000px; animation-iteration-count: 165; }

@@ -679,7 +679,7 @@ def main():
             run_test("v2.14.0 + จดต่อ saves 2 entries without closing sheet", _v214_save_and_add_another)
 
             # 14. CDP GPU Layer Budget Assertion (settled views, DPR 3)
-            # Note: home restored to 12.5x budget (with .hero z-index:2 + tighter shadow, .sky z-index:0, body::before z-index:1, main z-index:2, all 11 GPU scroll-driven animations active)
+            # Note: home uses 12.5x budget (with .hero z-index:2 + tighter shadow, .sky z-index:0, body::before z-index:1, main z-index:2; rings rotate one-way via scrollChrome())
             def _gpu_layer_budget():
                 for view, max_area in [("home", 12.5), ("list", 8.0), ("wallets", 8.0)]:
                     ctx = browser.new_context(

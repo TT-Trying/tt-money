@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 60 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.14.0';
+const APP_VERSION = '2.14.1';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -53,7 +53,6 @@ const readHistCache = () => {
 };
 const clone = (o) => (o == null ? o : (typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o))));
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-const HAS_SCROLL_TL = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
 const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) { /* ignore */ } };
 
 const S = {
@@ -972,7 +971,7 @@ function getMoonDom() {
 }
 const moonReflexEl = () => getMoonDom().mr;
 function applyOrbitAngles() {
-  if (!orbitRefs || reduceMotion() || HAS_SCROLL_TL) return;
+  if (!orbitRefs || reduceMotion()) return;
   const d = orbitDist;
   orbitRefs.o1.style.rotate = (d * 0.34).toFixed(2) + 'deg';
   orbitRefs.o2.style.rotate = (d * 0.22).toFixed(2) + 'deg';
@@ -3796,7 +3795,7 @@ $('#sheet').addEventListener('focusout', () => {
     el.style.opacity = op.toFixed(3);
   };
   const applyBhScroll = () => {
-    if (reduceMotion() || HAS_SCROLL_TL) return;
+    if (reduceMotion()) return;
     const d = bhDist;
     const rDeg = (d * 0.75).toFixed(2) + 'deg';        // 1 รอบ/480px ตามเข็ม
     const lDeg = (-d * 0.338).toFixed(2) + 'deg';      // 1 รอบ/1066px ทวนเข็ม
@@ -3819,7 +3818,7 @@ $('#sheet').addEventListener('focusout', () => {
     }
   };
   const dock = $('.dock'), top = $('.top');
-  if (!HAS_SCROLL_TL) applyBhScroll();
+  applyBhScroll();
   window.addEventListener('scroll', () => {
     if (ticking) return;
     ticking = true;
@@ -3830,7 +3829,7 @@ $('#sheet').addEventListener('focusout', () => {
         else if (y < lastY - 6 || y < 40) dock.classList.remove('mini');
       }
       if (top) top.classList.toggle('scrolled', y > 4);
-      if (!HAS_SCROLL_TL && S.view === lastView && !sheetOpen() && !reduceMotion()) {
+      if (S.view === lastView && !sheetOpen() && !reduceMotion()) {
         const dy = Math.abs(y - lastY);
         if (dy > 0) {
           const step = Math.min(dy, 120);

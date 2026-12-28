@@ -8,7 +8,7 @@
  *  - Polling: ดึงข้อมูลใหม่ทุก 60 วิ ตอนเปิดแอพอยู่ (แก้ใน Google Sheet ตรง ๆ ก็เห็นเอง)
  */
 
-const APP_VERSION = '2.13.1';
+const APP_VERSION = '2.14.0';
 const TYPE_LABEL = { Expense: 'รายจ่าย', Income: 'รายรับ', Transfer: 'โอนย้าย' };
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -53,6 +53,7 @@ const readHistCache = () => {
 };
 const clone = (o) => (o == null ? o : (typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o))));
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const HAS_SCROLL_TL = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
 const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) { /* ignore */ } };
 
 const S = {
@@ -87,6 +88,9 @@ const S = {
   hideBal: !!LS.get('ttm_hide', false),
   bhWarp: !!LS.get('ttm_bh_warp', false),
   typeFilter: 'all',
+  homeMonthMode: 'Expense',
+  walletFilter: '',
+  catFilter: '',
   openWallets: new Set(),  // กระเป๋าที่กางอยู่ (คงไว้หลังรีเฟรช)
   drafts: {},              // ค่าที่พิมพ์ค้างในหน้ากระเป๋า (ไม่หายเมื่อหน้ารีเฟรชเอง)
   notBill: Array.isArray(LS.get('ttm_notbill', [])) ? LS.get('ttm_notbill', []).filter((k) => typeof k === 'string') : [],   // key รายการที่เจ้าของกด "ไม่ใช่บิล" (เก็บในเครื่องนี้)
@@ -225,7 +229,16 @@ function txIntoBoot(b, t, sign) {
       if (!c) { c = { category: t.category, amount: 0 }; sm.expenseByCategory.push(c); }
       c.amount = round2(c.amount + v);
       sm.expenseByCategory = sm.expenseByCategory.filter((x) => x.amount > 0.004).sort((a, z) => z.amount - a.amount);
-    } else if (t.type === 'Income') sm.incomeTotal = round2(Number(sm.incomeTotal || 0) + amt * sign);
+    } else if (t.type === 'Income') {
+      const v = amt * sign;
+      sm.incomeTotal = round2(Number(sm.incomeTotal || 0) + v);
+      if (Array.isArray(sm.incomeByCategory)) {
+        let c = sm.incomeByCategory.find((x) => x.category === t.category);
+        if (!c) { c = { category: t.category, amount: 0 }; sm.incomeByCategory.push(c); }
+        c.amount = round2(c.amount + v);
+        sm.incomeByCategory = sm.incomeByCategory.filter((x) => x.amount > 0.004).sort((a, z) => z.amount - a.amount);
+      }
+    }
   }
   b.recent = upsertTx(b.recent, t, sign, 8);
 }
@@ -598,7 +611,7 @@ function dataSig() {
 }
 function viewSig(cur) {
   const now = new Date();   // คำทัก/วันที่/ระดับน้ำทะเล/แสงแดดเปลี่ยนตามเวลา แม้ข้อมูลไม่เปลี่ยน
-  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) + ':' + now.getHours() + ':' + homeDataSig() : '', cur === 'list' ? S.typeFilter + ':' + now.getHours() : '', cur === 'wallets' ? (S.bhWarp ? 'w1' : 'w0') : ''].join('|');
+  return [cur, dataSig(), S.queue.length, !!S.installEvt, greeting(now), now.toDateString(), cur === 'home' ? moonText(now) + ':' + now.getHours() + ':' + S.homeMonthMode + ':' + homeDataSig() : '', cur === 'list' ? S.typeFilter + ':' + S.walletFilter + ':' + S.catFilter + ':' + now.getHours() : '', cur === 'wallets' ? (S.bhWarp ? 'w1' : 'w0') : ''].join('|');
 }
 function render(opts) {
   opts = opts || {};
@@ -959,7 +972,7 @@ function getMoonDom() {
 }
 const moonReflexEl = () => getMoonDom().mr;
 function applyOrbitAngles() {
-  if (!orbitRefs || reduceMotion()) return;
+  if (!orbitRefs || reduceMotion() || HAS_SCROLL_TL) return;
   const d = orbitDist;
   orbitRefs.o1.style.rotate = (d * 0.34).toFixed(2) + 'deg';
   orbitRefs.o2.style.rotate = (d * 0.22).toFixed(2) + 'deg';
@@ -1306,11 +1319,28 @@ function walletRail(ws) {
     h('div', { class: 'rail' }, cards));
 }
 
+function incomeCatsFor(sm) {
+  if (sm && Array.isArray(sm.incomeByCategory)) return sm.incomeByCategory;
+  const m = sm && sm.month;
+  if (!m) return [];
+  const L = deriveListFor(m);
+  const src = (L && Array.isArray(L.items)) ? L.items : ((S.boot && S.boot.recent) || []);
+  const map = {};
+  for (const t of src) {
+    if (t.type !== 'Income' || normDT(t.dateTime).slice(0, 7) !== m) continue;
+    const cat = t.category || 'อื่น ๆ';
+    map[cat] = round2((map[cat] || 0) + Number(t.amount || 0));
+  }
+  return Object.keys(map).map((k) => ({ category: k, amount: map[k] })).sort((a, z) => z.amount - a.amount);
+}
+
 // สรุปเดือน: กระดาษไขเขียนแบบโปร่งแสง + เสาวัดระดับแนวตั้ง (แตะเสาหมวดเพื่อดูยอดและไฮไลต์เชื่อมกับไทม์ไลน์ล่าสุดด้านล่าง)
 function monthCard(sm) {
   if (!sm || !sm.month) return null;
   const [, mo] = sm.month.split('-').map(Number);
-  const cats = sm.expenseByCategory || [];
+  const mode = S.homeMonthMode === 'Income' ? 'Income' : 'Expense';
+  const isInc = mode === 'Income';
+  const cats = isInc ? incomeCatsFor(sm) : (sm.expenseByCategory || []);
   const tot = cats.reduce((s, c) => s + c.amount, 0) || 1;
   const top = cats.slice(0, 5);
   const restCats = cats.slice(5);
@@ -1319,20 +1349,34 @@ function monthCard(sm) {
   if (rest > 0) segs.push({ name: 'อื่น ๆ', amount: rest, hue: null, match: restCats.map((c) => c.category) });
   const maxAmt = segs.reduce((m, s) => Math.max(m, s.amount), 0) || 1;
   const monthName = TH_MONTHS_FULL[mo - 1];
+  const baseEye = `${monthName} · ${isInc ? 'รับเข้า' : 'ใช้ไป'}`;
 
-  const eyeText = h('span', null, `${monthName} · ใช้ไป`);
+  const eyeText = h('span', null, baseEye);
   const fDot = h('span', { class: 'm-fdot', hidden: true, 'aria-hidden': 'true' });
   const clearBtn = h('button', { type: 'button', class: 'm-clear', hidden: true, onclick: () => focusHomeCat(null) }, 'ทั้งหมด');
-  const oneAmt = h('span', { class: 'bal' }, '');
+  const oneAmt = h('span', { class: 'bal' + (isInc ? ' pos' : '') }, '');
   const oneWrap = h('div', { class: 'm-big m-big-one num' }, h('small', null, '฿'), oneAmt);
-  const allWrap = h('div', { class: 'm-big m-big-all num', 'data-flash': '' }, h('small', null, '฿'), tw('exp', Number(sm.expenseTotal || 0), 'bal'));
+  const totalVal = Number(isInc ? sm.incomeTotal : sm.expenseTotal) || 0;
+  const allWrap = h('div', { class: 'm-big m-big-all num', 'data-flash': '' }, h('small', null, '฿'), tw(isInc ? 'inc' : 'exp', totalVal, isInc ? 'pos bal' : 'bal'));
+  const modeBtn = h('button', {
+    type: 'button', class: 'm-mode-btn num', 'aria-pressed': String(isInc),
+    'aria-label': isInc ? 'สลับไปดูสรุปรายจ่าย' : 'สลับไปดูสรุปรายรับ',
+    'data-flash': '',
+    onclick: () => {
+      buzz(6);
+      S.homeMonthMode = isInc ? 'Expense' : 'Income';
+      render();
+    }
+  }, isInc
+    ? ['จ่าย ', h('span', { class: 'm-mode-val bal' }, money(Number(sm.expenseTotal || 0)))]
+    : ['รับ +', h('span', { class: 'pos bal' }, money(Number(sm.incomeTotal || 0)))]);
 
-  const sec = h('section', { class: 'vellum month', 'data-month-name': monthName },
+  const sec = h('section', { class: 'vellum month' + (isInc ? ' is-income' : ''), 'data-month-name': monthName, 'data-mode': mode },
     h('div', { class: 'm-top' },
       h('div', null,
         h('div', { class: 'm-eyebrow' }, fDot, eyeText, clearBtn),
         h('div', { class: 'm-big-wrap' }, allWrap, oneWrap)),
-      h('span', { class: 'm-inc-pill num', 'data-flash': '' }, 'รับ ', tw('inc', Number(sm.incomeTotal || 0), 'pos bal'))),
+      modeBtn),
     cats.length ? [
       h('div', { class: 'm-stage', style: `--cols:${segs.length}` },
         segs.map((s, idx) => {
@@ -1349,8 +1393,8 @@ function monthCard(sm) {
           h('span', { class: 'm-val num bal' }, money(s.amount)));
         })),
       h('p', { class: 'm-hint' }, 'แตะแท่งหมวดเพื่อเชื่อมดูรายการล่าสุด')
-    ] : h('p', { class: 'muted' }, 'ยังไม่มีรายจ่ายเดือนนี้'));
-  sec._refs = { eyeText, fDot, clearBtn, oneAmt, oneWrap, tot, monthName };
+    ] : h('p', { class: 'muted' }, isInc ? 'ยังไม่มีรายรับเดือนนี้' : 'ยังไม่มีรายจ่ายเดือนนี้'));
+  sec._refs = { eyeText, fDot, clearBtn, oneAmt, oneWrap, tot, monthName, mode, baseEye };
   return sec;
 }
 
@@ -1362,7 +1406,8 @@ function focusHomeCat(seg) {
   const cur = sec.dataset.focus || '';
   const next = seg && seg.name !== cur ? seg : null;
   buzz(6);
-  const { eyeText, fDot, clearBtn, oneAmt, oneWrap, tot, monthName } = sec._refs;
+  const { eyeText, fDot, clearBtn, oneAmt, oneWrap, tot, monthName, mode, baseEye } = sec._refs;
+  const matchType = mode || sec.dataset.mode || 'Expense';
   sec.dataset.focus = next ? next.name : '';
   sec.classList.toggle('is-focused', !!next);
   sec.querySelectorAll('.m-pil').forEach((b) => {
@@ -1380,7 +1425,7 @@ function focusHomeCat(seg) {
     oneAmt.textContent = money(next.amount);
     springEl(oneWrap, [{ transform: 'translate3d(0, 4px, 0)', opacity: .55 }, { transform: 'none', opacity: 1 }], 240);
   } else {
-    eyeText.textContent = `${monthName} · ใช้ไป`;
+    eyeText.textContent = baseEye || `${monthName} · ใช้ไป`;
     fDot.hidden = true;
     clearBtn.hidden = true;
   }
@@ -1399,7 +1444,7 @@ function focusHomeCat(seg) {
   let hits = 0;
   tl.classList.add('is-filtering');
   rows.forEach((r) => {
-    const ok = r.dataset.type === 'Expense' && set.has(r.dataset.cat);
+    const ok = r.dataset.type === matchType && set.has(r.dataset.cat);
     r.classList.toggle('is-match', ok);
     if (ok) hits++;
   });
@@ -1709,6 +1754,49 @@ function txMatches(t, words) {
   }
   return gsMatch(words, hay);
 }
+function matchesListFilters(t) {
+  if (S.typeFilter !== 'all' && t.type !== S.typeFilter) return false;
+  if (S.walletFilter && t.wallet !== S.walletFilter && t.toWallet !== S.walletFilter) return false;
+  if (S.catFilter && (t.category || '') !== S.catFilter) return false;
+  return true;
+}
+function listCategoryOptions(items) {
+  const set = new Set();
+  const cats = (S.boot && S.boot.categories) || [];
+  for (const c of cats) {
+    if (S.typeFilter === 'all' || c.type === S.typeFilter) set.add(c.category);
+  }
+  for (const t of (items || [])) {
+    if ((S.typeFilter === 'all' || t.type === S.typeFilter) && t.category) set.add(t.category);
+  }
+  if (S.catFilter) set.add(S.catFilter);
+  return [...set].sort((a, z) => a.localeCompare(z, 'th'));
+}
+function syncListSubfilters(items) {
+  const row = $('#v-list .list-subfilters');
+  if (!row) return;
+  const wSel = row.querySelector('[data-sf="wallet"]');
+  const cSel = row.querySelector('[data-sf="cat"]');
+  const clr = row.querySelector('.sf-clear');
+  if (wSel) {
+    const names = walletNames();
+    if (S.walletFilter && !names.includes(S.walletFilter)) names.push(S.walletFilter);
+    wSel.replaceChildren(
+      h('option', { value: '' }, 'ทุกกระเป๋า'),
+      ...names.map((n) => h('option', { value: n }, n)));
+    wSel.value = S.walletFilter;
+    wSel.classList.toggle('is-active', !!S.walletFilter);
+  }
+  if (cSel) {
+    const cats = listCategoryOptions(items);
+    cSel.replaceChildren(
+      h('option', { value: '' }, 'ทุกหมวด'),
+      ...cats.map((c) => h('option', { value: c }, c)));
+    cSel.value = S.catFilter;
+    cSel.classList.toggle('is-active', !!S.catFilter);
+  }
+  if (clr) clr.hidden = !(S.walletFilter || S.catFilter);
+}
 function groupByDay(items) {
   const groups = [];
   for (const t of items) {
@@ -1718,14 +1806,18 @@ function groupByDay(items) {
   }
   const days = groups.map((g) => {
     const dayExp = round2(g.items.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
+    const dayInc = round2(g.items.filter((t) => t.type === 'Income').reduce((s, t) => s + Number(t.amount || 0), 0));
     const y = g.d.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + g.d.slice(0, 4) : '';
     const lead = g.items.find((t) => t.type === 'Expense') || g.items[0];
     const hue = lead && lead.type !== 'Transfer' ? catHue(lead.category) : null;
+    const sums = (dayExp || dayInc) ? h('span', { class: 'day-sums' },
+      dayInc ? h('span', { class: 'day-inc num' }, 'รับ +', h('span', { class: 'pos bal' }, money(dayInc))) : null,
+      dayExp ? h('span', { class: 'day-exp num' }, 'จ่าย ', h('span', { class: 'bal' }, money(dayExp))) : null) : null;
     return h('section', { class: 'dream-day', id: 'day-' + g.d, style: hue === null ? null : `--h:${hue}` },
       h('i', { class: 'dd-node', 'aria-hidden': 'true' }),
       h('div', { class: 'day-bloom' },
         h('span', { class: 'day-meta' }, h('span', { class: 'day-lbl' }, dayLabel(g.d) + y), h('span', { class: 'day-cnt num' }, `${g.items.length}`)),
-        dayExp ? h('span', { class: 'day-exp num' }, 'จ่าย ', h('span', { class: 'bal' }, money(dayExp))) : null),
+        sums),
       h('div', { class: 'dd-card' },
         h('ul', { class: 'tx-list' }, g.items.map((t) => txItem(t, { del: true })))));
   });
@@ -1766,7 +1858,7 @@ function renderList() {
   const filters = h('div', { class: 'type-filters', role: 'group', 'aria-label': 'กรองตามประเภท' },
     LIST_FILTERS.map(([k, lbl]) => h('button', {
       type: 'button', class: 'tf-chip', 'aria-pressed': String(S.typeFilter === k),
-      onclick: (e) => {
+      onclick: () => {
         if (S.typeFilter === k) return;
         buzz(5);
         S.typeFilter = k;
@@ -1776,7 +1868,24 @@ function renderList() {
         fillListResults();
       }
     }, lbl)));
-  el.replaceChildren(head, solarStrip, bar, filters, h('div', { id: 'list-results', class: 'list-results' }));
+  const saveListSig = () => {
+    S.viewKey = S.viewKey || {};
+    S.viewKey.list = S.lastKey = viewSig('list');
+  };
+  const wSel = h('select', {
+    class: 'sf-sel', 'data-sf': 'wallet', 'aria-label': 'กรองตามกระเป๋า',
+    onchange: (e) => { buzz(5); S.walletFilter = e.target.value; saveListSig(); fillListResults(); }
+  });
+  const cSel = h('select', {
+    class: 'sf-sel', 'data-sf': 'cat', 'aria-label': 'กรองตามหมวด',
+    onchange: (e) => { buzz(5); S.catFilter = e.target.value; saveListSig(); fillListResults(); }
+  });
+  const sfClear = h('button', {
+    type: 'button', class: 'sf-clear', hidden: !(S.walletFilter || S.catFilter),
+    onclick: () => { buzz(5); S.walletFilter = ''; S.catFilter = ''; saveListSig(); fillListResults(); }
+  }, 'ล้าง');
+  const subfilters = h('div', { class: 'list-subfilters', role: 'group', 'aria-label': 'กรองตามกระเป๋าและหมวด' }, wSel, cSel, sfClear);
+  el.replaceChildren(head, solarStrip, bar, filters, subfilters, h('div', { id: 'list-results', class: 'list-results' }));
   return fillListResults();
 }
 
@@ -1785,9 +1894,14 @@ function fillListResults() {
   const box = $('#list-results');
   if (!box) return true;
   const q = (S.q || '').trim().toLowerCase();
-  if (q) return fillSearch(box, gsWords(q));
+  if (q) {
+    const curL = deriveListFor(S.month);
+    syncListSubfilters(curL ? curL.items : []);
+    return fillSearch(box, gsWords(q));
+  }
   S.list = deriveListFor(S.month);
   if (!S.list) {
+    syncListSubfilters([]);
     if (S.listErr[S.month]) {
       box.replaceChildren(h('div', { class: 'card stack' }, h('p', { class: 'err' }, S.listErr[S.month]),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { delete S.listErr[S.month]; render(); loadList(S.month); } }, 'ลองใหม่')));
@@ -1797,45 +1911,65 @@ function fillListResults() {
     return false;
   }
   const allItems = S.list.items;
+  syncListSubfilters(allItems);
   if (!allItems.length) {
     box.replaceChildren(h('div', { class: 'empty' }, h('div', { class: 'empty-ico' }, uiIcon('ledger', 22)), h('p', { class: 'muted' }, 'ไม่มีรายการในเดือนนี้')));
     return true;
   }
-  const items = S.typeFilter === 'all' ? allItems : allItems.filter((t) => t.type === S.typeFilter);
+  const items = allItems.filter(matchesListFilters);
   if (!items.length) {
+    const hasSub = !!(S.walletFilter || S.catFilter);
+    const msg = hasSub ? 'ไม่มีรายการที่ตรงกับตัวกรอง' : `ไม่มีรายการประเภท${TYPE_LABEL[S.typeFilter] || ''}ในเดือนนี้`;
     box.replaceChildren(h('div', { class: 'empty' }, h('div', { class: 'empty-ico' }, uiIcon('ledger', 22)),
-      h('p', { class: 'muted' }, `ไม่มีรายการประเภท${TYPE_LABEL[S.typeFilter] || ''}ในเดือนนี้`)));
+      h('p', { class: 'muted' }, msg)));
     return true;
   }
-  const exp = round2(allItems.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
+  const baseForBars = (S.walletFilter || S.catFilter) ? items : allItems;
+  const exp = round2(baseForBars.filter((t) => t.type === 'Expense').reduce((s, t) => s + share(t), 0));
+  const inc = round2(baseForBars.filter((t) => t.type === 'Income').reduce((s, t) => s + Number(t.amount || 0), 0));
   const nodes = groupByDay(items);
-  if (S.typeFilter === 'all' || S.typeFilter === 'Expense') nodes.unshift(dayBars(allItems, exp));
+  if (S.typeFilter === 'Income') nodes.unshift(dayBars(baseForBars, inc, 'Income'));
+  else if (S.typeFilter === 'all') nodes.unshift(dayBars(baseForBars, exp, 'Expense', inc));
+  else if (S.typeFilter === 'Expense') nodes.unshift(dayBars(baseForBars, exp, 'Expense'));
   box.replaceChildren(...nodes);
   return true;
 }
 
 // สวนก้านแสงรายวัน: งอกจากผิวน้ำสีประจำวัน แตะก้านแล้วเลื่อนไปวันนั้น
-function dayBars(items, exp) {
+function dayBars(items, total, mode, extraInc) {
+  const isInc = mode === 'Income';
   const [y, m] = S.month.split('-').map(Number);
   const dim = new Date(y, m, 0).getDate();
   const per = Array(dim + 1).fill(0);
-  for (const t of items) if (t.type === 'Expense') per[Number(normDT(t.dateTime).slice(8, 10))] += share(t);
+  for (const t of items) {
+    if (isInc) {
+      if (t.type === 'Income') per[Number(normDT(t.dateTime).slice(8, 10))] += Number(t.amount || 0);
+    } else if (t.type === 'Expense') {
+      per[Number(normDT(t.dateTime).slice(8, 10))] += share(t);
+    }
+  }
   const max = Math.max(1, ...per);
   const today = ymdOf(new Date());
   const days = [];
   for (let d = 1; d <= dim; d++) days.push(d);
-  const avg = exp / Math.max(1, S.month === curMonth() ? new Date().getDate() : dim);
-  return h('section', { class: 'dream-garden' },
+  const avg = total / Math.max(1, S.month === curMonth() ? new Date().getDate() : dim);
+  const metaKids = [`${items.length} รายการ`, h('br'), 'เฉลี่ย ', h('span', { class: 'bal' }, money(Math.round(avg))), '/วัน'];
+  if (!isInc && extraInc > 0) {
+    metaKids.push(h('br'), h('span', { class: 'pos' }, 'รับ +฿', h('span', { class: 'bal' }, money(extraInc))));
+  }
+  return h('section', { class: 'dream-garden' + (isInc ? ' is-income' : '') },
     h('div', { class: 'db-head' },
-      h('div', null, h('span', { class: 'eyebrow' }, 'ใช้ไปทั้งเดือน'), h('div', { class: 'm-big num' }, h('small', null, '฿'), tw('lexp:' + S.month, exp, 'bal'))),
-      h('div', { class: 'db-meta num' }, `${items.length} รายการ`, h('br'), 'เฉลี่ย ', h('span', { class: 'bal' }, money(Math.round(avg))), '/วัน')),
+      h('div', null,
+        h('span', { class: 'eyebrow' }, isInc ? 'รับทั้งเดือน' : 'ใช้ไปทั้งเดือน'),
+        h('div', { class: 'm-big num' }, h('small', null, '฿'), tw((isInc ? 'linc:' : 'lexp:') + S.month, total, isInc ? 'pos bal' : 'bal'))),
+      h('div', { class: 'db-meta num' }, ...metaKids)),
     h('div', { class: 'dg-meadow' },
       h('div', { class: 'db-bars', style: `--n:${dim}` }, days.map((d) => {
         const ymd = `${S.month}-${pad(d)}`;
         const v = per[d];
         return h('button', { type: 'button', class: 'db' + (ymd === today ? ' today' : '') + (v ? '' : ' zero'), style: `--v:${(v / max).toFixed(3)};--d:${d}`,
-          'aria-label': `${d} ${TH_MONTHS[m - 1]} จ่าย ${money(v)}`,
-          onclick: () => { const sec = document.getElementById('day-' + ymd); if (sec) { buzz(5); sec.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); springEl(sec, [{ transform: 'scale(.985)' }, { transform: 'scale(1)' }], 320); } else toast(`${d} ${TH_MONTHS[m - 1]} ไม่มีรายจ่าย`); } },
+          'aria-label': `${d} ${TH_MONTHS[m - 1]} ${isInc ? 'รับ' : 'จ่าย'} ${money(v)}`,
+          onclick: () => { const sec = document.getElementById('day-' + ymd); if (sec) { buzz(5); sec.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); springEl(sec, [{ transform: 'scale(.985)' }, { transform: 'scale(1)' }], 320); } else toast(`${d} ${TH_MONTHS[m - 1]} ${isInc ? 'ไม่มีรายรับ' : 'ไม่มีรายจ่าย'}`); } },
           h('i'));
       })),
       h('div', { class: 'dg-water', 'aria-hidden': 'true' })),
@@ -1851,7 +1985,7 @@ function fillSearch(box, words) {
     const L = deriveListFor(m);
     if (!L) { missing++; continue; }
     for (const t of L.items) {
-      if (S.typeFilter !== 'all' && t.type !== S.typeFilter) continue;
+      if (!matchesListFilters(t)) continue;
       const r = txMatches(t, words);
       if (r === 0) exact.push(t); else if (r === 1) near.push(t);
     }
@@ -2685,9 +2819,10 @@ function saveFx(type) {
   });
 }
 
-async function submitEntry() {
+async function submitEntry(opts) {
   const f = S.form;
   if (!f || !sheetOpen() || S.fxBusy) return;
+  const keepOpen = !!(opts && opts.keepOpen && !f.editId);
   const fromGuess = !f.amount && f.amountGuess > 0 && !f.editId;
   if (fromGuess) f.amount = String(f.amountGuess);   // ไม่ได้พิมพ์ยอด = ใช้ยอดที่เดาไว้
   const problem = validate(f);
@@ -2706,7 +2841,7 @@ async function submitEntry() {
   if (f.timeNow) f.dateTime = nowLocal();   // 'ตอนนี้' = เวลาตอนกดบันทึก
   const saved = { ...f };
   buzz(12);
-  await saveFx(f.type);              // เล่น animation ตามชนิดก่อนปิดแผ่นจด
+  if (!keepOpen) await saveFx(f.type);              // เล่น animation ตามชนิดก่อนปิดแผ่นจด
 
   if (f.editId) {
     // แก้ไข: โชว์ผลทันที ถ้า server ไม่รับค่อยย้อนกลับ
@@ -2733,10 +2868,23 @@ async function submitEntry() {
   }
   items.push(baseItem(f));
   const batch = { clientId: uid(), items };
-  closeSheet();                 // ปิดทันที จะได้จดรายการต่อไปเร็ว ๆ
+  if (keepOpen) {
+    S.form = {
+      editId: null, legacy: false, type: saved.type, amount: '', category: '', subCategory: '',
+      wallet: saved.wallet, toWallet: saved.type === 'Transfer' ? saved.toWallet : '',
+      note: '', dateTime: saved.timeNow ? nowLocal() : saved.dateTime,
+      split: false, myShare: '', topup: false, topupFrom: '', topupAmount: '',
+      rentForMonth: saved.rentForMonth || curMonth(), customCat: false,
+      timeNow: !!saved.timeNow, whenOpen: false,
+      catBy: null, noteBy: null, amountGuess: 0, amtOk: ''
+    };
+    renderSheet();
+  } else {
+    closeSheet();                 // ปิดทันที จะได้จดรายการต่อไปเร็ว ๆ
+  }
   const op = addOpFromBatch(batch, false);
-  afterPaint(() => render());   // ยอดเงิน/สรุป/รายการ อัปเดตทันทีไม่ต้องรอ server (หลังแผ่นจดเริ่มเลื่อนลง)
-  toast(`จดแล้ว ${f.type === 'Income' ? '+' : f.type === 'Expense' ? '−' : ''}${money(f.amount)} ${f.note.trim() || f.category || ''}`);
+  afterPaint(() => render(keepOpen ? { bg: true } : undefined));   // ยอดเงิน/สรุป/รายการ อัปเดตทันทีไม่ต้องรอ server
+  toast(`จดแล้ว ${saved.type === 'Income' ? '+' : saved.type === 'Expense' ? '−' : ''}${money(saved.amount)} ${saved.note.trim() || saved.category || ''}`);
   S.sending++; updateSync();
   try {
     const r = await api('addTransactions', batch);
@@ -3385,9 +3533,10 @@ function renderSheet() {
   body.forEach((el, i) => { if (el && el.style) el.style.setProperty('--si', Math.min(i, 6)); });
 
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
-  const keypad = h('div', { class: 'keypad' },
+  const keypad = h('div', { class: 'keypad' + (f.editId ? '' : ' has-more') },
     keys.map((k) => h('button', { type: 'button', 'aria-label': k === 'del' ? 'ลบตัวเลข' : null, onclick: () => keyPress(k) }, k === 'del' ? uiIcon('backspace', 21) : k)),
-    h('button', { type: 'button', class: 'save', id: 'entry-save', onclick: submitEntry }, 'บันทึก'));
+    f.editId ? null : h('button', { type: 'button', class: 'save-more', id: 'entry-save-more', onclick: () => submitEntry({ keepOpen: true }) }, '+ จดต่อ'),
+    h('button', { type: 'button', class: 'save', id: 'entry-save', onclick: () => submitEntry() }, 'บันทึก'));
 
   const btnClose = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ปิด', onclick: () => closeSheet({ burst: true }) }, uiIcon('close', 20));
   const ctx = sheetCtx(f);
@@ -3647,7 +3796,7 @@ $('#sheet').addEventListener('focusout', () => {
     el.style.opacity = op.toFixed(3);
   };
   const applyBhScroll = () => {
-    if (reduceMotion()) return;
+    if (reduceMotion() || HAS_SCROLL_TL) return;
     const d = bhDist;
     const rDeg = (d * 0.75).toFixed(2) + 'deg';        // 1 รอบ/480px ตามเข็ม
     const lDeg = (-d * 0.338).toFixed(2) + 'deg';      // 1 รอบ/1066px ทวนเข็ม
@@ -3670,7 +3819,7 @@ $('#sheet').addEventListener('focusout', () => {
     }
   };
   const dock = $('.dock'), top = $('.top');
-  applyBhScroll();
+  if (!HAS_SCROLL_TL) applyBhScroll();
   window.addEventListener('scroll', () => {
     if (ticking) return;
     ticking = true;
@@ -3681,7 +3830,7 @@ $('#sheet').addEventListener('focusout', () => {
         else if (y < lastY - 6 || y < 40) dock.classList.remove('mini');
       }
       if (top) top.classList.toggle('scrolled', y > 4);
-      if (S.view === lastView && !sheetOpen() && !reduceMotion()) {
+      if (!HAS_SCROLL_TL && S.view === lastView && !sheetOpen() && !reduceMotion()) {
         const dy = Math.abs(y - lastY);
         if (dy > 0) {
           const step = Math.min(dy, 120);
